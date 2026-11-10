@@ -136,6 +136,22 @@ public class CabSoundEngineTests
     }
 
     [Fact]
+    public void Flush_SavesEvenWhenNothingIsPending_SoAnEarlierFailedWriteIsRepaired()
+    {
+        // A save that failed earlier was already taken off the schedule; exit must still save
+        var (engine, output) = OnTableA();
+        engine.Handle(CabAction.TableUp, 0);
+        engine.Tick(5000);
+        output.Includes.Clear();
+        output.Saves.Clear();
+
+        engine.Flush();
+
+        Assert.Single(output.Includes);
+        Assert.Equal(44, Assert.Single(output.Saves).Tables.Single(t => t.Name == "VP.A").Volume);
+    }
+
+    [Fact]
     public void UnhandledActions_DoNothing()
     {
         var (engine, output) = OnTableA();

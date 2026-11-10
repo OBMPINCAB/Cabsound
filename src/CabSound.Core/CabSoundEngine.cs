@@ -49,7 +49,12 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     public void Tick(long nowMs) => Write(_writes.Due(nowMs));
 
-    public void Flush() => Write(_writes.TakeAll());
+    /// <summary>On exit: always write both files, so a write that failed earlier is repaired too.</summary>
+    public void Flush()
+    {
+        _writes.TakeAll();
+        Write((true, true));
+    }
 
     public CabSoundData Snapshot() => data with { Tables = _book.All() };
 

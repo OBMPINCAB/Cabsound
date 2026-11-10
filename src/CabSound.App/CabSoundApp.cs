@@ -105,15 +105,25 @@ public sealed class CabSoundApp
 
     private void Exit()
     {
-        _workers.Stop();
         Log.Write("Exit");
         Shutdown();
     }
 
-    private void Shutdown()
+    /// <summary>Stops the threads (pending levels are written) and removes the tray icon. Safe to call twice.</summary>
+    public void Stop()
     {
+        if (_stopped) return;
+        _stopped = true;
+        _workers.Stop();
         _tray.Visible = false;
         _tray.Dispose();
+    }
+
+    private bool _stopped;
+
+    private void Shutdown()
+    {
+        Stop();
         Application.Current.Shutdown();
     }
 

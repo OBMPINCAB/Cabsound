@@ -24,8 +24,17 @@ public partial class App : Application
         if (_app is null) Shutdown();
     }
 
+    // Windows shutdown/log off is how a cabinet normally ends CabSound: save pending levels first
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        Log.Write($"Windows {e.ReasonSessionEnding}");
+        _app?.Stop();
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _app?.Stop();
         _single?.Dispose();
         base.OnExit(e);
     }
