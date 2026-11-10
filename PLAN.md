@@ -25,7 +25,7 @@
   - Front exciters (SL SR) → **shaker only** (at -30 dBFS).
   - Rear exciters (RL RR) → **shaker only** (at -30 dBFS).
 - **Channel check (step D, 2026-11-10, spoken voice per channel):** SL / SR = front-left / front-right, RL / RR = rear-left / rear-right. The rear pair was L/R swapped in the wiring; owner fixed it. Earlier tone/chime runs by ear were contradictory (the playfield rings) — use the voice check.
-- **VPX surround mode:** was `Sound3D = 4` ("7.1 Surround, front is rear") → flippers on rear exciters, top-of-playfield sounds on front exciters. Changed by owner to `5` ("7.1 Surround Sound Feedback (enhanced)"); flippers, exciters and backbox now correct. Backup: `AppbackupsVPinballX.ini.20261110-125007.bak`.
+- **VPX surround mode:** was `Sound3D = 4` ("7.1 Surround, front is rear") → flippers on rear exciters, top-of-playfield sounds on front exciters. Changed by owner to `5` ("7.1 Surround Sound Feedback (enhanced)"); flippers, exciters and backbox now correct. Backup: `App\backups\VPinballX.ini.20261110-125007.bak`.
   - Why the backbox needed 10 dB more: PinVol's include puts backbox at -10 dB and exciters at +10 dB, a 20 dB gap before the amp.
   - Meaning: the 90 Hz cut on L R starves the **sub**; the 90 Hz cut on the exciters starves the **shaker**. Crossover design: see "Bass routing result" below.
 
