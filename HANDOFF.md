@@ -4,7 +4,7 @@ Read `CLAUDE.md` (how the owner works, cabinet facts) and `PLAN.md` (approved pl
 
 ## Where things stand
 - Build steps 1–3, A, B done. `dotnet test tests\CabSound.Core.Tests` → 99 passed, 0 failed.
-- Work is on branch `step-b/bass-routing-test` (not merged to `main` yet).
+- Step B branch `step-b/bass-routing-test` merged into `main` (fast-forward).
   - If `git` isn't on PATH in the session, use `"C:\Program Files\Git\cmd\git.exe"`.
 - **Step B result:** backbox (L R) → sub only; front + rear exciters → shaker only. Details in PLAN.md "Confirmed on the cabinet".
 - config.txt restored from `backups\config.txt.20261110-060116.bak` and hash-verified. Live config is unchanged.
