@@ -45,10 +45,9 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             case CabAction.TableDown: ChangeVolume(-1, nowMs); break;
             case CabAction.BackglassUp: ChangeSsf(SsfGroup.Backglass, +1, nowMs); break;
             case CabAction.BackglassDown: ChangeSsf(SsfGroup.Backglass, -1, nowMs); break;
-            // Front exciters (near the player) are RL RR: VPX 6-channel mode puts its rear channels
-            // at the lockbar (measured on the cabinet). PinVol's 'Front Sides' (SL SR) is the backbox end.
-            case CabAction.FrontUp: ChangeSsf(SsfGroup.Rear, +1, nowMs); break;
-            case CabAction.FrontDown: ChangeSsf(SsfGroup.Rear, -1, nowMs); break;
+            // Front exciters (near the player) are SL SR, confirmed by the voice check on the cabinet
+            case CabAction.FrontUp: ChangeSsf(SsfGroup.Front, +1, nowMs); break;
+            case CabAction.FrontDown: ChangeSsf(SsfGroup.Front, -1, nowMs); break;
         }
     }
 
@@ -84,8 +83,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         var (name, value) = group switch
         {
             SsfGroup.Backglass => ("Backbox", t.BackglassDb),
-            SsfGroup.Rear => ("Front exciters", t.RearDb),
-            _ => ("Rear exciters", t.FrontDb),
+            SsfGroup.Front => ("Front exciters", t.FrontDb),
+            _ => ("Rear exciters", t.RearDb),
         };
         var limit = data.SsfLimitDb;
         var level = Math.Clamp((value + limit) / (2.0 * limit), 0, 1);

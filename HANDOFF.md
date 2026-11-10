@@ -13,7 +13,7 @@ Ledger with every ruling: `.superpowers/sdd/2026-11-10-step-d-tray-app/progress.
 ## PAUSED: exciter channel mapping
 - Owner's report: front exciter buttons seemed to change the rear exciters; flipper sounds in odd places.
 - Tone/chime tests by ear were contradictory (tones ring through the whole playfield). See ledger.
-- **Commit 830b566 remaps buttons 17/18 to RL RR based on the first (unreliable) run — may need reverting.**
+- Resolved: voice check confirmed SL SR = front, RL RR = rear; rear L/R wiring fixed by owner; 830b566 remap undone.
   CLAUDE.md "Cabinet facts" and PLAN.md were updated with that first run's mapping — re-check them too.
 - Next: run `tools\CabSound.Probe\bin\Release\net10.0-windows\CabSound.Probe.exe clicks 900 -20`
   (ch4 RL = 1 click, ch5 RR = 2, ch6 SL = 3, ch7 SR = 4, repeating every 4 s). Owner names the loudest

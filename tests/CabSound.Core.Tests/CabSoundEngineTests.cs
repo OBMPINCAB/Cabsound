@@ -73,17 +73,17 @@ public class CabSoundEngineTests
     }
 
     [Fact]
-    public void FrontButtons_AdjustTheLockbarPair_RlRr()
+    public void FrontButtons_AdjustTheLockbarPair_SlSr()
     {
-        // Measured on the cabinet: RL RR play from the exciters near the player (VPX 6-channel mode)
+        // Confirmed on the cabinet (voice check): SL SR are the exciters near the player
         var (engine, output) = OnTableA();
 
         engine.Handle(CabAction.FrontDown, 0);
 
-        Assert.Equal(new PopupInfo("VP.A", "Front exciters", "-1 dB", false, 0.45), Assert.Single(output.Popups));
+        Assert.Equal(new PopupInfo("VP.A", "Front exciters", "-2 dB", false, 0.4), Assert.Single(output.Popups));
         var t = engine.Current;
-        Assert.Equal(-1, t.RearDb);   // RL RR
-        Assert.Equal(-1, t.FrontDb);  // SL SR untouched
+        Assert.Equal(-2, t.FrontDb); // SL SR
+        Assert.Equal(0, t.RearDb);   // RL RR untouched
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class CabSoundEngineTests
 
         engine.Tick(2000);
         var saved = Assert.Single(output.Saves);
-        Assert.Equal(-1, saved.Tables.Single(t => t.Name == "VP.A").RearDb);
+        Assert.Equal(-2, saved.Tables.Single(t => t.Name == "VP.A").FrontDb);
         Assert.Equal(new GroupLevels(-10, 10, 10, 0), saved.Calibration);
     }
 

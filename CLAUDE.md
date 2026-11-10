@@ -34,10 +34,11 @@ for where the last session stopped.
 - PinVol: C:\Users\PINBALL\Desktop\PinVol-20251008 (171 table rows; most at BG -10 / +10 / +10).
 - Equalizer APO: C:\Program Files\EqualizerAPO\config\config.txt (Include: PinVolSSF.txt).
 - Audio: USB 7.1 card → Cleveland Software Design SSF amp. C/SUB jack NOT connected: amp makes
-  sub + shaker from its inputs (own knobs). VPX `Sound3D = 4` (6-channel, rear at lockbar).
-  **Measured (chime test 2026-11-10):** L R = backbox; RL → front-left, RR → front-right exciter
-  (near player); SL → rear-RIGHT, SR → rear-LEFT exciter (near backbox: L/R swapped in wiring,
-  owner fixing). PinVol's "Front Sides" (SL SR) is therefore the backbox-end pair.
+  sub + shaker from its inputs (own knobs). VPX setting `Sound3D = 4`.
+  **Confirmed per channel (voice check 2026-11-10):** L R = backbox; SL / SR = front-left /
+  front-right exciters (near player); RL / RR = rear-left / rear-right (near backbox). The rear
+  pair was L/R swapped in the wiring; owner fixed it. Tones/chimes by ear were unreliable (the
+  playfield rings); use the Probe `voice` check for channel tests.
 - PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
   Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,
   17/18 Ctrl+I/Ctrl+G. btn 24 unknown/free.

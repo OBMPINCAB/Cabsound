@@ -134,7 +134,7 @@ public sealed class Workers(CabSoundEngine engine)
     {
         var t = engine.Current;
         Status = $"{t.Name}: volume {t.Volume}, backbox {t.BackglassDb:+0;-0;0} dB, " +
-                 $"front exciters {t.RearDb:+0;-0;0} dB, rear exciters {t.FrontDb:+0;-0;0} dB";
+                 $"front exciters {t.FrontDb:+0;-0;0} dB, rear exciters {t.RearDb:+0;-0;0} dB";
     }
 
     private static void Guard(string name, Action loop)
