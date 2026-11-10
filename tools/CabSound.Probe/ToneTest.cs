@@ -19,6 +19,14 @@ static class ToneTest
             return Play(f => new ClickTest(f.SampleRate, f.Channels, db).Read, $"clicks at {db} dBFS", secs);
         }
 
+        // "voice <seconds> <file.wav>@<ch> ...": spoken clips, each on its own channel, taking turns
+        if (args is ["voice", var s, .. var clipArgs])
+        {
+            var clips = clipArgs.Select(a => (Samples: ReadMonoWav(a[..a.LastIndexOf('@')]), Channel: int.Parse(a[(a.LastIndexOf('@') + 1)..]))).ToList();
+            var names = string.Join(", ", clipArgs.Select(a => $"{Path.GetFileNameWithoutExtension(a[..a.LastIndexOf('@')])} on ch {a[(a.LastIndexOf('@') + 1)..]}"));
+            return Play(f => new ClipSequence(f.Channels, clips, f.SampleRate * 6 / 10).Read, names, double.Parse(s));
+        }
+
         // "tone ch <0-7>": one channel only (0 FL, 1 FR, 4 RL, 5 RR, 6 SL, 7 SR)
         int[]? channels = args is ["tone", "ch", var n, ..] && int.TryParse(n, out var c) ? [c] : null;
         if (channels is not null) args = ["tone", $"ch{channels[0]}", .. args[3..]];
@@ -71,6 +79,17 @@ static class ToneTest
         7 => TestTone.Chime(f.SampleRate, f.Channels, channels, levelDb, 440, 0.5),
         _ => TestTone.Chime(f.SampleRate, f.Channels, channels, levelDb, 880, 1),
     };
+
+    // 16-bit mono WAV at the device rate (48 kHz) → float samples
+    static float[] ReadMonoWav(string path)
+    {
+        using var reader = new WaveFileReader(path);
+        if (reader.WaveFormat.Channels != 1 || reader.WaveFormat.BitsPerSample != 16)
+            throw new InvalidDataException($"{path}: need 16-bit mono");
+        var bytes = new byte[reader.Length];
+        var read = reader.Read(bytes, 0, bytes.Length);
+        return Enumerable.Range(0, read / 2).Select(i => BitConverter.ToInt16(bytes, i * 2) / 32768f).ToArray();
+    }
 
     static ToneTarget? Target(string s) => s.ToLowerInvariant() switch
     {

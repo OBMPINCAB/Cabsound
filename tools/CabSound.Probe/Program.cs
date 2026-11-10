@@ -6,7 +6,7 @@ using Binding = CabSound.Core.Binding;
 // CabSound Probe: checks everything step 3 touches. Changes nothing, except the menu test
 // sends VPX its pause key (P) so the table pauses while the test menu is open.
 // "tone ..." runs the bass routing test tone instead (see ToneTest.cs).
-if (args is ["tone", ..] or ["clicks", ..]) return ToneTest.Run(args);
+if (args is ["tone", ..] or ["clicks", ..] or ["voice", ..]) return ToneTest.Run(args);
 if (args is ["device"])
 {
     var d = AudioDevice.Find(null, "USB Sound Device");
