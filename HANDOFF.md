@@ -20,5 +20,9 @@ Ledger with every ruling: `.superpowers/sdd/2026-11-10-step-d-tray-app/progress.
   count at each corner (front = lockdown bar end). Then decide: wiring fix vs. button mapping.
 - Owner said not to rewire until the mapping is confirmed.
 
+## While owner was away (2026-11-10)
+- Deferred review fixes committed (3dc6da4), build-verified only; running AppCabSound.exe NOT updated yet (republish when back).
+- Step E DRAFT for review: docs/superpowers/specs/2026-11-10-step-e-screens-DRAFT.md (5 open questions).
+
 ## Remaining cabinet checks (plan task 9)
 - Loudness after amp-up (~5 dB), Back to PinVol (config.txt hash must match the backup), Start with Windows + reboot.
