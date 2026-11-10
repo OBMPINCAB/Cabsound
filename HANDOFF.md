@@ -4,7 +4,7 @@ Read `CLAUDE.md` (how the owner works, cabinet facts) and `PLAN.md` (approved pl
 
 ## Where things stand
 - Build steps 1–3, A, B, C done. `dotnet test tests\CabSound.Core.Tests` → 120 passed, 0 failed.
-- Step C is on branch `step-c/core-changes` (step B already merged into `main`).
+- Steps B and C merged into `main` (fast-forward).
   - If `git` isn't on PATH in the session, use `"C:\Program Files\Git\cmd\git.exe"`.
 - **Step B result:** backbox (L R) → sub only; front + rear exciters → shaker only. Details in PLAN.md. Live config.txt is unchanged (restored + hash-verified).
 - No `src/CabSound.App` yet.
