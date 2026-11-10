@@ -10,7 +10,18 @@ public class PinVolSettingsImportTests
     {
         var display = PinVolSettingsImport.Display("OSDPos = 3610,50,180,2035\r\nOSDRotation = 90\r\n");
 
-        Assert.Equal(new DisplaySettings(3610, 50, 180, 2035, 90), display);
+        // PinVol turns counter-clockwise, CabSound clockwise (seen upside down on the cabinet with 90)
+        Assert.Equal(new DisplaySettings(3610, 50, 180, 2035, 270), display);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(90, 270)]
+    [InlineData(180, 180)]
+    [InlineData(270, 90)]
+    public void Display_ConvertsRotationDirection(int pinVol, int cabSound)
+    {
+        Assert.Equal(cabSound, PinVolSettingsImport.Display($"OSDPos = 1,2,3,4\r\nOSDRotation = {pinVol}\r\n")!.Rotation);
     }
 
     [Fact]

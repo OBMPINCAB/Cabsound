@@ -9,8 +9,11 @@ public interface IEngineOutput
     void ShowPopup(PopupInfo info);
 }
 
-/// <summary>What the quick pop-up shows. Value: "43" for volume, "+3 dB" for an SSF offset.</summary>
-public sealed record PopupInfo(string Table, string Group, string Value, bool AtLimit);
+/// <summary>
+/// What the quick pop-up shows. Value: "43" for volume, "+3 dB" for an SSF offset.
+/// Level: 0..1 for the level bar (volume 0..100, SSF -limit..+limit).
+/// </summary>
+public sealed record PopupInfo(string Table, string Group, string Value, bool AtLimit, double Level);
 
 /// <summary>
 /// CabSound's brain: applies a table's levels when it starts, and button actions (Layout 1)
@@ -58,11 +61,18 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     public CabSoundData Snapshot() => data with { Tables = _book.All() };
 
-    private void ChangeVolume(int delta, long nowMs)
+    /// <summary>Table volume change per press, 1..10 (saved).</summary>
+    public void SetVolumeStep(int step, long nowMs)
     {
-        var t = _book.ChangeVolume(CurrentTable, delta);
+        data = data with { VolumeStep = Math.Clamp(step, 1, 10) };
+        _writes.DataChanged(nowMs);
+    }
+
+    private void ChangeVolume(int direction, long nowMs)
+    {
+        var t = _book.ChangeVolume(CurrentTable, direction * data.VolumeStep);
         output.SetVolume(t.Volume);
-        output.ShowPopup(new PopupInfo(CurrentTable, "Table volume", $"{t.Volume}", false));
+        output.ShowPopup(new PopupInfo(CurrentTable, "Table volume", $"{t.Volume}", false, t.Volume / 100.0));
         _writes.DataChanged(nowMs);
     }
 
@@ -70,7 +80,9 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     {
         var t = _book.ChangeSsf(CurrentTable, group, delta);
         var (name, value) = group == SsfGroup.Backglass ? ("Backbox", t.BackglassDb) : ("Front exciters", t.FrontDb);
-        output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", Math.Abs(value) >= data.SsfLimitDb));
+        var limit = data.SsfLimitDb;
+        var level = Math.Clamp((value + limit) / (2.0 * limit), 0, 1);
+        output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", Math.Abs(value) >= limit, level));
         _writes.IncludeChanged(nowMs);
         _writes.DataChanged(nowMs);
     }

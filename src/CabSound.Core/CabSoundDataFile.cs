@@ -12,6 +12,7 @@ public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Ro
 /// Everything CabSound remembers: cabinet calibration, settings and per-table offsets.
 /// DeviceId/DeviceName pick the USB card (ID first, name if the ID changed).
 /// SwitchOverBackup = config.txt as it was under PinVol, for rolling back.
+/// VolumeStep = table volume change per press (1 precise ... 5 fast).
 /// </summary>
 public sealed record CabSoundData(
     GroupLevels Calibration,
@@ -21,7 +22,8 @@ public sealed record CabSoundData(
     string? DeviceId = null,
     string DeviceName = "USB Sound Device",
     DisplaySettings? Display = null,
-    string? SwitchOverBackup = null)
+    string? SwitchOverBackup = null,
+    int VolumeStep = 1)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 

@@ -55,7 +55,7 @@ public class CabSoundEngineTests
         engine.Handle(CabAction.TableUp, 10);
 
         Assert.Equal([44], output.Volumes);
-        Assert.Equal(new PopupInfo("VP.A", "Table volume", "44", false), Assert.Single(output.Popups));
+        Assert.Equal(new PopupInfo("VP.A", "Table volume", "44", false, 0.44), Assert.Single(output.Popups));
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class CabSoundEngineTests
 
         engine.Tick(300);
         Assert.Single(output.Includes);
-        Assert.Equal(new PopupInfo("VP.A", "Backbox", "+3 dB", false), Assert.Single(output.Popups));
+        Assert.Equal(new PopupInfo("VP.A", "Backbox", "+3 dB", false, 0.65), Assert.Single(output.Popups));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class CabSoundEngineTests
 
         engine.Handle(CabAction.FrontDown, 0);
 
-        Assert.Equal(new PopupInfo("VP.A", "Front exciters", "-2 dB", false), Assert.Single(output.Popups));
+        Assert.Equal(new PopupInfo("VP.A", "Front exciters", "-2 dB", false, 0.4), Assert.Single(output.Popups));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class CabSoundEngineTests
 
         engine.Handle(CabAction.BackglassUp, 0);
 
-        Assert.Equal(new PopupInfo("VP.Loud", "Backbox", "+10 dB", true), Assert.Single(output.Popups));
+        Assert.Equal(new PopupInfo("VP.Loud", "Backbox", "+10 dB", true, 1.0), Assert.Single(output.Popups));
     }
 
     [Fact]
@@ -161,6 +161,64 @@ public class CabSoundEngineTests
         engine.Tick(10_000);
 
         Assert.Equal(0, output.Calls);
+    }
+
+    [Fact]
+    public void VolumeStep_FromData_SetsStepSize()
+    {
+        var (engine, output) = OnTableA(Data() with { VolumeStep = 5 });
+
+        engine.Handle(CabAction.TableUp, 0);
+
+        Assert.Equal([48], output.Volumes);
+    }
+
+    [Fact]
+    public void SetVolumeStep_ChangesStepAndIsSaved()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetVolumeStep(2, 0);
+        engine.Handle(CabAction.TableDown, 0);
+        engine.Flush();
+
+        Assert.Equal([41], output.Volumes);
+        Assert.Equal(2, output.Saves.Last().VolumeStep);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(50, 10)]
+    public void SetVolumeStep_StaysBetween1And10(int asked, int expected)
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetVolumeStep(asked, 0);
+
+        Assert.Equal(expected, engine.Snapshot().VolumeStep);
+    }
+
+    [Fact]
+    public void Popup_HasLevelBarFraction()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.Handle(CabAction.TableUp, 0);      // 44 of 100
+        engine.Handle(CabAction.BackglassUp, 0);  // +3 dB of -10..+10
+
+        Assert.Equal(0.44, output.Popups[0].Level, 3);
+        Assert.Equal(0.65, output.Popups[1].Level, 3);
+    }
+
+    [Fact]
+    public void Popup_LevelBar_StaysFullBeyondTheLimit()
+    {
+        var (engine, output) = OnTableA(Data(new TableLevel("VP.Totan", 50, 66, 20, 0, 0)));
+        engine.TableChanged("VP.Totan", 0);
+
+        engine.Handle(CabAction.BackglassDown, 0); // 19 dB, past the +10 limit
+
+        Assert.Equal(1.0, output.Popups.Single().Level, 3);
     }
 
     [Fact]

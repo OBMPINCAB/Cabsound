@@ -34,6 +34,7 @@ public sealed class CabSoundApp
             menu.Items.Add("Fix Equalizer APO...", null, (_, _) => OpenConfigurator());
         _startWithWindows.Click += (_, _) => ToggleStartWithWindows();
         menu.Items.Add(_startWithWindows);
+        menu.Items.Add(VolumeStepMenu(data.VolumeStep));
         menu.Items.Add("Back to PinVol", null, (_, _) => BackToPinVol());
         menu.Items.Add("Open data folder", null, (_, _) => Process.Start("explorer.exe", Paths.DataDir));
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -63,6 +64,24 @@ public sealed class CabSoundApp
         _lastWarning = DateTime.Now;
         _tray.ShowBalloonTip(5000, "CabSound", message, Forms.ToolTipIcon.Warning);
     });
+
+    /// <summary>Table volume step per press: 1 precise, 2 medium, 5 fast. Moves to Settings in step E.</summary>
+    private Forms.ToolStripMenuItem VolumeStepMenu(int current)
+    {
+        var menu = new Forms.ToolStripMenuItem("Volume step");
+        foreach (var (step, label) in new[] { (1, "1 (precise)"), (2, "2"), (5, "5 (fast)") })
+        {
+            var item = new Forms.ToolStripMenuItem(label) { Checked = step == current };
+            item.Click += (_, _) =>
+            {
+                foreach (Forms.ToolStripMenuItem other in menu.DropDownItems) other.Checked = other == item;
+                _workers.SetVolumeStep(step);
+                Log.Write($"Volume step: {step}");
+            };
+            menu.DropDownItems.Add(item);
+        }
+        return menu;
+    }
 
     private void ToggleStartWithWindows()
     {

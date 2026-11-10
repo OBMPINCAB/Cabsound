@@ -111,6 +111,9 @@ public sealed class Workers(CabSoundEngine engine)
 
     private void Queue(CabAction action) => _queue.Add(() => engine.Handle(action, Now));
 
+    /// <summary>Changes the volume step on the engine thread (from the tray menu).</summary>
+    public void SetVolumeStep(int step) => _queue.Add(() => engine.SetVolumeStep(step, Now));
+
     private void UpdateStatus()
     {
         var t = engine.Current;

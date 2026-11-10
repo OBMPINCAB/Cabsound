@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using CabSound.Core;
 
@@ -18,11 +19,19 @@ public sealed class Popup : Window
     private readonly DisplaySettings _display;
     private readonly TextBlock _table = Text(16), _group = Text(22), _value = Text(44);
     private readonly DispatcherTimer _hide = new() { Interval = TimeSpan.FromSeconds(2) };
+    private const double BarWidth = 260;
+    private readonly ScaleTransform _barScale = new(0, 1);
+    private readonly Border _bar;
     private IntPtr _hwnd;
 
     public Popup(DisplaySettings display)
     {
         _display = display;
+        _bar = new Border
+        {
+            Background = Brushes.DeepSkyBlue, CornerRadius = new CornerRadius(7),
+            RenderTransform = _barScale, RenderTransformOrigin = new Point(0, 0.5),
+        };
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
@@ -36,6 +45,15 @@ public sealed class Popup : Window
         panel.Children.Add(_table);
         panel.Children.Add(_group);
         panel.Children.Add(_value);
+        panel.Children.Add(new Grid
+        {
+            Width = BarWidth, Height = 14, Margin = new Thickness(0, 8, 0, 0),
+            Children =
+            {
+                new Border { Background = new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)), CornerRadius = new CornerRadius(7) },
+                _bar,
+            },
+        });
         Content = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0xD0, 0x10, 0x10, 0x14)),
@@ -60,6 +78,10 @@ public sealed class Popup : Window
         _group.Text = info.Group;
         _value.Text = info.Value;
         _value.Foreground = info.AtLimit ? Brushes.OrangeRed : Brushes.White;
+        _bar.Background = info.AtLimit ? Brushes.OrangeRed : Brushes.DeepSkyBlue;
+        // Level bar slides to the new value (PinVol style)
+        _barScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(info.Level, TimeSpan.FromMilliseconds(150)) { EasingFunction = new QuadraticEase() });
 
         if (!IsVisible) Show();
         // Pixels, not WPF units, so it lands exactly where PinVol's pop-up did on a scaled 4K screen

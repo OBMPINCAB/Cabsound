@@ -84,6 +84,7 @@ public sealed class CabSoundDataFileTests : IDisposable
         var loaded = CabSoundDataFile.Load(path);
 
         Assert.Null(loaded.DeviceId);
+        Assert.Equal(1, loaded.VolumeStep);
         Assert.Equal("USB Sound Device", loaded.DeviceName);
         Assert.Equal(DisplaySettings.Default, loaded.DisplayOrDefault);
         Assert.Equal(-10, loaded.Calibration.Backglass);
