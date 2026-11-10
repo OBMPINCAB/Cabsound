@@ -2,7 +2,8 @@
 
 CabSound replaces PinVol (per-table volume/SSF levels) and adds an Equalizer APO front end
 for this virtual pinball cabinet. **Read PLAN.md first** — it is the approved plan and lists
-what is done, what was confirmed on the cabinet, and the build order.
+what is done, what was confirmed on the cabinet, and the build order. Then read HANDOFF.md
+for where the last session stopped.
 
 ## How the owner wants to work (always follow)
 - Concise answers, bullets, no fluff. Simple over clever; readable, maintainable code.
