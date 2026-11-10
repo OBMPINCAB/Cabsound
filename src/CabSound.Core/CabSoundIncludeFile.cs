@@ -1,31 +1,38 @@
 namespace CabSound.Core;
 
+/// <summary>dB per SSF group. Used for the cabinet calibration and for the levels actually written.</summary>
 public readonly record struct GroupLevels(int Backglass, int Rear, int Front, int Sub);
 
 /// <summary>
-/// Builds CabSoundSSF.txt for Equalizer APO. Same format as PinVol's file plus a SUB line.
-/// Clipping protection: if any group is boosted, every group is lowered by the largest boost,
-/// so the balance between groups is kept and no channel ends up above 0 dB.
+/// Builds CabSoundSSF.txt for Equalizer APO (same format as PinVol's file).
+/// Level per group = cabinet calibration + table offset. SUB is only written when the C/SUB jack
+/// is connected. Clipping protection: if any written group is boosted, every group is lowered by
+/// the largest boost, so the balance between groups is kept and nothing ends up above 0 dB.
 /// </summary>
 public static class CabSoundIncludeFile
 {
     public const string FileName = "CabSoundSSF.txt";
 
-    public static GroupLevels AppliedLevels(TableLevel t)
+    public static GroupLevels AppliedLevels(TableLevel t, GroupLevels calibration, bool subConnected)
     {
-        var headroom = Math.Max(0, new[] { t.BackglassDb, t.RearDb, t.FrontDb, t.SubDb }.Max());
-        return new GroupLevels(
-            t.BackglassDb - headroom, t.RearDb - headroom, t.FrontDb - headroom, t.SubDb - headroom);
+        var bg = calibration.Backglass + t.BackglassDb;
+        var rear = calibration.Rear + t.RearDb;
+        var front = calibration.Front + t.FrontDb;
+        var sub = calibration.Sub + t.SubDb;
+
+        var written = subConnected ? new[] { bg, rear, front, sub } : new[] { bg, rear, front };
+        var headroom = Math.Max(0, written.Max());
+        return new GroupLevels(bg - headroom, rear - headroom, front - headroom, sub - headroom);
     }
 
-    public static string Build(TableLevel t)
+    public static string Build(TableLevel t, GroupLevels calibration, bool subConnected)
     {
-        var a = AppliedLevels(t);
+        var a = AppliedLevels(t, calibration, subConnected);
         return "# Updated by CabSound Automatically -- do not edit\r\n" +
                "Stage: post-mix\r\n" +
                $"Channel: L R\r\nPreamp: {a.Backglass} DB\r\n" +
                $"Channel: RL RR\r\nPreamp: {a.Rear} DB\r\n" +
                $"Channel: SL SR\r\nPreamp: {a.Front} DB\r\n" +
-               $"Channel: SUB\r\nPreamp: {a.Sub} DB\r\n";
+               (subConnected ? $"Channel: SUB\r\nPreamp: {a.Sub} DB\r\n" : "");
     }
 }

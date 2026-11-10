@@ -18,11 +18,23 @@ public class VolumeBookTests
     }
 
     [Fact]
-    public void Get_NewTable_StartsFromSystemLevels()
+    public void Get_NewTable_GetsSystemVolumeAndZeroOffsets()
     {
         var t = Book().Get("VP.Brand New");
 
-        Assert.Equal(new TableLevel("VP.Brand New", 100, 66, -10, 10, 10), t);
+        Assert.Equal(new TableLevel("VP.Brand New", 100, 66, 0, 0, 0), t);
+    }
+
+    [Fact]
+    public void ChangeSsf_BeyondLimit_CanOnlyMoveBackTowardIt()
+    {
+        // Imported tables can sit beyond the limit (exact PinVol levels kept)
+        var b = new VolumeBook(new[] { new TableLevel("VP.Totan", 100, 66, 20, -13, 0) }, ssfLimitDb: 10);
+
+        Assert.Equal(20, b.ChangeSsf("VP.Totan", SsfGroup.Backglass, +1).BackglassDb);
+        Assert.Equal(19, b.ChangeSsf("VP.Totan", SsfGroup.Backglass, -1).BackglassDb);
+        Assert.Equal(-13, b.ChangeSsf("VP.Totan", SsfGroup.Rear, -1).RearDb);
+        Assert.Equal(-12, b.ChangeSsf("VP.Totan", SsfGroup.Rear, +1).RearDb);
     }
 
     [Fact]

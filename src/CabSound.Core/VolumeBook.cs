@@ -3,8 +3,9 @@ namespace CabSound.Core;
 public enum SsfGroup { Backglass, Rear, Front, Sub }
 
 /// <summary>
-/// Per-table volume and SSF levels, keyed like PinVol ("VP.Table Name").
-/// New tables start from the "System" entry, as in the imported PinVol data.
+/// Per-table volume and SSF offsets (on top of the cabinet calibration), keyed like PinVol
+/// ("VP.Table Name"). New tables get the "System" entry's volume and 0 dB offsets.
+/// Offsets imported beyond the limit are kept; buttons can only move them back toward it.
 /// </summary>
 public sealed class VolumeBook
 {
@@ -17,8 +18,12 @@ public sealed class VolumeBook
         _ssfLimitDb = ssfLimitDb;
     }
 
-    public TableLevel Get(string key) =>
-        Find(key) ?? (Find("System") ?? new TableLevel("System", 100, 100, 0, 0, 0)) with { Name = key };
+    public TableLevel Get(string key)
+    {
+        if (Find(key) is { } t) return t;
+        var system = Find(PinVolImport.SystemRow);
+        return new TableLevel(key, system?.Volume ?? 100, system?.Volume2 ?? 100, 0, 0, 0);
+    }
 
     public TableLevel ChangeVolume(string key, int delta)
     {
@@ -29,7 +34,13 @@ public sealed class VolumeBook
     public TableLevel ChangeSsf(string key, SsfGroup group, int deltaDb)
     {
         var t = Get(key);
-        int Clamp(int v) => Math.Clamp(v + deltaDb, -_ssfLimitDb, _ssfLimitDb);
+        int Clamp(int v)
+        {
+            var next = v + deltaDb;
+            if (Math.Abs(next) <= _ssfLimitDb) return next;
+            // Beyond the limit: allow moves back toward it, otherwise stop at the limit (or stay put)
+            return Math.Abs(next) < Math.Abs(v) ? next : Math.Abs(v) > _ssfLimitDb ? v : Math.Sign(next) * _ssfLimitDb;
+        }
 
         return Save(group switch
         {

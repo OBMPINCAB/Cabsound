@@ -6,10 +6,10 @@
 - Goal: one modern app that keeps PinVol's per-table behavior and also handles setup/calibration in Equalizer APO, with a seamless switch-over.
 
 ## Status
-- Done: build steps 1–3 (Core, Platform, Probe), A (Git), B (bass routing test). 99 tests pass. I can build and run tests here; only looking at the cabinet and listening need the owner.
+- Done: build steps 1–3 (Core, Platform, Probe), A (Git), B (bass routing test), C (Core changes). 120 tests pass. I can build and run tests here; only looking at the cabinet and listening need the owner.
 - `src/CabSound.Core`: PinVol import, table keys, `VolumeBook`, `CabSoundIncludeFile` (headroom), `EqApoConfigSwitcher`, bindings/gestures, conflict checker, `ButtonTwins`, control layouts, overlay menu state, menu keys.
 - `src/CabSound.Platform`: `TableWatcher`, `JoystickReader`, `KeyboardWatcher`, `SystemVolume`, `KeySender`, `PopperControls`.
-- Next: build order step C below.
+- Next: build order step D below.
 
 ## Tech
 - .NET 10, **WPF with built-in Fluent theme** (dark by default, no extra packages).
@@ -95,7 +95,7 @@
 - ~~1–3. Tests, Core, Platform + Probe~~ — done.
 - ~~A. Housekeeping:~~ done (Git, first commit).
 - ~~B. Bass routing test~~ done: backbox → sub, exciters → shaker. Crossover choice still open (see Sound Setup).
-- **C. Core changes (tests first):** calibration + offsets model, import that subtracts "System", Sub hidden unless jack connected, switch-over removes the fixed -5 dB, safe file writer, own data file.
+- ~~C. Core changes~~ done: calibration + offsets model, import that subtracts "System", Sub hidden unless jack connected, switch-over removes the fixed -5 dB, safe file writer, own data file. Import keeps exact offsets even beyond the limit (owner choice); buttons only move them back toward it. Data file = `CabSound.json` (JSON). Not yet: grouping rapid presses into one write (App, step D).
 - **D. Minimal tray app = PinVol replacement:** table detection, Layout 1 buttons, quick pop-up, auto-save, device by name, Equalizer APO install/health check, switch-over + roll back. Cabinet check, then PinVol off.
 - **E. App screens:** Now Playing + Tables.
 - **F. Full on-screen menu** + display settings (rotation, position).
