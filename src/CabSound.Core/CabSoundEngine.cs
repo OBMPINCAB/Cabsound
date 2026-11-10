@@ -45,8 +45,10 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             case CabAction.TableDown: ChangeVolume(-1, nowMs); break;
             case CabAction.BackglassUp: ChangeSsf(SsfGroup.Backglass, +1, nowMs); break;
             case CabAction.BackglassDown: ChangeSsf(SsfGroup.Backglass, -1, nowMs); break;
-            case CabAction.FrontUp: ChangeSsf(SsfGroup.Front, +1, nowMs); break;
-            case CabAction.FrontDown: ChangeSsf(SsfGroup.Front, -1, nowMs); break;
+            // Front exciters (near the player) are RL RR: VPX 6-channel mode puts its rear channels
+            // at the lockbar (measured on the cabinet). PinVol's 'Front Sides' (SL SR) is the backbox end.
+            case CabAction.FrontUp: ChangeSsf(SsfGroup.Rear, +1, nowMs); break;
+            case CabAction.FrontDown: ChangeSsf(SsfGroup.Rear, -1, nowMs); break;
         }
     }
 
@@ -79,7 +81,12 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     private void ChangeSsf(SsfGroup group, int delta, long nowMs)
     {
         var t = _book.ChangeSsf(CurrentTable, group, delta);
-        var (name, value) = group == SsfGroup.Backglass ? ("Backbox", t.BackglassDb) : ("Front exciters", t.FrontDb);
+        var (name, value) = group switch
+        {
+            SsfGroup.Backglass => ("Backbox", t.BackglassDb),
+            SsfGroup.Rear => ("Front exciters", t.RearDb),
+            _ => ("Rear exciters", t.FrontDb),
+        };
         var limit = data.SsfLimitDb;
         var level = Math.Clamp((value + limit) / (2.0 * limit), 0, 1);
         output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", Math.Abs(value) >= limit, level));

@@ -11,11 +11,15 @@ static class ToneTest
 {
     public static int Run(string[] args)
     {
-        if (args.Length < 2 || Target(args[1]) is not ToneTarget target)
+        // "tone ch <0-7>": one channel only (0 FL, 1 FR, 4 RL, 5 RR, 6 SL, 7 SR)
+        int[]? channels = args is ["tone", "ch", var n, ..] && int.TryParse(n, out var c) ? [c] : null;
+        if (channels is not null) args = ["tone", $"ch{channels[0]}", .. args[3..]];
+        else if (args.Length < 2 || Target(args[1]) is not ToneTarget t)
         {
-            Console.WriteLine("Usage: tone backbox|front|rear [seconds=8] [levelDb=-30] [hz=40]");
+            Console.WriteLine("Usage: tone backbox|front|rear [seconds=8] [levelDb=-30] [hz=40]   or   tone ch <0-7> [seconds] [levelDb] [hz]");
             return 1;
         }
+        else channels = TestTone.ChannelsFor(t);
         var seconds = args.Length > 2 ? double.Parse(args[2]) : 8;
         var levelDb = args.Length > 3 ? double.Parse(args[3]) : -30;
         var hz = args.Length > 4 ? double.Parse(args[4]) : 40;
@@ -28,7 +32,11 @@ static class ToneTest
         if (mask != 0x63F) { Console.WriteLine("Not a 7.1 layout (mask 0x63F expected) - stopping."); return 1; }
         if (format.BitsPerSample != 32) { Console.WriteLine("Mix format isn't 32-bit float - stopping."); return 1; }
 
-        var tone = new TestTone(format.SampleRate, format.Channels, target, hz, levelDb);
+        // hz 0 = chime (repeating bell ping, easy to locate)
+        var tone = hz == 0
+            ? TestTone.Chime(format.SampleRate, format.Channels, channels, levelDb)
+            : new TestTone(format.SampleRate, format.Channels, channels, hz, levelDb);
+        var target = string.Join("+", channels);
         using var output = new WasapiOut(device, AudioClientShareMode.Shared, true, 100);
         output.Init(new ToneProvider(tone, format));
         Console.WriteLine($"Playing {hz} Hz at {levelDb} dBFS on {target} for {seconds} s...");

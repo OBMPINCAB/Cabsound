@@ -77,6 +77,33 @@ public class TestToneTests
     }
 
     [Fact]
+    public void SingleChannel_OnlyThatChannelPlays()
+    {
+        var tone = new TestTone(Rate, Channels, [6], 150, -20);
+        var buf = Read(tone, Rate / 2);
+
+        for (var ch = 0; ch < Channels; ch++)
+        {
+            var peak = Enumerable.Range(0, Rate / 2).Max(f => Math.Abs(buf[f * Channels + ch]));
+            if (ch == 6) Assert.True(peak > 0.09f);
+            else Assert.Equal(0f, peak);
+        }
+    }
+
+    [Fact]
+    public void Chime_RingsOncePerSecondAndFades()
+    {
+        var buf = Read(TestTone.Chime(Rate, Channels, [7], -20), Rate * 2);
+        float Peak(double fromSec, double toSec) =>
+            Enumerable.Range((int)(fromSec * Rate), (int)((toSec - fromSec) * Rate)).Max(f => Math.Abs(buf[f * Channels + 7]));
+
+        Assert.True(Peak(0.0, 0.1) > 0.08f, "loud at the strike");
+        Assert.True(Peak(0.8, 0.95) < 0.02f, "faded before the next strike");
+        Assert.True(Peak(1.0, 1.1) > 0.08f, "strikes again after 1 s");
+        Assert.Equal(0f, Enumerable.Range(0, Rate * 2).Max(f => Math.Abs(buf[f * Channels + 6])));
+    }
+
+    [Fact]
     public void RefusesLoudLevels()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -5));

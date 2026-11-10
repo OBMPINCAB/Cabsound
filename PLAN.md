@@ -22,8 +22,9 @@
 - Wiring: card Front / Side / Rear → amp (Speaker / Front / Back inputs). **C/SUB jack unused**: amp makes sub + shaker from its inputs (own frequency + volume knobs). The `Channel: SUB` lines in config.txt do nothing; the 90 Hz high-pass on all six wired channels may starve the sub/shaker.
 - **Bass routing test (step B, 2026-11-10):** 40 Hz tone per input, 90 Hz high-pass off (config.txt backed up, restored afterwards, hash-verified). `CabSound.Probe tone backbox|front|rear [s] [dBFS] [Hz]`.
   - Backbox (L R → Speaker input) → **sub only**. Nothing at -30 dBFS, sub reacted at -20 dBFS; shaker no.
-  - Front exciters (SL SR → Front input) → **shaker only** (at -30 dBFS).
-  - Rear exciters (RL RR → Back input) → **shaker only** (at -30 dBFS).
+  - SL SR (labelled "front" then; actually the backbox-end exciters) → **shaker only** (at -30 dBFS).
+  - RL RR (labelled "rear" then; actually the exciters near the player) → **shaker only** (at -30 dBFS).
+- **Channel test (step D, 2026-11-10, chime per channel):** RL → front-left, RR → front-right, SL → rear-right, SR → rear-left. VPX `Sound3D = 4` puts its rear channels at the lockbar, so RL RR = front exciters is correct; SL/SR left-right swap is a wiring fault (owner fixing). CabSound's front exciter buttons (17/18) now adjust RL RR.
   - Why the backbox needed 10 dB more: PinVol's include puts backbox at -10 dB and exciters at +10 dB, a 20 dB gap before the amp.
   - Meaning: the 90 Hz cut on L R starves the **sub**; the 90 Hz cut on the exciters starves the **shaker**. Crossover design: see "Bass routing result" below.
 
