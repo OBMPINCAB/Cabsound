@@ -68,6 +68,17 @@ public class ControlLayoutsTests
     }
 
     [Fact]
+    public void PressOnly_VolumeUpActsOnPress()
+    {
+        var layout = ControlLayouts.PinVolStylePressOnly();
+        var d = new GestureDetector(layout, 2000);
+
+        Assert.Equal([CabAction.TableUp], d.Down(VolUp, 0));
+        Assert.Equal([CabAction.TableDown], d.Down(VolDown, 0));
+        Assert.DoesNotContain(layout, b => b.Hold);
+    }
+
+    [Fact]
     public void HoldVolDownOneSecond_IsNotNightModeYet()
     {
         var d = new GestureDetector(ControlLayouts.PinVolStyle(), 2000);

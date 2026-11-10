@@ -25,6 +25,9 @@ public static class ControlLayouts
         .. Shared(),
     ];
 
+    /// <summary>Layout 1 without the holds: every button acts on press (until the menu exists, step F).</summary>
+    public static List<Binding> PinVolStylePressOnly() => PinVolStyle().Where(b => !b.Hold).ToList();
+
     /// <summary>Layout 2: Volume Up/Down adjust the selected group, Backbox Up cycles groups.</summary>
     public static List<Binding> Simple() =>
     [
