@@ -1,0 +1,104 @@
+using System;
+using System.IO;
+using CabSound.Core;
+using CabSound.Platform;
+using Forms = System.Windows.Forms;
+
+namespace CabSound.App;
+
+/// <summary>
+/// Start-up: load data → close PinVol (asked) → first-run import → find the USB card →
+/// take over config.txt → check Equalizer APO → start running. Returns null when CabSound should exit.
+/// </summary>
+public static class StartupFlow
+{
+    public static CabSoundApp? Run()
+    {
+        try { return RunSteps(); }
+        catch (Exception e)
+        {
+            Log.Write($"Start-up failed: {e}");
+            Message($"CabSound could not start:\n\n{e.Message}\n\nDetails in CabSound.log.", Forms.MessageBoxIcon.Error);
+            return null;
+        }
+    }
+
+    private static CabSoundApp? RunSteps()
+    {
+        Log.Write("CabSound starting");
+
+        // 1. Our data (never silently replaced if it can't be read)
+        var firstRun = !File.Exists(Paths.DataFile);
+        CabSoundData data;
+        try { data = CabSoundDataFile.Load(Paths.DataFile); }
+        catch (InvalidDataException e)
+        {
+            Message($"{e.Message}\n\nCabSound will not start, so your levels aren't lost. Fix or remove the file, then start CabSound again.", Forms.MessageBoxIcon.Error);
+            return null;
+        }
+
+        // 2. PinVol can't run alongside (every press would change levels twice)
+        string? pinVolExe = null;
+        if (PinVolProcess.Running() is { } pinVol)
+        {
+            var answer = Forms.MessageBox.Show("PinVol is running. Close PinVol and let CabSound take over?",
+                "CabSound", Forms.MessageBoxButtons.YesNo, Forms.MessageBoxIcon.Question);
+            if (answer != Forms.DialogResult.Yes) { Log.Write("PinVol kept; CabSound exits"); return null; }
+            pinVolExe = PinVolProcess.ExePath(pinVol);
+            PinVolProcess.Close(pinVol);
+            Log.Write($"PinVol closed ({pinVolExe})");
+        }
+
+        // 3. First run: import PinVol's tables and pop-up position (after PinVol has saved and exited)
+        if (firstRun)
+        {
+            var dir = FindPinVolDir(pinVolExe);
+            if (dir is null) { Log.Write("First run: no PinVol folder chosen; exit"); return null; }
+            data = Import(dir, data);
+            CabSoundDataFile.Save(Paths.DataFile, data);
+            Log.Write($"Imported {data.Tables.Count} tables from {dir}");
+        }
+
+        // 4. The USB card (by ID, or by name if Windows renumbered it)
+        var device = AudioDevice.Find(data.DeviceId, data.DeviceName);
+        if (device is not null && device.ID != data.DeviceId) data = data with { DeviceId = device.ID };
+        Log.Write(device is null ? $"Sound card '{data.DeviceName}' not found" : $"Sound card: {device.FriendlyName}");
+
+        // 5. config.txt → CabSound (backup only while it's still PinVol's)
+        data = SwitchOver.TakeOver(Paths.EqApoConfig, Paths.Backups, DateTime.Now, data);
+        CabSoundDataFile.Save(Paths.DataFile, data);
+        Log.Write($"config.txt uses CabSound (backup: {data.SwitchOverBackup ?? "none"})");
+
+        // 6. Equalizer APO on the card?
+        var apo = device is null ? EqApoStatus.NotOnDevice : EqApoCheck.Status(device.ID);
+        Log.Write($"Equalizer APO: {apo}");
+
+        return new CabSoundApp(data, pinVolExe, apo, deviceFound: device is not null);
+    }
+
+    private static CabSoundData Import(string pinVolDir, CabSoundData data)
+    {
+        var tables = PinVolTablesFile.Parse(File.ReadAllText(Path.Combine(pinVolDir, "PinVolTables.ini")));
+        var imported = PinVolImport.FromPinVol(tables);
+        var settings = Path.Combine(pinVolDir, "PinVolSettings.ini");
+        var display = File.Exists(settings) ? PinVolSettingsImport.Display(File.ReadAllText(settings)) : null;
+        return data with { Calibration = imported.Calibration, Tables = imported.Tables, Display = display };
+    }
+
+    private static string? FindPinVolDir(string? pinVolExe)
+    {
+        foreach (var dir in new[] { pinVolExe is null ? null : Path.GetDirectoryName(pinVolExe), Paths.PinVolDefaultDir })
+            if (dir is not null && File.Exists(Path.Combine(dir, "PinVolTables.ini"))) return dir;
+
+        using var pick = new Forms.FolderBrowserDialog { Description = "First run: pick the PinVol folder (with PinVolTables.ini) to import your table levels." };
+        while (pick.ShowDialog() == Forms.DialogResult.OK)
+        {
+            if (File.Exists(Path.Combine(pick.SelectedPath, "PinVolTables.ini"))) return pick.SelectedPath;
+            Message("That folder has no PinVolTables.ini.", Forms.MessageBoxIcon.Warning);
+        }
+        return null;
+    }
+
+    private static void Message(string text, Forms.MessageBoxIcon icon) =>
+        Forms.MessageBox.Show(text, "CabSound", Forms.MessageBoxButtons.OK, icon);
+}

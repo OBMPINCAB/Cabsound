@@ -24,6 +24,9 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     public string CurrentTable { get; private set; } = PinVolImport.SystemRow;
 
+    /// <summary>Levels of the running table (System volume + 0 offsets if it's new).</summary>
+    public TableLevel Current => _book.Get(CurrentTable);
+
     public void TableChanged(string key, long nowMs)
     {
         CurrentTable = key;

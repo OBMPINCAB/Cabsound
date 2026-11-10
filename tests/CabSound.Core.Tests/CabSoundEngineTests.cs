@@ -148,6 +148,16 @@ public class CabSoundEngineTests
     }
 
     [Fact]
+    public void Current_IsTheRunningTablesLevels_EvenWhenNew()
+    {
+        var (engine, _) = OnTableA();
+        Assert.Equal(new TableLevel("VP.A", 43, 66, 2, 0, -1), engine.Current);
+
+        engine.TableChanged("VP.New", 0);
+        Assert.Equal(new TableLevel("VP.New", 100, 66, 0, 0, 0), engine.Current);
+    }
+
+    [Fact]
     public void Snapshot_KeepsSettingsAndCurrentTables()
     {
         var data = Data() with { DeviceId = "dev", SwitchOverBackup = "bak" };

@@ -1,0 +1,125 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Windows;
+using CabSound.Core;
+using CabSound.Platform;
+using Forms = System.Windows.Forms;
+
+namespace CabSound.App;
+
+/// <summary>The running app: tray icon + menu, pop-up, engine and its threads.</summary>
+public sealed class CabSoundApp
+{
+    private readonly CabSoundEngine _engine;
+    private readonly Workers _workers;
+    private readonly Forms.NotifyIcon _tray;
+    private readonly string? _pinVolExe;
+    private readonly Forms.ToolStripMenuItem _status = new() { Enabled = false };
+    private readonly Forms.ToolStripMenuItem _startWithWindows = new("Start with Windows");
+    private DateTime _lastWarning = DateTime.MinValue;
+
+    public CabSoundApp(CabSoundData data, string? pinVolExe, EqApoStatus apo, bool deviceFound)
+    {
+        _pinVolExe = pinVolExe;
+        var popup = new Popup(data.DisplayOrDefault);
+        _engine = new CabSoundEngine(data, new EngineOutput(data.DeviceId, data.DeviceName, popup, Warn));
+        _workers = new Workers(_engine);
+
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add(_status);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        if (apo != EqApoStatus.Active)
+            menu.Items.Add("Fix Equalizer APO...", null, (_, _) => OpenConfigurator());
+        _startWithWindows.Click += (_, _) => ToggleStartWithWindows();
+        menu.Items.Add(_startWithWindows);
+        menu.Items.Add("Back to PinVol", null, (_, _) => BackToPinVol());
+        menu.Items.Add("Open data folder", null, (_, _) => Process.Start("explorer.exe", Paths.DataDir));
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Exit", null, (_, _) => Exit());
+        menu.Opening += (_, _) =>
+        {
+            _status.Text = _workers.Status;
+            _startWithWindows.Checked = StartupPlan.IsEnabled(StartupFolder.Files(StartupFolder.Path));
+        };
+
+        _tray = new Forms.NotifyIcon { Icon = SystemIcons.Application, Text = "CabSound", ContextMenuStrip = menu, Visible = true };
+
+        if (!deviceFound) Warn($"Sound card '{data.DeviceName}' not found. Table volume won't change.");
+        if (apo != EqApoStatus.Active)
+            Warn(apo == EqApoStatus.NotInstalled
+                ? "Equalizer APO isn't installed. Levels won't apply."
+                : "Equalizer APO isn't active on the sound card. Levels won't apply. Right-click → Fix Equalizer APO.");
+
+        _workers.Start();
+        Log.Write("Running");
+    }
+
+    /// <summary>Tray balloon; at most one a minute so a failing write can't flood the screen.</summary>
+    private void Warn(string message) => Application.Current.Dispatcher.BeginInvoke(() =>
+    {
+        if (DateTime.Now - _lastWarning < TimeSpan.FromMinutes(1)) return;
+        _lastWarning = DateTime.Now;
+        _tray.ShowBalloonTip(5000, "CabSound", message, Forms.ToolTipIcon.Warning);
+    });
+
+    private void ToggleStartWithWindows()
+    {
+        try
+        {
+            var startup = StartupFolder.Files(StartupFolder.Path);
+            var parked = StartupFolder.Files(Paths.ParkedStartup);
+            var steps = StartupPlan.IsEnabled(startup) ? StartupPlan.Disable(startup, parked) : StartupPlan.Enable(startup, parked);
+            StartupFolder.Apply(steps, Paths.ParkedStartup, Environment.ProcessPath!);
+            Log.Write($"Start with Windows: {string.Join(", ", steps)}");
+        }
+        catch (Exception e) { Log.Write($"Start with Windows failed: {e}"); Warn($"Start with Windows failed: {e.Message}"); }
+    }
+
+    private void BackToPinVol()
+    {
+        var answer = Forms.MessageBox.Show("Put PinVol back in charge? CabSound restores config.txt, puts PinVol's startup shortcut back, starts PinVol and closes.",
+            "CabSound", Forms.MessageBoxButtons.YesNo, Forms.MessageBoxIcon.Question);
+        if (answer != Forms.DialogResult.Yes) return;
+
+        try
+        {
+            _workers.Stop();
+            var data = SwitchOver.RollBack(Paths.EqApoConfig, _engine.Snapshot());
+            CabSoundDataFile.Save(Paths.DataFile, data);
+            StartupFolder.Apply(StartupPlan.Disable(StartupFolder.Files(StartupFolder.Path), StartupFolder.Files(Paths.ParkedStartup)),
+                Paths.ParkedStartup, Environment.ProcessPath!);
+            var exe = _pinVolExe ?? Path.Combine(Paths.PinVolDefaultDir, "PinVol.exe");
+            if (File.Exists(exe)) PinVolProcess.Start(exe);
+            Log.Write($"Back to PinVol done ({exe})");
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Back to PinVol failed: {e}");
+            Forms.MessageBox.Show($"Back to PinVol failed: {e.Message}\n\nThe config.txt backup is in CabSound's backups folder.", "CabSound",
+                Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Error);
+        }
+        Shutdown();
+    }
+
+    private void Exit()
+    {
+        _workers.Stop();
+        Log.Write("Exit");
+        Shutdown();
+    }
+
+    private void Shutdown()
+    {
+        _tray.Visible = false;
+        _tray.Dispose();
+        Application.Current.Shutdown();
+    }
+
+    private static void OpenConfigurator()
+    {
+        try { Process.Start(new ProcessStartInfo(EqApoCheck.ConfiguratorPath) { UseShellExecute = true }); }
+        catch (Exception e) { Log.Write($"Configurator: {e.Message}"); }
+    }
+}
