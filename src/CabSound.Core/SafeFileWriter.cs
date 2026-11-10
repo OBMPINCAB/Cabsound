@@ -11,11 +11,24 @@ public static class SafeFileWriter
 {
     private static readonly Encoding NoBom = new UTF8Encoding(false);
 
+    /// <summary>Retries the rename for up to ~1 s while another program (Equalizer APO) is reading the file.</summary>
     public static void Write(string path, string text)
     {
         var temp = path + ".tmp";
         File.WriteAllText(temp, text, NoBom);
-        File.Move(temp, path, overwrite: true);
+        for (var attempt = 1; ; attempt++)
+        {
+            try { File.Move(temp, path, overwrite: true); return; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 20)
+            {
+                Thread.Sleep(50);
+            }
+            catch
+            {
+                File.Delete(temp);
+                throw;
+            }
+        }
     }
 
     /// <summary>Copies the file to backupDir as "name.yyyyMMdd-HHmmss.bak" and returns the copy's path.</summary>

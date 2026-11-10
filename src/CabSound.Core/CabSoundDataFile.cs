@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CabSound.Core;
 
@@ -27,6 +28,7 @@ public sealed record CabSoundData(
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 
+    [JsonIgnore]
     public DisplaySettings DisplayOrDefault => Display ?? DisplaySettings.Default;
 }
 

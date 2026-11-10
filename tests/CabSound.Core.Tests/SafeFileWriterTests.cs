@@ -32,6 +32,21 @@ public sealed class SafeFileWriterTests : IDisposable
     }
 
     [Fact]
+    public void Write_RetriesWhileAnotherProgramBrieflyHoldsTheFile()
+    {
+        // Seen on the cabinet: Equalizer APO reads the include file at the moment CabSound replaces it
+        var path = Path.Combine(_dir, "a.txt");
+        File.WriteAllText(path, "old");
+        var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Delay(150).ContinueWith(_ => reader.Dispose());
+
+        SafeFileWriter.Write(path, "new");
+
+        release.Wait();
+        Assert.Equal("new", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void Write_HasNoByteOrderMark_LikeEqualizerApoFiles()
     {
         var path = Path.Combine(_dir, "a.txt");

@@ -49,6 +49,7 @@ public sealed class CabSoundDataFileTests : IDisposable
 
         var text = File.ReadAllText(path);
         Assert.Contains("\"VP.Totan\"", text);
+        Assert.DoesNotContain("DisplayOrDefault", text);
         Assert.Contains("\n", text);
     }
 
