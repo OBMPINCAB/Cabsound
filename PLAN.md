@@ -6,10 +6,10 @@
 - Goal: one modern app that keeps PinVol's per-table behavior and also handles setup/calibration in Equalizer APO, with a seamless switch-over.
 
 ## Status
-- Done: build steps 1–3 (Core, Platform, Probe). 89 tests pass. I can build and run tests here; only looking at the cabinet and listening need the owner.
+- Done: build steps 1–3 (Core, Platform, Probe), A (Git), B (bass routing test). 99 tests pass. I can build and run tests here; only looking at the cabinet and listening need the owner.
 - `src/CabSound.Core`: PinVol import, table keys, `VolumeBook`, `CabSoundIncludeFile` (headroom), `EqApoConfigSwitcher`, bindings/gestures, conflict checker, `ButtonTwins`, control layouts, overlay menu state, menu keys.
 - `src/CabSound.Platform`: `TableWatcher`, `JoystickReader`, `KeyboardWatcher`, `SystemVolume`, `KeySender`, `PopperControls`.
-- Next: build order step A below.
+- Next: build order step C below.
 
 ## Tech
 - .NET 10, **WPF with built-in Fluent theme** (dark by default, no extra packages).
@@ -20,6 +20,12 @@
 - Table detection works (`VP.Monster Bash (Williams 1998) LW`). PinOne = joystick 0, 32 buttons; every physical button sends key + joystick button (handled by `ButtonTwins`).
 - Menu keys held back from VPX successfully; VPX pause (P) works; overlay shows over the playfield.
 - Wiring: card Front / Side / Rear → amp (Speaker / Front / Back inputs). **C/SUB jack unused**: amp makes sub + shaker from its inputs (own frequency + volume knobs). The `Channel: SUB` lines in config.txt do nothing; the 90 Hz high-pass on all six wired channels may starve the sub/shaker.
+- **Bass routing test (step B, 2026-11-10):** 40 Hz tone per input, 90 Hz high-pass off (config.txt backed up, restored afterwards, hash-verified). `CabSound.Probe tone backbox|front|rear [s] [dBFS] [Hz]`.
+  - Backbox (L R → Speaker input) → **sub only**. Nothing at -30 dBFS, sub reacted at -20 dBFS; shaker no.
+  - Front exciters (SL SR → Front input) → **shaker only** (at -30 dBFS).
+  - Rear exciters (RL RR → Back input) → **shaker only** (at -30 dBFS).
+  - Why the backbox needed 10 dB more: PinVol's include puts backbox at -10 dB and exciters at +10 dB, a 20 dB gap before the amp.
+  - Meaning: the 90 Hz cut on L R starves the **sub**; the 90 Hz cut on the exciters starves the **shaker**. Crossover design: see "Bass routing result" below.
 
 ## Levels model: cabinet calibration + per-table offsets
 - **Cabinet calibration:** one global trim per group (Backbox / Front / Rear), set once; the amp knobs do most of the work.
@@ -66,6 +72,7 @@
 ## Sound Setup
 - **Bass routing test + analysis (done early, step B):** backs up config.txt, temporarily removes the high-pass, plays a 40 Hz tone per input (Backbox, Front, Back); owner answers Yes / A little / No. Bass sweep per group for rattles. Analysis in plain words + recommended settings (which groups keep the cut, gentler cut where the amp needs bass, amp knob positions). One-click apply with backup; config restored automatically after the test; results saved.
 - Channel test, pink-noise level matching with phone meter (sets the cabinet calibration), crossovers, exciter buzz finder.
+- **Bass routing result (decide with owner before step I):** sub is fed only by L R, shaker only by the exciter channels. Any cut in Equalizer APO reaches the amp's sub/shaker too, so it trades exciter/backbox protection for sub/shaker bass. Open questions: does the amp already filter bass out of its backbox/exciter outputs (then the APO cuts can be lowered or removed)? Candidate: L R single gentle cut ~40 Hz (or none); exciters one cut ~50–60 Hz instead of two at 90 Hz. Check by ear/for rattles with the bass sweep.
 - **Keep exciter protection:** the existing low cut on exciters stays whatever the table level (adjusted by the bass routing result).
 
 ## Equalizer APO as invisible engine (one app for the owner)
@@ -86,8 +93,8 @@
 
 ## Build order (each step tested before the next)
 - ~~1–3. Tests, Core, Platform + Probe~~ — done.
-- **A. Housekeeping:** install Git, first commit.
-- **B. Bass routing test** on the cabinet (Probe + config backup). Result decides the crossover design.
+- ~~A. Housekeeping:~~ done (Git, first commit).
+- ~~B. Bass routing test~~ done: backbox → sub, exciters → shaker. Crossover choice still open (see Sound Setup).
 - **C. Core changes (tests first):** calibration + offsets model, import that subtracts "System", Sub hidden unless jack connected, switch-over removes the fixed -5 dB, safe file writer, own data file.
 - **D. Minimal tray app = PinVol replacement:** table detection, Layout 1 buttons, quick pop-up, auto-save, device by name, Equalizer APO install/health check, switch-over + roll back. Cabinet check, then PinVol off.
 - **E. App screens:** Now Playing + Tables.

@@ -1,0 +1,90 @@
+using CabSound.Core;
+using Xunit;
+
+namespace CabSound.Core.Tests;
+
+public class TestToneTests
+{
+    const int Rate = 48000, Channels = 8;
+
+    static float[] Read(TestTone tone, int frames)
+    {
+        var buf = new float[frames * Channels];
+        Assert.Equal(buf.Length, tone.Read(buf, 0, buf.Length));
+        return buf;
+    }
+
+    [Theory]
+    // 7.1 order: FL FR FC LFE BL BR SL SR. Equalizer APO: RL RR = BL BR, SL SR = side.
+    [InlineData(ToneTarget.Backbox, 0, 1)]
+    [InlineData(ToneTarget.FrontExciters, 6, 7)]
+    [InlineData(ToneTarget.RearExciters, 4, 5)]
+    public void Channels_MatchTheCardOutputs(ToneTarget target, int left, int right)
+    {
+        Assert.Equal(new[] { left, right }, TestTone.ChannelsFor(target));
+    }
+
+    [Fact]
+    public void OnlyTargetChannelsPlay()
+    {
+        var buf = Read(new TestTone(Rate, Channels, ToneTarget.RearExciters, 40, -20), Rate);
+
+        for (var ch = 0; ch < Channels; ch++)
+        {
+            var peak = Enumerable.Range(0, Rate).Max(f => Math.Abs(buf[f * Channels + ch]));
+            if (ch is 4 or 5) Assert.True(peak > 0.09f, $"channel {ch} should play");
+            else Assert.Equal(0f, peak);
+        }
+    }
+
+    [Fact]
+    public void Level_IsPeakInDbFullScale()
+    {
+        var buf = Read(new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -20), Rate);
+
+        var peak = Enumerable.Range(Rate / 2, Rate / 2).Max(f => buf[f * Channels]);
+        Assert.InRange(peak, 0.099f, 0.1001f);
+    }
+
+    [Fact]
+    public void Frequency_IsCorrect()
+    {
+        var buf = Read(new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -20), Rate);
+
+        // A 40 Hz sine crosses zero upwards 40 times a second
+        var upward = Enumerable.Range(1, Rate - 1).Count(f => buf[(f - 1) * Channels] <= 0 && buf[f * Channels] > 0);
+        Assert.InRange(upward, 39, 40);
+    }
+
+    [Fact]
+    public void FadesIn_SoExcitersDontThump()
+    {
+        var buf = Read(new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -20), Rate / 100);
+
+        // First 10 ms stays well below the full level (fade is 100 ms)
+        Assert.True(Enumerable.Range(0, Rate / 100).Max(f => Math.Abs(buf[f * Channels])) < 0.02f);
+    }
+
+    [Fact]
+    public void ContinuesSmoothlyAcrossReads()
+    {
+        var whole = Read(new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -20), 2000);
+        var split = new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -20);
+        var a = Read(split, 1000);
+        var b = Read(split, 1000);
+
+        Assert.Equal(whole, a.Concat(b).ToArray());
+    }
+
+    [Fact]
+    public void RefusesLoudLevels()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -5));
+    }
+
+    [Fact]
+    public void RefusesDevicesWithoutEnoughChannels()
+    {
+        Assert.Throws<ArgumentException>(() => new TestTone(Rate, 2, ToneTarget.RearExciters, 40, -20));
+    }
+}

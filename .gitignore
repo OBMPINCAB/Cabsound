@@ -5,3 +5,4 @@ obj/
 build-results.txt
 test-results.txt
 probe-log.txt
+backups/

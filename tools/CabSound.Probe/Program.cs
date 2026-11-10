@@ -5,6 +5,9 @@ using Binding = CabSound.Core.Binding;
 
 // CabSound Probe: checks everything step 3 touches. Changes nothing, except the menu test
 // sends VPX its pause key (P) so the table pauses while the test menu is open.
+// "tone ..." runs the bass routing test tone instead (see ToneTest.cs).
+if (args is ["tone", ..]) return ToneTest.Run(args);
+
 var logPath = Path.Combine(Environment.CurrentDirectory, "probe-log.txt");
 var log = new StreamWriter(logPath, append: false) { AutoFlush = true };
 void Say(string s) { var line = $"{DateTime.Now:HH:mm:ss.fff}  {s}"; Console.WriteLine(line); log.WriteLine(line); }
