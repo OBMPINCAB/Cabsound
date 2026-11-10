@@ -1,0 +1,41 @@
+# CabSound — handoff for Claude Code
+
+CabSound replaces PinVol (per-table volume/SSF levels) and adds an Equalizer APO front end
+for this virtual pinball cabinet. **Read PLAN.md first** — it is the approved plan and lists
+what is done, what was confirmed on the cabinet, and the build order.
+
+## How the owner wants to work (always follow)
+- Concise answers, bullets, no fluff. Simple over clever; readable, maintainable code.
+- **TDD always**: write/adjust tests before implementation. Small, testable increments.
+- Ask, don't assume, when uncertain. Match the existing code style and patterns.
+- Never change the owner's live files (Equalizer APO config.txt, PinVol files, VPX/Popper
+  settings) without a backup and the owner's OK.
+
+## Build / test
+- `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
+  Last result: 89 passed, 0 failed.
+- `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
+
+## Layout
+- `src/CabSound.Core` — pure logic, fully unit-tested (PinVol import, table keys, levels,
+  CabSoundSSF.txt with headroom, config.txt include switcher, bindings/gestures, conflict
+  checker, ButtonTwins, control layouts, overlay menu state, menu keys).
+- `src/CabSound.Platform` — Windows-only: TableWatcher (WMI), JoystickReader (winmm),
+  KeyboardWatcher (LL hook, optional HoldBack), SystemVolume (NAudio), KeySender,
+  PopperControls (winsqlite3, read-only).
+- `tools/CabSound.Probe` — console test tool with a WinForms test overlay.
+- Next: PLAN.md build order step A (Git), B (bass routing test), C (Core changes), then
+  `src/CabSound.App` (WPF, built-in Fluent theme, tray app) as a minimal PinVol replacement.
+
+## Cabinet facts (verified)
+- PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:
+  %APPDATA%\VPinballX\VPinballX.ini. Popper DB: C:\vPinball\PinUPSystem\PUPDatabase.db.
+- PinVol: C:\Users\PINBALL\Desktop\PinVol-20251008 (171 table rows; most at BG -10 / +10 / +10).
+- Equalizer APO: C:\Program Files\EqualizerAPO\config\config.txt (Include: PinVolSSF.txt).
+- Audio: USB 7.1 card (Front→backbox L R, Side→SL SR, Rear→RL RR) → Cleveland Software Design
+  SSF amp. C/SUB jack NOT connected: amp makes sub + shaker from its inputs (own knobs).
+- PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
+  Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,
+  17/18 Ctrl+I/Ctrl+G. btn 24 unknown/free.
+- Holding back flipper/magna/Start keys from VPX via the LL hook works; VPX pause key P works;
+  topmost overlay shows over the playfield. Overlay needs user-set rotation (default unclear).

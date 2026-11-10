@@ -1,0 +1,69 @@
+using System.Runtime.InteropServices;
+
+namespace CabSound.Platform;
+
+/// <summary>
+/// Global keyboard hook that only OBSERVES keys: every key is always passed on,
+/// so VPX, Popper and tables never lose input.
+/// </summary>
+public sealed class KeyboardWatcher : IDisposable
+{
+    public event Action<int, bool>? Key; // virtual-key code, pressed
+
+    /// <summary>
+    /// When set and it returns true for a key, that key is held back from other programs
+    /// (used only while the on-screen menu is open). Keys CabSound sends itself always pass.
+    /// </summary>
+    public Func<int, bool>? HoldBack { get; set; }
+
+    private readonly HookProc _proc; // kept alive so the GC can't collect the callback
+    private Thread? _thread;
+    private uint _threadId;
+
+    public KeyboardWatcher() => _proc = OnHook;
+
+    public void Start()
+    {
+        _thread = new Thread(() =>
+        {
+            _threadId = GetCurrentThreadId();
+            var hook = SetWindowsHookEx(13 /* WH_KEYBOARD_LL */, _proc, GetModuleHandle(null), 0);
+            while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
+            UnhookWindowsHookEx(hook);
+        }) { IsBackground = true, Name = "CabSound keyboard" };
+        _thread.Start();
+    }
+
+    private IntPtr OnHook(int code, IntPtr wParam, IntPtr lParam)
+    {
+        if (code >= 0)
+        {
+            var vk = Marshal.ReadInt32(lParam);
+            var injected = (Marshal.ReadInt32(lParam, 8) & 0x10) != 0; // LLKHF_INJECTED
+            var msg = (int)wParam;
+            if (msg is 0x100 or 0x104) Key?.Invoke(vk, true);        // WM_KEYDOWN, WM_SYSKEYDOWN
+            else if (msg is 0x101 or 0x105) Key?.Invoke(vk, false);  // WM_KEYUP, WM_SYSKEYUP
+
+            if (!injected && HoldBack?.Invoke(vk) == true) return 1;
+        }
+        return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
+    }
+
+    public void Dispose()
+    {
+        if (_threadId != 0) PostThreadMessage(_threadId, 0x12 /* WM_QUIT */, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int idHook, HookProc fn, IntPtr hMod, uint threadId);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hWnd, uint min, uint max);
+    [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+}

@@ -1,0 +1,105 @@
+# CabSound — plan (PinVol replacement + Equalizer APO front end)
+
+## Context
+- Cabinet: 7.1 USB card → Cleveland Software Design SSF amp: backbox (L R), 4 exciters (SL SR RL RR). Amp makes sub + bass shaker from its inputs. PinVol + Equalizer APO today.
+- Problems found: SSF levels ~20 dB off (most of the 171 PinVol rows pinned at -10/+10/+10, the limit), clipping risk (+10 dB boost vs -5 dB headroom), PinVol hotkeys use Ctrl (= magna save in VPX) and F9/F8 (= Start/Credit in VPX/Popper).
+- Goal: one modern app that keeps PinVol's per-table behavior and also handles setup/calibration in Equalizer APO, with a seamless switch-over.
+
+## Status
+- Done: build steps 1–3 (Core, Platform, Probe). 89 tests pass. I can build and run tests here; only looking at the cabinet and listening need the owner.
+- `src/CabSound.Core`: PinVol import, table keys, `VolumeBook`, `CabSoundIncludeFile` (headroom), `EqApoConfigSwitcher`, bindings/gestures, conflict checker, `ButtonTwins`, control layouts, overlay menu state, menu keys.
+- `src/CabSound.Platform`: `TableWatcher`, `JoystickReader`, `KeyboardWatcher`, `SystemVolume`, `KeySender`, `PopperControls`.
+- Next: build order step A below.
+
+## Tech
+- .NET 10, **WPF with built-in Fluent theme** (dark by default, no extra packages).
+- Core logic in `CabSound.Core` (TDD, tests first). Windows-only pieces in `CabSound.Platform`. UI in `CabSound.App`.
+- Runs as a tray app, starts with Windows. Single `.exe` via `dotnet publish`.
+
+## Confirmed on the cabinet (Probe runs)
+- Table detection works (`VP.Monster Bash (Williams 1998) LW`). PinOne = joystick 0, 32 buttons; every physical button sends key + joystick button (handled by `ButtonTwins`).
+- Menu keys held back from VPX successfully; VPX pause (P) works; overlay shows over the playfield.
+- Wiring: card Front / Side / Rear → amp (Speaker / Front / Back inputs). **C/SUB jack unused**: amp makes sub + shaker from its inputs (own frequency + volume knobs). The `Channel: SUB` lines in config.txt do nothing; the 90 Hz high-pass on all six wired channels may starve the sub/shaker.
+
+## Levels model: cabinet calibration + per-table offsets
+- **Cabinet calibration:** one global trim per group (Backbox / Front / Rear), set once; the amp knobs do most of the work.
+- **Per-table levels:** offsets on top of the calibration, ±10 (SSF limit setting).
+- **Import:** PinVol's "System" row becomes the calibration; it is subtracted from every table, so most tables become 0 / 0 / 0. New tables start at 0 / 0 / 0.
+- Why: the 171 identical rows are one cabinet-wide correction, not per-table tuning. Per-table sliders get their full range back; recalibrating is one change.
+
+## Sound engine
+- Table volume → Windows master volume (Core Audio), the same approach PinVol uses. **Target the USB card by name/ID** (chosen in Settings), not "default device".
+- Calibration + per-table levels → `CabSoundSSF.txt` include (same format as PinVol's file).
+- **Headroom lives in one place: the include file.** If any group ends up above 0 dB, all groups are lowered by the largest boost (already built in `CabSoundIncludeFile`).
+- **Switch-over:** config.txt include changes `PinVolSSF.txt` → `CabSoundSSF.txt` **and the fixed `Preamp: -5 dB` is removed** (otherwise the cabinet gets ~10 dB quieter). Backup kept; one click back to PinVol. Wizard includes a "turn the amp up once" step.
+- **Sub:** not in the first version (jack not connected). Code stays, hidden behind the "C/SUB jack connected" setting; no SUB line written unless it is on. The dead `Channel: SUB` block is dropped when CabSound takes over config.txt.
+
+## Robustness rules
+- **Safe file writes:** write to a temp file, then rename; group rapid presses into one write (Equalizer APO reloads the file while it changes).
+- **Fast key handling:** hook and joystick handlers only queue work; no file or UI work on the hook thread (else Windows drops the hook and flippers can lag).
+- **Live files:** config.txt changed only with a backup and the owner's OK. PinVol's files are read-only for CabSound.
+
+## Controls (final)
+- Layout 1 (default, PinVol jobs): btn 20/21 table vol, 19/16 backbox, 17/18 front exciters. Layout 2 (switch in app): 20/21 adjust selected, 19 next group (Table → Backbox → Front exciters → Rear exciters).
+- Both: hold Vol Up 1 s = on-screen menu (flippers move, magna change, Start saves, Vol Up/timeout cancels; table paused, menu keys held back). Hold Vol Down 2 s = night mode.
+- **Later (Controls screen):** rebindable actions; binding types = key, key combo, joystick button, two-button chord, hold. "Press to assign" capture. Conflict checker reads VPX keys (`VPinballX.ini`) and Popper controls (`PUPDatabase.db`) and warns if a binding is also a flipper, magna save, Start, Exit, etc.
+- Keys are observed, not blocked, except menu keys while the menu is open.
+
+## Quick pop-up (PinVol style)
+- Settings: display style = Quick pop-up / Full menu / Both (default Both: single presses show the pop-up, hold Vol Up opens the menu).
+- Pop-up: table name, group, value + level bar, limit colour, night-mode icon; fades after ~2 s; game keeps running (no pause, no keys held back).
+- Never takes focus: WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW, shown without activating (apply to the full menu window too).
+- Hold-to-repeat (~0.4 s) on direct SSF buttons (19/16/17/18); Vol Up/Down can't repeat (their holds = menu / night mode).
+- Changes apply instantly and auto-save per table.
+
+## On-screen display settings
+- Rotation 0/90/180/270, position presets (near lockdown bar / middle / near backbox, follows rotation) + nudge, size, monitor, semi-transparent. Live preview; adjustable from the cabinet menu too.
+
+## Screens
+1. **Now Playing:** current table, big sliders for Table / Backbox / Front / Rear, limit warning, night mode toggle.
+2. **Tables:** searchable list; edit or reset levels; copy one table's levels to others.
+3. **Controls:** bindings, press-to-assign, conflict warnings, live "button test".
+4. **Sound Setup** (Equalizer APO front end): see below.
+5. **Settings:** on-screen display, sound device, SSF limit (default ±10), C/SUB jack connected, startup.
+6. **First-run wizard:** finds PinVol → imports tables, levels, settings → check buttons → amp-up step → turns PinVol off at startup → done. Every step can be undone.
+
+## Sound Setup
+- **Bass routing test + analysis (done early, step B):** backs up config.txt, temporarily removes the high-pass, plays a 40 Hz tone per input (Backbox, Front, Back); owner answers Yes / A little / No. Bass sweep per group for rattles. Analysis in plain words + recommended settings (which groups keep the cut, gentler cut where the amp needs bass, amp knob positions). One-click apply with backup; config restored automatically after the test; results saved.
+- Channel test, pink-noise level matching with phone meter (sets the cabinet calibration), crossovers, exciter buzz finder.
+- **Keep exciter protection:** the existing low cut on exciters stays whatever the table level (adjusted by the bass routing result).
+
+## Equalizer APO as invisible engine (one app for the owner)
+- Don't rebuild the APO engine (system audio plug-in, high risk, no gain). CabSound is the only UI; Equalizer APO's Editor is never needed.
+- **Install check:** detect Equalizer APO installed and active on the USB 7.1 card; if not, one "Fix" button opens its Configurator.
+- **Health check at startup:** warn if a Windows update switched the APO off (today this fails silently).
+- **CabSound owns config.txt:** writes all of it, always with a backup.
+- **Safe-mode button:** restore last known-good config.txt in one press (also from cabinet buttons).
+- To verify on the PC first: whether the Configurator can be driven from the command line, and where the registry shows the APO is active per device.
+
+## Cabinet-specific EQ features (later)
+- **Night mode in the EQ:** cut deep bass/shaker and lower exciters, not just volume.
+- **EQ presets:** 2–3 named presets (e.g. "less bass", "more exciter punch") assignable to a table; switch on table launch. Decide after living with the app.
+- Dropped: delay alignment (backbox and exciters play different sounds), bundled installer (only if the app is ever shared).
+
+## Tune with Claude
+- "Export tuning report" button: saves config.txt, amp test results, levels, notes on what you hear, and copies a ready-made question to paste/attach in a Claude chat. No API key.
+
+## Build order (each step tested before the next)
+- ~~1–3. Tests, Core, Platform + Probe~~ — done.
+- **A. Housekeeping:** install Git, first commit.
+- **B. Bass routing test** on the cabinet (Probe + config backup). Result decides the crossover design.
+- **C. Core changes (tests first):** calibration + offsets model, import that subtracts "System", Sub hidden unless jack connected, switch-over removes the fixed -5 dB, safe file writer, own data file.
+- **D. Minimal tray app = PinVol replacement:** table detection, Layout 1 buttons, quick pop-up, auto-save, device by name, Equalizer APO install/health check, switch-over + roll back. Cabinet check, then PinVol off.
+- **E. App screens:** Now Playing + Tables.
+- **F. Full on-screen menu** + display settings (rotation, position).
+- **G. Controls screen:** press-to-assign, conflict warnings.
+- **H. First-run wizard** polish (import, amp-up step, undo).
+- **I. Sound Setup:** level matching (sets calibration), crossovers, buzz finder — needs a quiet room. Then full config.txt ownership + safe mode, night-mode EQ.
+- **J. Tune with Claude** report export. EQ presets if still wanted.
+
+## Decisions
+- CabSound keeps its data (tables, settings, backups, test results) **next to the `.exe`**, PinVol style. So it must be installed in a writable folder (e.g. `C:\vPinball\CabSound`), not Program Files.
+
+## Verification
+- Every core step: `run-tests.bat` → `Failed: 0`.
+- Cabinet checks per step: launch a table from Popper → correct table shown; press PinOne buttons mid-game → levels change, no flipper/magna/start side effects, no input lag; restart → levels remembered; roll back to PinVol works; loudness after switch-over matches before (after the amp-up step).

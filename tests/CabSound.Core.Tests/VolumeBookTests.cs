@@ -1,0 +1,78 @@
+using CabSound.Core;
+using Xunit;
+
+namespace CabSound.Core.Tests;
+
+public class VolumeBookTests
+{
+    private static VolumeBook Book() => new(new[]
+    {
+        new TableLevel("System", 100, 66, -10, 10, 10),
+        new TableLevel("VP.Fish Tales", 43, 71, -10, 10, 10),
+    }, ssfLimitDb: 10);
+
+    [Fact]
+    public void Get_KnownTable_ReturnsSavedLevels()
+    {
+        Assert.Equal(43, Book().Get("VP.Fish Tales").Volume);
+    }
+
+    [Fact]
+    public void Get_NewTable_StartsFromSystemLevels()
+    {
+        var t = Book().Get("VP.Brand New");
+
+        Assert.Equal(new TableLevel("VP.Brand New", 100, 66, -10, 10, 10), t);
+    }
+
+    [Fact]
+    public void ChangeVolume_ClampsBetween0And100()
+    {
+        var b = Book();
+
+        Assert.Equal(48, b.ChangeVolume("VP.Fish Tales", +5).Volume);
+        Assert.Equal(100, b.ChangeVolume("VP.Fish Tales", +500).Volume);
+        Assert.Equal(0, b.ChangeVolume("VP.Fish Tales", -500).Volume);
+    }
+
+    [Fact]
+    public void ChangeSsf_ClampsToLimit()
+    {
+        var b = Book();
+
+        Assert.Equal(10, b.ChangeSsf("VP.Fish Tales", SsfGroup.Front, +1).FrontDb);
+        Assert.Equal(-10, b.ChangeSsf("VP.Fish Tales", SsfGroup.Backglass, -1).BackglassDb);
+        Assert.Equal(9, b.ChangeSsf("VP.Fish Tales", SsfGroup.Rear, -1).RearDb);
+    }
+
+    [Fact]
+    public void ChangeSsf_SubGroup_ChangesSubLevel()
+    {
+        var b = Book();
+
+        Assert.Equal(-1, b.ChangeSsf("VP.Fish Tales", SsfGroup.Sub, -1).SubDb);
+        Assert.Equal(-10, b.ChangeSsf("VP.Fish Tales", SsfGroup.Sub, -50).SubDb);
+    }
+
+    [Fact]
+    public void ChangeSsf_ReportsWhenLimitHit()
+    {
+        var b = Book();
+
+        b.ChangeSsf("VP.Fish Tales", SsfGroup.Front, +1);
+
+        Assert.True(b.IsAtSsfLimit("VP.Fish Tales"));
+    }
+
+    [Fact]
+    public void Changes_AreSavedAndNewTablesAppendedInOrder()
+    {
+        var b = Book();
+        b.ChangeVolume("VP.Brand New", -10);
+
+        var all = b.All();
+
+        Assert.Equal(new[] { "System", "VP.Fish Tales", "VP.Brand New" }, all.Select(t => t.Name));
+        Assert.Equal(90, all[2].Volume);
+    }
+}
