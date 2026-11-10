@@ -1,0 +1,78 @@
+namespace CabSound.Core;
+
+/// <summary>What the engine needs from the outside world (Windows volume, files, pop-up).</summary>
+public interface IEngineOutput
+{
+    void SetVolume(int percent);
+    void WriteInclude(string text);
+    void SaveData(CabSoundData data);
+    void ShowPopup(PopupInfo info);
+}
+
+/// <summary>What the quick pop-up shows. Value: "43" for volume, "+3 dB" for an SSF offset.</summary>
+public sealed record PopupInfo(string Table, string Group, string Value, bool AtLimit);
+
+/// <summary>
+/// CabSound's brain: applies a table's levels when it starts, and button actions (Layout 1)
+/// while it runs. Volume is applied at once; SSF changes and saving go through WriteScheduler.
+/// Call from one thread only.
+/// </summary>
+public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
+{
+    private readonly VolumeBook _book = new(data.Tables, data.SsfLimitDb);
+    private readonly WriteScheduler _writes = new();
+
+    public string CurrentTable { get; private set; } = PinVolImport.SystemRow;
+
+    public void TableChanged(string key, long nowMs)
+    {
+        CurrentTable = key;
+        output.SetVolume(_book.Get(key).Volume);
+        output.WriteInclude(Include());
+    }
+
+    public void Handle(CabAction action, long nowMs)
+    {
+        switch (action)
+        {
+            case CabAction.TableUp: ChangeVolume(+1, nowMs); break;
+            case CabAction.TableDown: ChangeVolume(-1, nowMs); break;
+            case CabAction.BackglassUp: ChangeSsf(SsfGroup.Backglass, +1, nowMs); break;
+            case CabAction.BackglassDown: ChangeSsf(SsfGroup.Backglass, -1, nowMs); break;
+            case CabAction.FrontUp: ChangeSsf(SsfGroup.Front, +1, nowMs); break;
+            case CabAction.FrontDown: ChangeSsf(SsfGroup.Front, -1, nowMs); break;
+        }
+    }
+
+    public void Tick(long nowMs) => Write(_writes.Due(nowMs));
+
+    public void Flush() => Write(_writes.TakeAll());
+
+    public CabSoundData Snapshot() => data with { Tables = _book.All() };
+
+    private void ChangeVolume(int delta, long nowMs)
+    {
+        var t = _book.ChangeVolume(CurrentTable, delta);
+        output.SetVolume(t.Volume);
+        output.ShowPopup(new PopupInfo(CurrentTable, "Table volume", $"{t.Volume}", false));
+        _writes.DataChanged(nowMs);
+    }
+
+    private void ChangeSsf(SsfGroup group, int delta, long nowMs)
+    {
+        var t = _book.ChangeSsf(CurrentTable, group, delta);
+        var (name, value) = group == SsfGroup.Backglass ? ("Backbox", t.BackglassDb) : ("Front exciters", t.FrontDb);
+        output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", Math.Abs(value) >= data.SsfLimitDb));
+        _writes.IncludeChanged(nowMs);
+        _writes.DataChanged(nowMs);
+    }
+
+    private void Write((bool Include, bool Data) due)
+    {
+        if (due.Include) output.WriteInclude(Include());
+        if (due.Data) output.SaveData(Snapshot());
+    }
+
+    private string Include() =>
+        CabSoundIncludeFile.Build(_book.Get(CurrentTable), data.Calibration, data.SubConnected);
+}
