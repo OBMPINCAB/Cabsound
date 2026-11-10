@@ -1,36 +1,24 @@
 # CabSound — handoff (2026-11-10)
 
-Read `CLAUDE.md` (how the owner works, cabinet facts) and `PLAN.md` (approved plan, build order A–J) first.
+Read `CLAUDE.md` and `PLAN.md` first. Step D spec/plan: `docs/superpowers/specs|plans/2026-11-10-step-d-*`.
+Ledger with every ruling: `.superpowers/sdd/2026-11-10-step-d-tray-app/progress.md` (git-ignored).
 
 ## Where things stand
-- Build steps 1–3, A, B, C done. `dotnet test tests\CabSound.Core.Tests` → 120 passed, 0 failed.
-- Steps B and C merged into `main` (fast-forward).
-  - If `git` isn't on PATH in the session, use `"C:\Program Files\Git\cmd\git.exe"`.
-- **Step B result:** backbox (L R) → sub only; front + rear exciters → shaker only. Details in PLAN.md. Live config.txt is unchanged (restored + hash-verified).
-- No `src/CabSound.App` yet.
+- Branch `step-d/tray-app` (not merged). 179 tests pass. Tasks 1–8 done, final review done (2 Important fixed).
+- **CabSound is running on the cabinet** from `App\CabSound.exe` (publish with `publish-app.bat`, run it by full path).
+  PinVol is closed; config.txt uses `CabSoundSSF.txt` (original in `App\backups\config.txt.20261110-072121.bak`).
+- Cabinet check (task 9) done so far: take-over OK, import OK, buttons + pop-up OK, rotation fixed, level bar
+  + volume step 1/2/5 added (owner request), restart remembers levels, include-write retry added.
 
-## Step C — what's in Core now
-- `PinVolImport.FromPinVol` → `ImportResult(Calibration, Tables)`: System row = calibration, tables = offsets. Exact values kept even beyond ±10 (5 tables, e.g. TOTAN backbox +20) — owner's choice.
-- `VolumeBook`: new tables = System volume + 0 offsets; beyond-limit offsets can only move back toward the limit.
-- `CabSoundIncludeFile.Build(table, calibration, subConnected)`: calibration + offset, headroom over written groups only, SUB line only if connected.
-- `EqApoConfigSwitcher.UseCabSound` also comments out `Channel: all` preamps (`# Off while CabSound is active: Preamp: -5 dB`); `UsePinVol` restores the file exactly.
-- `SafeFileWriter.Write` (temp + rename, no BOM), `SafeFileWriter.Backup` (timestamped `.bak`).
-- `CabSoundDataFile` → `CabSound.json` (calibration, SubConnected, SsfLimitDb, tables). The App passes the path next to the exe.
+## PAUSED: exciter channel mapping
+- Owner's report: front exciter buttons seemed to change the rear exciters; flipper sounds in odd places.
+- Tone/chime tests by ear were contradictory (tones ring through the whole playfield). See ledger.
+- **Commit 830b566 remaps buttons 17/18 to RL RR based on the first (unreliable) run — may need reverting.**
+  CLAUDE.md "Cabinet facts" and PLAN.md were updated with that first run's mapping — re-check them too.
+- Next: run `tools\CabSound.Probe\bin\Release\net10.0-windows\CabSound.Probe.exe clicks 900 -20`
+  (ch4 RL = 1 click, ch5 RR = 2, ch6 SL = 3, ch7 SR = 4, repeating every 4 s). Owner names the loudest
+  count at each corner (front = lockdown bar end). Then decide: wiring fix vs. button mapping.
+- Owner said not to rewire until the mapping is confirmed.
 
-## Decisions made
-- Data lives **next to the `.exe`**, so the app must sit in a writable folder (e.g. `C:\vPinball\CabSound`).
-- PinVol's files are read-only for CabSound.
-- Equalizer APO stays as the engine; CabSound becomes the only UI.
-- Dropped: delay alignment, bundled installer. Per-table EQ → 2–3 presets, decided later.
-
-## Open
-- **Crossover design** (owner to decide; needed by step I): see PLAN.md "Bass routing result".
-- `SsfIncludeFile` (old, no calibration/headroom) is now unused, superseded by `CabSoundIncludeFile`. Ask owner before deleting.
-
-## Next: step D — minimal tray app (PinVol replacement)
-- See PLAN.md. Includes grouping rapid presses into one write (not done in Core).
-
-## Things to watch
-- `SystemVolume` uses the Windows default device; plan says target the USB card by name/ID (it shows as `Speakers (3- USB Sound Device)`).
-- Key/joystick handlers must only queue work (hook thread).
-- Commit after each green step.
+## Remaining cabinet checks (plan task 9)
+- Loudness after amp-up (~5 dB), Back to PinVol (config.txt hash must match the backup), Start with Windows + reboot.

@@ -104,6 +104,19 @@ public class TestToneTests
     }
 
     [Fact]
+    public void Chime_CanStrikeFasterAndAtOtherPitches()
+    {
+        var buf = Read(TestTone.Chime(Rate, Channels, [4], -20, hz: 1320, strikesPerSecond: 3), Rate);
+        float Peak(double fromSec, double toSec) =>
+            Enumerable.Range((int)(fromSec * Rate), (int)((toSec - fromSec) * Rate)).Max(f => Math.Abs(buf[f * Channels + 4]));
+
+        Assert.True(Peak(0.333, 0.36) > 0.07f, "second strike at 1/3 s");
+        Assert.True(Peak(0.30, 0.33) < Peak(0.333, 0.36), "quieter just before the strike");
+        var upward = Enumerable.Range(1, Rate / 3 - 1).Count(f => buf[(f - 1) * Channels + 4] <= 0 && buf[f * Channels + 4] > 0);
+        Assert.InRange(upward, 1320 / 3 - 2, 1320 / 3 + 1);
+    }
+
+    [Fact]
     public void RefusesLoudLevels()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -5));

@@ -43,10 +43,15 @@ public sealed class TestTone
     };
 
     private bool _chime;
+    private double _strikesPerSecond = 1;
 
-    /// <summary>Bell-like 880 Hz ping once a second, fading out: easy to tell where it comes from.</summary>
-    public static TestTone Chime(int sampleRate, int channels, int[] activeChannels, double levelDb) =>
-        new(sampleRate, channels, activeChannels, 880, levelDb) { _chime = true };
+    /// <summary>
+    /// Bell-like ping that fades out, repeating: easy to tell where it comes from. Different pitch and
+    /// strike rate per channel make each channel recognisable.
+    /// </summary>
+    public static TestTone Chime(int sampleRate, int channels, int[] activeChannels, double levelDb,
+        double hz = 880, double strikesPerSecond = 1) =>
+        new(sampleRate, channels, activeChannels, hz, levelDb) { _chime = true, _strikesPerSecond = strikesPerSecond };
 
     public int Read(float[] buffer, int offset, int count)
     {
@@ -61,10 +66,11 @@ public sealed class TestTone
         return frames * _channels;
     }
 
-    // Strike (5 ms attack, no click) then exponential decay, repeating every second
+    // Strike (5 ms attack, no click) then exponential decay, repeating at the strike rate
     private double ChimeEnvelope()
     {
-        var t = (double)(_frame % _sampleRate) / _sampleRate;
+        var period = (long)(_sampleRate / _strikesPerSecond);
+        var t = (double)(_frame % period) / _sampleRate;
         return Math.Min(1.0, t / 0.005) * Math.Exp(-6 * t);
     }
 }
