@@ -8,7 +8,7 @@ namespace CabSound.App;
 
 /// <summary>
 /// Start-up: load data → close PinVol (asked) → first-run import → find the USB card →
-/// take over config.txt → check Equalizer APO → start running. Returns null when CabSound should exit.
+/// check Equalizer APO → take over config.txt → start running. Returns null when CabSound should exit.
 /// </summary>
 public static class StartupFlow
 {
@@ -64,14 +64,19 @@ public static class StartupFlow
         if (device is not null && device.ID != data.DeviceId) data = data with { DeviceId = device.ID };
         Log.Write(device is null ? $"Sound card '{data.DeviceName}' not found" : $"Sound card: {device.FriendlyName}");
 
-        // 5. config.txt → CabSound (backup only while it's still PinVol's)
-        data = SwitchOver.TakeOver(Paths.EqApoConfig, Paths.Backups, DateTime.Now, data);
-        CabSoundDataFile.Save(Paths.DataFile, data);
-        Log.Write($"config.txt uses CabSound (backup: {data.SwitchOverBackup ?? "none"})");
+        // 5. Equalizer APO installed / on the card? (can't check the card if it wasn't found)
+        EqApoStatus? apo = device is null
+            ? (File.Exists(Paths.EqApoConfig) ? null : EqApoStatus.NotInstalled)
+            : EqApoCheck.Status(device.ID);
+        Log.Write($"Equalizer APO: {apo?.ToString() ?? "not checked (no sound card)"}");
 
-        // 6. Equalizer APO on the card?
-        var apo = device is null ? EqApoStatus.NotOnDevice : EqApoCheck.Status(device.ID);
-        Log.Write($"Equalizer APO: {apo}");
+        // 6. config.txt → CabSound (backup only while it's still PinVol's); nothing to switch without Equalizer APO
+        if (apo != EqApoStatus.NotInstalled && File.Exists(Paths.EqApoConfig))
+        {
+            data = SwitchOver.TakeOver(Paths.EqApoConfig, Paths.Backups, DateTime.Now, data);
+            CabSoundDataFile.Save(Paths.DataFile, data);
+            Log.Write($"config.txt uses CabSound (backup: {data.SwitchOverBackup ?? "none"})");
+        }
 
         return new CabSoundApp(data, pinVolExe, apo, deviceFound: device is not null);
     }

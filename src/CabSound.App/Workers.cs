@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using CabSound.Core;
 using CabSound.Platform;
@@ -31,18 +32,27 @@ public sealed class Workers(CabSoundEngine engine)
         }
     }
 
-    /// <summary>Stops all threads; the engine thread writes anything still pending first.</summary>
-    public void Stop()
+    /// <summary>
+    /// Stops all threads; the engine thread runs queued presses and writes anything pending first.
+    /// Returns false if a thread didn't stop in time (the engine may still be running).
+    /// </summary>
+    public bool Stop()
     {
         _stop.Cancel();
-        foreach (var t in _threads) t.Join(5000);
+        var clean = true;
+        foreach (var t in _threads)
+            if (!t.Join(5000)) { clean = false; Log.Write($"{t.Name} didn't stop within 5 s"); }
+        return clean;
     }
 
     private static long Now => Environment.TickCount64;
 
     private void InputLoop()
     {
-        var joystick = new JoystickReader();
+        // Only PinOne: the first joystick found (joystick 0 on this cabinet); other controllers are ignored
+        var pinOne = JoystickReader.List().Select(j => j.Id).DefaultIfEmpty(0).First();
+        Log.Write($"Listening to joystick {pinOne}");
+        var joystick = new JoystickReader(onlyId: pinOne);
         var gestures = new GestureDetector(ControlLayouts.PinVolStylePressOnly(), 2000);
         var repeat = new RepeatTimer();
         var started = new Dictionary<InputId, IReadOnlyList<CabAction>>();
@@ -103,6 +113,12 @@ public sealed class Workers(CabSoundEngine engine)
                 if (_queue.TryTake(out var work, 50)) { work(); UpdateStatus(); }
                 engine.Tick(Now);
             }
+            catch (Exception e) { Log.Write($"Engine: {e}"); }
+        }
+        // Presses queued just before stopping still count
+        while (_queue.TryTake(out var late))
+        {
+            try { late(); }
             catch (Exception e) { Log.Write($"Engine: {e}"); }
         }
         try { engine.Flush(); }

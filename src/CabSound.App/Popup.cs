@@ -83,9 +83,11 @@ public sealed class Popup : Window
         _barScale.BeginAnimation(ScaleTransform.ScaleXProperty,
             new DoubleAnimation(info.Level, TimeSpan.FromMilliseconds(150)) { EasingFunction = new QuadraticEase() });
 
-        if (!IsVisible) Show();
+        // First show: invisible until moved, so it never flashes at WPF's default size over the game
+        if (!IsVisible) { Opacity = 0; Show(); }
         // Pixels, not WPF units, so it lands exactly where PinVol's pop-up did on a scaled 4K screen
         SetWindowPos(_hwnd, HWND_TOPMOST, _display.X, _display.Y, _display.Width, _display.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        Opacity = 1;
         _hide.Stop();
         _hide.Start();
     }

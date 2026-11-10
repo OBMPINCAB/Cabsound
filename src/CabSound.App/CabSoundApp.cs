@@ -20,7 +20,8 @@ public sealed class CabSoundApp
     private readonly Forms.ToolStripMenuItem _startWithWindows = new("Start with Windows");
     private DateTime _lastWarning = DateTime.MinValue;
 
-    public CabSoundApp(CabSoundData data, string? pinVolExe, EqApoStatus apo, bool deviceFound)
+    /// <param name="apo">Equalizer APO status; null when it couldn't be checked (no sound card found).</param>
+    public CabSoundApp(CabSoundData data, string? pinVolExe, EqApoStatus? apo, bool deviceFound)
     {
         _pinVolExe = pinVolExe;
         var popup = new Popup(data.DisplayOrDefault);
@@ -30,7 +31,7 @@ public sealed class CabSoundApp
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add(_status);
         menu.Items.Add(new Forms.ToolStripSeparator());
-        if (apo != EqApoStatus.Active)
+        if (apo is EqApoStatus.NotOnDevice)
             menu.Items.Add("Fix Equalizer APO...", null, (_, _) => OpenConfigurator());
         _startWithWindows.Click += (_, _) => ToggleStartWithWindows();
         menu.Items.Add(_startWithWindows);
@@ -48,10 +49,10 @@ public sealed class CabSoundApp
         _tray = new Forms.NotifyIcon { Icon = SystemIcons.Application, Text = "CabSound", ContextMenuStrip = menu, Visible = true };
 
         if (!deviceFound) Warn($"Sound card '{data.DeviceName}' not found. Table volume won't change.");
-        if (apo != EqApoStatus.Active)
-            Warn(apo == EqApoStatus.NotInstalled
-                ? "Equalizer APO isn't installed. Levels won't apply."
-                : "Equalizer APO isn't active on the sound card. Levels won't apply. Right-click → Fix Equalizer APO.");
+        if (apo == EqApoStatus.NotInstalled)
+            Warn("Equalizer APO isn't installed. Levels won't apply until it is (then restart CabSound).");
+        else if (apo == EqApoStatus.NotOnDevice)
+            Warn("Equalizer APO isn't active on the sound card. Levels won't apply. Right-click → Fix Equalizer APO.");
 
         _workers.Start();
         Log.Write("Running");
@@ -104,8 +105,9 @@ public sealed class CabSoundApp
 
         try
         {
-            _workers.Stop();
-            var data = SwitchOver.RollBack(Paths.EqApoConfig, _engine.Snapshot());
+            // If the engine thread didn't stop, don't read it from here: use what it last saved
+            var latest = _workers.Stop() ? _engine.Snapshot() : CabSoundDataFile.Load(Paths.DataFile);
+            var data = SwitchOver.RollBack(Paths.EqApoConfig, latest);
             CabSoundDataFile.Save(Paths.DataFile, data);
             StartupFolder.Apply(StartupPlan.Disable(StartupFolder.Files(StartupFolder.Path), StartupFolder.Files(Paths.ParkedStartup)),
                 Paths.ParkedStartup, Environment.ProcessPath!);

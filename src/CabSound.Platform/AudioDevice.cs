@@ -1,19 +1,19 @@
+using CabSound.Core;
 using NAudio.CoreAudioApi;
 
 namespace CabSound.Platform;
 
 /// <summary>
 /// The cabinet's USB sound card, found by endpoint ID (stable) or, if Windows gave it a new ID
-/// (e.g. after a USB port change), by name.
+/// (e.g. after a USB port change), by name. Choice rules: SoundCardChoice.
 /// </summary>
 public static class AudioDevice
 {
     public static MMDevice? Find(string? id, string nameHint)
     {
         var active = new MMDeviceEnumerator().EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).ToList();
-        return active.FirstOrDefault(d => id is not null && d.ID == id)
-            ?? active.FirstOrDefault(d => d.DeviceFriendlyName.Contains(nameHint, StringComparison.OrdinalIgnoreCase)
-                                       || d.FriendlyName.Contains(nameHint, StringComparison.OrdinalIgnoreCase));
+        var picked = SoundCardChoice.Pick(active.Select(d => (d.ID, d.FriendlyName)).ToList(), id, nameHint);
+        return active.FirstOrDefault(d => d.ID == picked);
     }
 
     public static void SetVolume(MMDevice device, int percent) =>
