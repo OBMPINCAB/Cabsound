@@ -1,0 +1,329 @@
+using CabSound.Core;
+using Xunit;
+
+namespace CabSound.Core.Tests;
+
+/// <summary>Engine methods the CabSound window uses (step E).</summary>
+public class CabSoundEngineWindowTests
+{
+    private sealed class FakeOutput : IEngineOutput
+    {
+        public List<int> Volumes { get; } = [];
+        public List<string> Includes { get; } = [];
+        public List<CabSoundData> Saves { get; } = [];
+        public List<PopupInfo> Popups { get; } = [];
+        public int Calls => Volumes.Count + Includes.Count + Saves.Count + Popups.Count;
+
+        public void SetVolume(int percent) => Volumes.Add(percent);
+        public void WriteInclude(string text) => Includes.Add(text);
+        public void SaveData(CabSoundData data) => Saves.Add(data);
+        public void ShowPopup(PopupInfo info) => Popups.Add(info);
+    }
+
+    private static CabSoundData Data(params TableLevel[] extra) => new(
+        new GroupLevels(-10, 10, 10, 0), false, 10,
+        [new TableLevel("System", 100, 66, 0, 0, 0), new TableLevel("VP.A", 43, 66, 2, 0, -1), .. extra]);
+
+    private static (CabSoundEngine Engine, FakeOutput Out) OnTableA(CabSoundData? data = null)
+    {
+        var output = new FakeOutput();
+        var engine = new CabSoundEngine(data ?? Data(), output);
+        engine.TableChanged("VP.A", 0);
+        output.Volumes.Clear();
+        output.Includes.Clear();
+        return (engine, output);
+    }
+
+    [Fact]
+    public void SetLevels_RunningTable_AppliesVolumeAndWritesIncludeAfter300ms()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetLevels(engine.Current with { Volume = 50, FrontDb = 1 }, 0);
+
+        Assert.Equal([50], output.Volumes);
+        engine.Tick(299);
+        Assert.Empty(output.Includes);
+        engine.Tick(300);
+        Assert.Contains("Channel: SL SR\r\nPreamp: -2 DB", Assert.Single(output.Includes));
+        Assert.Empty(output.Popups);
+    }
+
+    [Fact]
+    public void SetLevels_OtherTable_DoesNotTouchRunningSound()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetLevels(new TableLevel("VP.B", 30, 66, 1, 1, 1), 0);
+        engine.Tick(5000);
+
+        Assert.Empty(output.Volumes);
+        Assert.All(output.Includes, i => Assert.Contains("Channel: L R\r\nPreamp: -21 DB", i));
+        Assert.Contains(new TableLevel("VP.B", 30, 66, 1, 1, 1), Assert.Single(output.Saves).Tables);
+    }
+
+    [Fact]
+    public void SetLevels_Unchanged_WritesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetLevels(engine.Current, 0);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
+
+    [Fact]
+    public void Reset_GivesSystemVolumeAndZeroOffsets()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.Reset("VP.A", 0);
+
+        Assert.Equal(new TableLevel("VP.A", 100, 66, 0, 0, 0), engine.Current);
+        Assert.Equal([100], output.Volumes);
+    }
+
+    [Fact]
+    public void CopyLevels_ToRunningTable_AppliesNow()
+    {
+        var (engine, output) = OnTableA(Data(new TableLevel("VP.B", 30, 50, -3, 1, 0)));
+
+        engine.CopyLevels("VP.B", ["VP.A", "VP.C", "VP.B"], 0);
+
+        Assert.Equal(new TableLevel("VP.A", 30, 66, -3, 1, 0), engine.Current);
+        Assert.Equal([30], output.Volumes);
+        var tables = engine.Snapshot().Tables;
+        Assert.Contains(new TableLevel("VP.C", 30, 66, -3, 1, 0), tables);
+        Assert.Contains(new TableLevel("VP.B", 30, 50, -3, 1, 0), tables);
+    }
+
+    [Fact]
+    public void SetGlobal_InNightMode_ChangesGlobalWithoutTouchingVolume()
+    {
+        var (engine, output) = OnTableA();
+        engine.SetNightMode(true);
+        var volumes = output.Volumes.Count;
+
+        engine.SetGlobal(50, 0);
+
+        Assert.Equal(volumes, output.Volumes.Count);
+        Assert.Equal(50, engine.Snapshot().GlobalVolume);
+    }
+
+    [Fact]
+    public void SetNight_WhileNightModeOn_AppliesAtOnce()
+    {
+        var (engine, output) = OnTableA(Data() with { NightVolume = 50 });
+        engine.SetNightMode(true);
+
+        engine.SetNight(40, 0);
+
+        Assert.Equal(17, output.Volumes[^1]); // 43 x 0.40 = 17.2
+        Assert.Equal(40, engine.Snapshot().NightVolume);
+        Assert.Empty(output.Popups);
+    }
+
+    [Fact]
+    public void SetNightMode_SameValue_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetNightMode(false);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
+
+    [Fact]
+    public void SetCalibration_RewritesIncludeAndSaves()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetCalibration(new GroupLevels(-5, 10, 10, 0), 0);
+        engine.Tick(2000);
+
+        Assert.Contains("Channel: L R\r\nPreamp: -16 DB", output.Includes[^1]); // 2 - 5 - 13
+        Assert.Equal(new GroupLevels(-5, 10, 10, 0), Assert.Single(output.Saves).Calibration);
+    }
+
+    [Fact]
+    public void SetCalibration_NothingWrittenAboveZero()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetCalibration(new GroupLevels(10, 10, 10, 0), 0);
+        engine.Tick(300);
+
+        var preamps = output.Includes[^1].Split("\r\n").Where(l => l.StartsWith("Preamp:"))
+            .Select(l => int.Parse(l.Split(' ')[1]));
+        Assert.All(preamps, p => Assert.True(p <= 0));
+    }
+
+    [Fact]
+    public void SetCalibration_ClampsToMinus30Plus10()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetCalibration(new GroupLevels(-50, 20, 0, 0), 0);
+
+        Assert.Equal(new GroupLevels(-30, 10, 0, 0), engine.Snapshot().Calibration);
+    }
+
+    [Fact]
+    public void State_ShowsRunningTableAppliedLevelsAndHeadroom()
+    {
+        var (engine, _) = OnTableA();
+
+        var s = engine.State;
+
+        Assert.Equal("VP.A", s.Table);
+        Assert.Equal(engine.Current, s.Levels);
+        Assert.Equal((-21, -3, -4), (s.Applied.Backglass, s.Applied.Rear, s.Applied.Front));
+        Assert.Equal(13, s.HeadroomDb);
+        Assert.Equal((10, 3), (s.CutLimitDb, s.BoostLimitDb));
+        Assert.Equal(2, s.Tables.Count);
+        Assert.False(s.CanUndo);
+        Assert.False(s.NightMode);
+    }
+
+    [Fact]
+    public void Undo_RestoresLevelsBeforeTheGesture()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SaveUndoPoint(["VP.A"]);
+        Assert.True(engine.State.CanUndo);
+        engine.SetLevels(engine.Current with { FrontDb = 1 }, 0);
+        engine.SetLevels(engine.Current with { FrontDb = 2 }, 0);
+        engine.Undo(0);
+
+        Assert.Equal(-1, engine.Current.FrontDb);
+        Assert.False(engine.State.CanUndo);
+        Assert.Equal(43, output.Volumes[^1]);
+    }
+
+    [Fact]
+    public void Undo_AfterTableChange_RestoresEditedTable()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SaveUndoPoint(["VP.A"]);
+        engine.SetLevels(engine.Current with { Volume = 50 }, 0);
+        engine.TableChanged("VP.B", 0);
+        engine.Undo(0);
+
+        Assert.Equal(43, engine.Snapshot().Tables.Single(t => t.Name == "VP.A").Volume);
+        Assert.Equal(100, output.Volumes[^1]); // VP.B (new: System volume) is running
+    }
+
+    [Fact]
+    public void Undo_RestoresCalibrationAndGlobal()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SaveSettingsUndoPoint();
+        engine.SetCalibration(new GroupLevels(-5, 10, 10, 0), 0);
+        engine.SetGlobal(50, 0);
+        engine.Undo(0);
+
+        Assert.Equal(new GroupLevels(-10, 10, 10, 0), engine.Snapshot().Calibration);
+        Assert.Equal(100, engine.Snapshot().GlobalVolume);
+    }
+
+    [Fact]
+    public void Undo_WithoutUndoPoint_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.Undo(0);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
+
+    // Final review, Important 1: undo only what the window gesture touched
+    [Fact]
+    public void Undo_KeepsButtonChangesMadeElsewhereAfterTheUndoPoint()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SaveUndoPoint(["VP.A"]);
+        engine.SetTableValue("VP.A", LevelField.Front, 1, 0);
+        engine.TableChanged("VP.B", 0);
+        engine.Handle(CabAction.TableDown, 0);   // cabinet button on another table
+        engine.Handle(CabAction.GlobalDown, 0);
+        engine.SetVolumeStep(5, 0);              // tray
+        engine.Undo(0);
+
+        var snap = engine.Snapshot();
+        Assert.Equal(-1, snap.Tables.Single(t => t.Name == "VP.A").FrontDb);
+        Assert.Equal(99, snap.Tables.Single(t => t.Name == "VP.B").Volume);
+        Assert.Equal(99, snap.GlobalVolume);
+        Assert.Equal(5, snap.VolumeStep);
+    }
+
+    [Fact]
+    public void Undo_TableThatWasNew_IsRemovedAgain()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SaveUndoPoint(["VP.C"]);
+        engine.SetTableValue("VP.C", LevelField.Volume, 30, 0);
+        engine.Undo(0);
+
+        Assert.DoesNotContain(engine.Snapshot().Tables, t => t.Name == "VP.C");
+    }
+
+    [Fact]
+    public void SettingsUndo_LeavesTablesAlone()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SaveSettingsUndoPoint();
+        engine.SetCalibrationGroup(SsfGroup.Backglass, -5, 0);
+        engine.Handle(CabAction.FrontDown, 0);
+        engine.Undo(0);
+
+        Assert.Equal(-10, engine.Snapshot().Calibration.Backglass);
+        Assert.Equal(-2, engine.Current.FrontDb);
+    }
+
+    // Final review, Important 2: window edits change one field, resolved on the engine thread
+    [Fact]
+    public void SetTableValue_KeepsFieldsChangedMeanwhile()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetTableValue("VP.A", LevelField.Front, 1, 0);
+        engine.Handle(CabAction.TableUp, 0);     // button press during a slider drag
+        engine.SetTableValue("VP.A", LevelField.Front, 2, 0);
+
+        Assert.Equal(new TableLevel("VP.A", 44, 66, 2, 0, 2), engine.Current);
+    }
+
+    [Theory]
+    [InlineData(LevelField.Volume, 50)]
+    [InlineData(LevelField.Backglass, -3)]
+    [InlineData(LevelField.Rear, 1)]
+    public void SetTableValue_SetsTheNamedField(LevelField field, int value)
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetTableValue("VP.A", field, value, 0);
+
+        var t = engine.Current;
+        Assert.Equal(value, field switch { LevelField.Volume => t.Volume, LevelField.Backglass => t.BackglassDb, _ => t.RearDb });
+    }
+
+    [Fact]
+    public void SetCalibrationGroup_KeepsOtherGroups()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetCalibrationGroup(SsfGroup.Backglass, -5, 0);
+        engine.SetCalibrationGroup(SsfGroup.Front, 5, 0);
+
+        Assert.Equal(new GroupLevels(-5, 10, 5, 0), engine.Snapshot().Calibration);
+    }
+}

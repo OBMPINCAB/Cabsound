@@ -5,17 +5,20 @@ public enum SsfGroup { Backglass, Rear, Front, Sub }
 /// <summary>
 /// Per-table volume and SSF offsets (on top of the cabinet calibration), keyed like PinVol
 /// ("VP.Table Name"). New tables get the "System" entry's volume and 0 dB offsets.
-/// Offsets imported beyond the limit are kept; buttons can only move them back toward it.
+/// Offsets range from -cutLimit to +boostLimit. Offsets imported beyond that are kept; buttons
+/// can only move them back toward it.
 /// </summary>
 public sealed class VolumeBook
 {
     private readonly List<TableLevel> _tables;
-    private readonly int _ssfLimitDb;
+    private readonly int _cutLimitDb;
+    private readonly int _boostLimitDb;
 
-    public VolumeBook(IEnumerable<TableLevel> tables, int ssfLimitDb)
+    public VolumeBook(IEnumerable<TableLevel> tables, int cutLimitDb, int boostLimitDb)
     {
         _tables = tables.ToList();
-        _ssfLimitDb = ssfLimitDb;
+        _cutLimitDb = cutLimitDb;
+        _boostLimitDb = boostLimitDb;
     }
 
     public TableLevel Get(string key)
@@ -37,9 +40,10 @@ public sealed class VolumeBook
         int Clamp(int v)
         {
             var next = v + deltaDb;
-            if (Math.Abs(next) <= _ssfLimitDb) return next;
-            // Beyond the limit: allow moves back toward it, otherwise stop at the limit (or stay put)
-            return Math.Abs(next) < Math.Abs(v) ? next : Math.Abs(v) > _ssfLimitDb ? v : Math.Sign(next) * _ssfLimitDb;
+            if (InRange(next)) return next;
+            // Beyond the range: allow moves back toward it, otherwise stop at the edge (or stay put)
+            if (!InRange(v)) return Math.Abs(next) < Math.Abs(v) ? next : v;
+            return Math.Clamp(next, -_cutLimitDb, _boostLimitDb);
         }
 
         return Save(group switch
@@ -54,12 +58,21 @@ public sealed class VolumeBook
     public bool IsAtSsfLimit(string key)
     {
         var t = Get(key);
-        return new[] { t.BackglassDb, t.RearDb, t.FrontDb, t.SubDb }.Any(v => Math.Abs(v) >= _ssfLimitDb);
+        return new[] { t.BackglassDb, t.RearDb, t.FrontDb, t.SubDb }.Any(v => v <= -_cutLimitDb || v >= _boostLimitDb);
     }
+
+    private bool InRange(int v) => v >= -_cutLimitDb && v <= _boostLimitDb;
+
+    /// <summary>Stores a table's levels as given (window edits; no limits applied).</summary>
+    public TableLevel Set(TableLevel t) => Save(t);
 
     public List<TableLevel> All() => _tables.ToList();
 
-    private TableLevel? Find(string key) => _tables.FirstOrDefault(t => t.Name == key);
+    /// <summary>Forgets a table (undo of a table that didn't exist before).</summary>
+    public void Remove(string key) => _tables.RemoveAll(t => t.Name == key);
+
+    /// <summary>The saved row, or null when the table has none yet.</summary>
+    public TableLevel? Find(string key) => _tables.FirstOrDefault(t => t.Name == key);
 
     private TableLevel Save(TableLevel t)
     {

@@ -1,0 +1,268 @@
+namespace CabSound.Core;
+
+/// <summary>What the engine needs from the outside world (Windows volume, files, pop-up).</summary>
+public interface IEngineOutput
+{
+    void SetVolume(int percent);
+    void WriteInclude(string text);
+    void SaveData(CabSoundData data);
+    void ShowPopup(PopupInfo info);
+}
+
+/// <summary>
+/// What the quick pop-up shows. Value: "43" for volume, "+3 dB" for an SSF offset.
+/// Level: 0..1 for the level bar (volume 0..100, SSF -limit..+limit).
+/// </summary>
+public sealed record PopupInfo(string Table, string Group, string Value, bool AtLimit, double Level);
+
+/// <summary>
+/// CabSound's brain: applies a table's levels when it starts, and button actions (Layout 1)
+/// while it runs. Volume is applied at once; SSF changes and saving go through WriteScheduler.
+/// Call from one thread only.
+/// </summary>
+public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
+{
+    private readonly VolumeBook _book = new(data.Tables, data.SsfLimitDb, data.SsfBoostLimitDb);
+    private readonly WriteScheduler _writes = new();
+
+    public string CurrentTable { get; private set; } = PinVolImport.SystemRow;
+
+    /// <summary>Levels of the running table (System volume + 0 offsets if it's new).</summary>
+    public TableLevel Current => _book.Get(CurrentTable);
+
+    /// <summary>Night mode (PinVol style): the Night level replaces the Global level until toggled off.</summary>
+    public bool NightMode { get; private set; }
+
+    public void TableChanged(string key, long nowMs)
+    {
+        CurrentTable = key;
+        ApplyVolume();
+        output.WriteInclude(Include());
+    }
+
+    public void Handle(CabAction action, long nowMs)
+    {
+        switch (action)
+        {
+            case CabAction.TableUp: ChangeVolume(+1, nowMs); break;
+            case CabAction.TableDown: ChangeVolume(-1, nowMs); break;
+            case CabAction.BackglassUp: ChangeSsf(SsfGroup.Backglass, +1, nowMs); break;
+            case CabAction.BackglassDown: ChangeSsf(SsfGroup.Backglass, -1, nowMs); break;
+            // Front exciters (near the player) are SL SR, confirmed by the voice check on the cabinet
+            case CabAction.FrontUp: ChangeSsf(SsfGroup.Front, +1, nowMs); break;
+            case CabAction.FrontDown: ChangeSsf(SsfGroup.Front, -1, nowMs); break;
+            case CabAction.RearUp: ChangeSsf(SsfGroup.Rear, +1, nowMs); break;
+            case CabAction.RearDown: ChangeSsf(SsfGroup.Rear, -1, nowMs); break;
+            case CabAction.GlobalUp: ChangeGlobal(+1, nowMs); break;
+            case CabAction.GlobalDown: ChangeGlobal(-1, nowMs); break;
+            case CabAction.NightMode: ToggleNightMode(); break;
+        }
+    }
+
+    // --- Window edits (step E): no pop-up; nothing happens when nothing changed ---
+
+    /// <summary>Sets any table's levels (the table is levels.Name).</summary>
+    public void SetLevels(TableLevel levels, long nowMs) => Store([levels], nowMs);
+
+    /// <summary>System volume, 0 dB offsets; Volume2 kept.</summary>
+    public void Reset(string table, long nowMs)
+    {
+        var volume = _book.Get(PinVolImport.SystemRow).Volume;
+        Store([_book.Get(table) with { Volume = volume, BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0 }], nowMs);
+    }
+
+    /// <summary>Copies volume and SSF offsets; each target keeps its name and Volume2.</summary>
+    public void CopyLevels(string from, IEnumerable<string> to, long nowMs)
+    {
+        var s = _book.Get(from);
+        Store(to.Where(name => name != from).Select(name => _book.Get(name) with
+        {
+            Volume = s.Volume, BackglassDb = s.BackglassDb, RearDb = s.RearDb, FrontDb = s.FrontDb, SubDb = s.SubDb,
+        }).ToList(), nowMs);
+    }
+
+    public void SetGlobal(int level, long nowMs) => SetLevel(data with { GlobalVolume = Math.Clamp(level, 0, 100) }, nowMs);
+
+    public void SetNight(int level, long nowMs) => SetLevel(data with { NightVolume = Math.Clamp(level, 0, 100) }, nowMs);
+
+    public void SetNightMode(bool on)
+    {
+        if (NightMode == on) return;
+        NightMode = on;
+        ApplyVolume();
+    }
+
+    /// <summary>One table value from the window, applied to the table as it is now (keeps changes made meanwhile).</summary>
+    public void SetTableValue(string table, LevelField field, int value, long nowMs)
+    {
+        var t = _book.Get(table);
+        SetLevels(field switch
+        {
+            LevelField.Volume => t with { Volume = value },
+            LevelField.Backglass => t with { BackglassDb = value },
+            LevelField.Rear => t with { RearDb = value },
+            _ => t with { FrontDb = value },
+        }, nowMs);
+    }
+
+    /// <summary>One calibration group from the window (keeps the other groups as they are now).</summary>
+    public void SetCalibrationGroup(SsfGroup group, int value, long nowMs)
+    {
+        var c = data.Calibration;
+        SetCalibration(group switch
+        {
+            SsfGroup.Backglass => c with { Backglass = value },
+            SsfGroup.Rear => c with { Rear = value },
+            SsfGroup.Front => c with { Front = value },
+            _ => c with { Sub = value },
+        }, nowMs);
+    }
+
+    /// <summary>Cabinet calibration, each group -30..+10 dB.</summary>
+    public void SetCalibration(GroupLevels c, long nowMs)
+    {
+        static int Clamp(int v) => Math.Clamp(v, -30, 10);
+        var next = new GroupLevels(Clamp(c.Backglass), Clamp(c.Rear), Clamp(c.Front), Clamp(c.Sub));
+        if (next == data.Calibration) return;
+        data = data with { Calibration = next };
+        _writes.IncludeChanged(nowMs);
+        _writes.DataChanged(nowMs);
+    }
+
+    public EngineState State
+    {
+        get
+        {
+            var t = Current;
+            var (c, sub, boost) = (data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
+            return new EngineState(CurrentTable, t, CabSoundIncludeFile.AppliedLevels(t, c, sub, boost),
+                CabSoundIncludeFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
+                data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All());
+        }
+    }
+
+    /// <summary>One window gesture's "before": the table rows it touches (null = row didn't exist), or the settings.</summary>
+    private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows, (GroupLevels Calibration, int Global, int Night)? Settings);
+
+    private UndoPoint? _undo;
+
+    /// <summary>Before a window gesture on these tables (slider drag start, click). Undo restores only these rows.</summary>
+    public void SaveUndoPoint(IEnumerable<string> tables) =>
+        _undo = new UndoPoint(tables.Distinct().ToDictionary(n => n, n => _book.Find(n)), null);
+
+    /// <summary>Before a window gesture on calibration / global / night levels. Undo restores only those.</summary>
+    public void SaveSettingsUndoPoint() =>
+        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume));
+
+    /// <summary>One level; button and tray changes made since, elsewhere, stay.</summary>
+    public void Undo(long nowMs)
+    {
+        if (_undo is not { } u) return;
+        _undo = null;
+        foreach (var (name, row) in u.Rows ?? [])
+        {
+            if (row is null) _book.Remove(name); else _book.Set(row);
+        }
+        if (u.Settings is { } s) data = data with { Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night };
+        ApplyVolume();
+        _writes.IncludeChanged(nowMs);
+        _writes.DataChanged(nowMs);
+    }
+
+    private void SetLevel(CabSoundData next, long nowMs)
+    {
+        if (next == data) return;
+        var before = ActiveGlobal;
+        data = next;
+        if (ActiveGlobal != before) ApplyVolume();
+        _writes.DataChanged(nowMs);
+    }
+
+    private void Store(IReadOnlyList<TableLevel> levels, long nowMs)
+    {
+        var changed = levels.Where(t => _book.Get(t.Name) != t).ToList();
+        if (changed.Count == 0) return;
+        foreach (var t in changed) _book.Set(t);
+        _writes.DataChanged(nowMs);
+        if (changed.Any(t => t.Name == CurrentTable))
+        {
+            ApplyVolume();
+            _writes.IncludeChanged(nowMs);
+        }
+    }
+
+    public void Tick(long nowMs) => Write(_writes.Due(nowMs));
+
+    /// <summary>On exit: always write both files, so a write that failed earlier is repaired too.</summary>
+    public void Flush()
+    {
+        _writes.TakeAll();
+        Write((true, true));
+    }
+
+    public CabSoundData Snapshot() => data with { Tables = _book.All() };
+
+    /// <summary>Table volume change per press, 1..10 (saved).</summary>
+    public void SetVolumeStep(int step, long nowMs)
+    {
+        data = data with { VolumeStep = Math.Clamp(step, 1, 10) };
+        _writes.DataChanged(nowMs);
+    }
+
+    private void ChangeVolume(int direction, long nowMs)
+    {
+        var t = _book.ChangeVolume(CurrentTable, direction * data.VolumeStep);
+        ApplyVolume();
+        output.ShowPopup(new PopupInfo(CurrentTable, "Table volume", $"{t.Volume}", false, t.Volume / 100.0));
+        _writes.DataChanged(nowMs);
+    }
+
+    /// <summary>Global keys change whichever level is active: Night in night mode, else Global.</summary>
+    private void ChangeGlobal(int direction, long nowMs)
+    {
+        var level = Math.Clamp(ActiveGlobal + direction * data.VolumeStep, 0, 100);
+        data = NightMode ? data with { NightVolume = level } : data with { GlobalVolume = level };
+        ApplyVolume();
+        output.ShowPopup(new PopupInfo(CurrentTable, NightMode ? "Night volume" : "Global volume", $"{level}", false, level / 100.0));
+        _writes.DataChanged(nowMs);
+    }
+
+    private void ToggleNightMode()
+    {
+        NightMode = !NightMode;
+        ApplyVolume();
+        output.ShowPopup(new PopupInfo(CurrentTable, "Night mode", NightMode ? "On" : "Off", false, ActiveGlobal / 100.0));
+    }
+
+    private int ActiveGlobal => NightMode ? data.NightVolume : data.GlobalVolume;
+
+    /// <summary>Windows volume = table volume x active global level (PinVol's model).</summary>
+    private void ApplyVolume() =>
+        output.SetVolume((int)Math.Round(_book.Get(CurrentTable).Volume * ActiveGlobal / 100.0, MidpointRounding.AwayFromZero));
+
+    private void ChangeSsf(SsfGroup group, int delta, long nowMs)
+    {
+        var t = _book.ChangeSsf(CurrentTable, group, delta);
+        var (name, value) = group switch
+        {
+            SsfGroup.Backglass => ("Backbox", t.BackglassDb),
+            SsfGroup.Front => ("Front exciters", t.FrontDb),
+            _ => ("Rear exciters", t.RearDb),
+        };
+        var (cut, boost) = (data.SsfLimitDb, data.SsfBoostLimitDb);
+        var level = Math.Clamp((value + cut) / (double)(cut + boost), 0, 1);
+        var atLimit = value <= -cut || value >= boost;
+        output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", atLimit, level));
+        _writes.IncludeChanged(nowMs);
+        _writes.DataChanged(nowMs);
+    }
+
+    private void Write((bool Include, bool Data) due)
+    {
+        if (due.Include) output.WriteInclude(Include());
+        if (due.Data) output.SaveData(Snapshot());
+    }
+
+    private string Include() =>
+        CabSoundIncludeFile.Build(_book.Get(CurrentTable), data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
+}

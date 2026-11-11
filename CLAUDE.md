@@ -14,7 +14,7 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 120 passed, 0 failed.
+  Last result: 257 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
@@ -25,16 +25,21 @@ for where the last session stopped.
   KeyboardWatcher (LL hook, optional HoldBack), SystemVolume (NAudio), KeySender,
   PopperControls (winsqlite3, read-only).
 - `tools/CabSound.Probe` — console test tool with a WinForms test overlay.
-- Next: PLAN.md build order step A (Git), B (bass routing test), C (Core changes), then
-  `src/CabSound.App` (WPF, built-in Fluent theme, tray app) as a minimal PinVol replacement.
+- `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
+  (Now Playing / Tables / Calibration). Steps A–E done (see PLAN.md); next: step F (on-screen menu).
 
 ## Cabinet facts (verified)
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:
   %APPDATA%\VPinballX\VPinballX.ini. Popper DB: C:\vPinball\PinUPSystem\PUPDatabase.db.
 - PinVol: C:\Users\PINBALL\Desktop\PinVol-20251008 (171 table rows; most at BG -10 / +10 / +10).
 - Equalizer APO: C:\Program Files\EqualizerAPO\config\config.txt (Include: PinVolSSF.txt).
-- Audio: USB 7.1 card (Front→backbox L R, Side→SL SR, Rear→RL RR) → Cleveland Software Design
-  SSF amp. C/SUB jack NOT connected: amp makes sub + shaker from its inputs (own knobs).
+- Audio: USB 7.1 card → Cleveland Software Design SSF amp. C/SUB jack NOT connected: amp makes
+  sub + shaker from its inputs (own knobs). VPX audio: `Sound3D = 5` ("7.1 Surround Sound
+  Feedback (enhanced)"), set 2026-11-10; the old 4 ("front is rear") put flippers on the rear exciters.
+  **Confirmed per channel (voice check 2026-11-10):** L R = backbox; SL / SR = front-left /
+  front-right exciters (near player); RL / RR = rear-left / rear-right (near backbox). The rear
+  pair was L/R swapped in the wiring; owner fixed it. Tones/chimes by ear were unreliable (the
+  playfield rings); use the Probe `voice` check for channel tests.
 - PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
   Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,
   17/18 Ctrl+I/Ctrl+G. btn 24 unknown/free.

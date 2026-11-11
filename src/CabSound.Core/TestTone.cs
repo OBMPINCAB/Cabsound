@@ -19,10 +19,14 @@ public sealed class TestTone
     private long _frame;
 
     public TestTone(int sampleRate, int channels, ToneTarget target, double frequencyHz, double levelDb)
+        : this(sampleRate, channels, ChannelsFor(target), frequencyHz, levelDb) { }
+
+    /// <summary>Tone on chosen channel indexes (7.1 order), e.g. one channel for the channel test.</summary>
+    public TestTone(int sampleRate, int channels, int[] activeChannels, double frequencyHz, double levelDb)
     {
         if (levelDb > MaxLevelDb) throw new ArgumentOutOfRangeException(nameof(levelDb), $"Max is {MaxLevelDb} dBFS");
-        _active = ChannelsFor(target);
-        if (channels <= _active.Max()) throw new ArgumentException($"Device has {channels} channels; {target} needs 8 (7.1)");
+        _active = activeChannels;
+        if (channels <= _active.Max()) throw new ArgumentException($"Device has {channels} channels; this needs 8 (7.1)");
         _sampleRate = sampleRate;
         _channels = channels;
         _frequency = frequencyHz;
@@ -38,16 +42,35 @@ public sealed class TestTone
         _ => throw new ArgumentOutOfRangeException(nameof(target))
     };
 
+    private bool _chime;
+    private double _strikesPerSecond = 1;
+
+    /// <summary>
+    /// Bell-like ping that fades out, repeating: easy to tell where it comes from. Different pitch and
+    /// strike rate per channel make each channel recognisable.
+    /// </summary>
+    public static TestTone Chime(int sampleRate, int channels, int[] activeChannels, double levelDb,
+        double hz = 880, double strikesPerSecond = 1) =>
+        new(sampleRate, channels, activeChannels, hz, levelDb) { _chime = true, _strikesPerSecond = strikesPerSecond };
+
     public int Read(float[] buffer, int offset, int count)
     {
         var frames = count / _channels;
         Array.Clear(buffer, offset, frames * _channels);
         for (var f = 0; f < frames; f++, _frame++)
         {
-            var fade = Math.Min(1.0, _frame / (FadeSeconds * _sampleRate));
+            var fade = _chime ? ChimeEnvelope() : Math.Min(1.0, _frame / (FadeSeconds * _sampleRate));
             var sample = (float)(_amplitude * fade * Math.Sin(2 * Math.PI * _frequency * _frame / _sampleRate));
             foreach (var ch in _active) buffer[offset + f * _channels + ch] = sample;
         }
         return frames * _channels;
+    }
+
+    // Strike (5 ms attack, no click) then exponential decay, repeating at the strike rate
+    private double ChimeEnvelope()
+    {
+        var period = (long)(_sampleRate / _strikesPerSecond);
+        var t = (double)(_frame % period) / _sampleRate;
+        return Math.Min(1.0, t / 0.005) * Math.Exp(-6 * t);
     }
 }

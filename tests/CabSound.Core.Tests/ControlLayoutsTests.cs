@@ -74,4 +74,51 @@ public class ControlLayoutsTests
 
         Assert.Equal(new[] { CabAction.TableDown }, Hold(d, VolDown, 1000));
     }
+
+    // PinVol's keys (PinVolSettings.ini on the cabinet). PinOne sends these keys for its buttons.
+    private static readonly InputId LCtrl = InputId.Key(0xA2), RCtrl = InputId.Key(0xA3);
+
+    [Theory]
+    [InlineData(0xAF, CabAction.TableUp)]       // VolumeUp
+    [InlineData(0xAE, CabAction.TableDown)]     // VolumeDown
+    [InlineData(0x73, CabAction.BackglassUp)]   // F4
+    [InlineData(0x74, CabAction.BackglassDown)] // F5
+    public void PinVolKeys_SingleKeys_ActOnPress(int vk, CabAction expected)
+    {
+        var d = new GestureDetector(ControlLayouts.PinVolKeys(), 2000);
+
+        Assert.Equal([expected], d.Down(InputId.Key(vk), 0));
+    }
+
+    [Theory]
+    [InlineData(0x49, CabAction.FrontUp)]       // Ctrl+I
+    [InlineData(0x47, CabAction.FrontDown)]     // Ctrl+G
+    [InlineData(0x73, CabAction.RearUp)]        // Ctrl+F4
+    [InlineData(0x74, CabAction.RearDown)]      // Ctrl+F5
+    [InlineData(0x78, CabAction.GlobalUp)]      // Ctrl+F9
+    [InlineData(0x77, CabAction.GlobalDown)]    // Ctrl+F8
+    [InlineData(0x0D, CabAction.NightMode)]     // Ctrl+Enter
+    public void PinVolKeys_CtrlCombos_WorkWithEitherCtrl(int vk, CabAction expected)
+    {
+        foreach (var ctrl in new[] { LCtrl, RCtrl })
+        {
+            var d = new GestureDetector(ControlLayouts.PinVolKeys(), 2000);
+            d.Down(ctrl, 0);
+
+            Assert.Equal([expected], d.Down(InputId.Key(vk), 10));
+        }
+    }
+
+    [Theory]
+    [InlineData(0x49)] // I
+    [InlineData(0x47)] // G
+    [InlineData(0x78)] // F9 = Start
+    [InlineData(0x77)] // F8 = Credit
+    [InlineData(0x0D)] // Enter = Launch
+    public void PinVolKeys_WithoutCtrl_TheseKeysDoNothing(int vk)
+    {
+        var d = new GestureDetector(ControlLayouts.PinVolKeys(), 2000);
+
+        Assert.Empty(d.Down(InputId.Key(vk), 0));
+    }
 }

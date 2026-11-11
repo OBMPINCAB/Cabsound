@@ -1,36 +1,33 @@
 # CabSound — handoff (2026-11-10)
 
-Read `CLAUDE.md` (how the owner works, cabinet facts) and `PLAN.md` (approved plan, build order A–J) first.
+Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/2026-11-10-step-{d,e}-*`.
 
 ## Where things stand
-- Build steps 1–3, A, B, C done. `dotnet test tests\CabSound.Core.Tests` → 120 passed, 0 failed.
-- Steps B and C merged into `main` (fast-forward).
-  - If `git` isn't on PATH in the session, use `"C:\Program Files\Git\cmd\git.exe"`.
-- **Step B result:** backbox (L R) → sub only; front + rear exciters → shaker only. Details in PLAN.md. Live config.txt is unchanged (restored + hash-verified).
-- No `src/CabSound.App` yet.
+- Branch `step-e/screens` (cut from `step-d/tray-app`; neither merged to main yet). 257 tests pass.
+- **CabSound is running on the cabinet** from `App\CabSound.exe` (publish with `publish-app.bat`, run it by full path).
+  PinVol is closed; config.txt uses `CabSoundSSF.txt` (original in `App\backups\config.txt.20261110-072121.bak`).
+- Step D cabinet checks OK: take-over, import, keys + pop-up, rotation, level bar, volume step 1/2/5, restart
+  remembers levels, include-write retry.
+- **Step E done, owner-checked 2026-11-10:** tray → Open CabSound (or double-click): Now Playing, Tables, Calibration.
+  Final review: 2 Important fixed (undo only reverts the window gesture; window edits send one value).
+  Deferred minors: window centers on the cursor's monitor; state rebuilt while hidden; editing System doesn't
+  re-apply volume for a running table not yet saved; slider value text can flicker mid-drag; +6 → +3 needs +2 first;
+  edits queued after Exit are dropped; running table not yet saved can't be a copy target.
+- Next: step F (on-screen menu + display settings).
 
-## Step C — what's in Core now
-- `PinVolImport.FromPinVol` → `ImportResult(Calibration, Tables)`: System row = calibration, tables = offsets. Exact values kept even beyond ±10 (5 tables, e.g. TOTAN backbox +20) — owner's choice.
-- `VolumeBook`: new tables = System volume + 0 offsets; beyond-limit offsets can only move back toward the limit.
-- `CabSoundIncludeFile.Build(table, calibration, subConnected)`: calibration + offset, headroom over written groups only, SUB line only if connected.
-- `EqApoConfigSwitcher.UseCabSound` also comments out `Channel: all` preamps (`# Off while CabSound is active: Preamp: -5 dB`); `UsePinVol` restores the file exactly.
-- `SafeFileWriter.Write` (temp + rename, no BOM), `SafeFileWriter.Backup` (timestamped `.bak`).
-- `CabSoundDataFile` → `CabSound.json` (calibration, SubConnected, SsfLimitDb, tables). The App passes the path next to the exe.
+## Exciter levels (fixed 2026-11-10, confirmed on the cabinet)
+- Channel mapping resolved: voice check SL SR = front, RL RR = rear; rear L/R wiring fixed by owner; VPX `Sound3D = 5`.
+- "Backwards" exciter levels = auto headroom (boosting the loudest group lowered all others). Now FIXED headroom
+  = max calibration + boost limit, so each group moves only itself. Owner confirmed it works.
+- Offsets now -10 cut / +3 boost (`SsfBoostLimitDb`, default 3). `ButtonPresses` (Core) holds the gesture +
+  repeat logic (hold 17/18 for rear was tried, then replaced by PinVol's keys, see below).
+- Overall level ~7 dB lower than PinVol era: owner to re-balance on the amp knobs (exciter/shaker up). Backbox
+  calibration can rise for free (not the loudest group). If still quiet with knobs maxed: boost limit 0.
+- Rows still above +3 front: "System" (+6), "VP.Nightmare Before Christmas" (+10); owner lowers them with buttons.
+- `OverlayMenu` (not used by the App yet) still clamps ±SsfLimitDb: give it cut/boost when step F starts.
+- Controls = PinVol's keys now (keyboard hook): Ctrl(magna)+F4/F5 rear, Ctrl+F9/F8 global, Ctrl+Enter night. Owner: all working.
+- Shaker felt weakly: likely the two 90 Hz low cuts on SL SR RL RR in config.txt (amp builds the shaker from
+  the exciter inputs). Owner: tune later (crossover, step I / bass routing result in PLAN.md).
 
-## Decisions made
-- Data lives **next to the `.exe`**, so the app must sit in a writable folder (e.g. `C:\vPinball\CabSound`).
-- PinVol's files are read-only for CabSound.
-- Equalizer APO stays as the engine; CabSound becomes the only UI.
-- Dropped: delay alignment, bundled installer. Per-table EQ → 2–3 presets, decided later.
-
-## Open
-- **Crossover design** (owner to decide; needed by step I): see PLAN.md "Bass routing result".
-- `SsfIncludeFile` (old, no calibration/headroom) is now unused, superseded by `CabSoundIncludeFile`. Ask owner before deleting.
-
-## Next: step D — minimal tray app (PinVol replacement)
-- See PLAN.md. Includes grouping rapid presses into one write (not done in Core).
-
-## Things to watch
-- `SystemVolume` uses the Windows default device; plan says target the USB card by name/ID (it shows as `Speakers (3- USB Sound Device)`).
-- Key/joystick handlers must only queue work (hook thread).
-- Commit after each green step.
+## Remaining cabinet checks (plan task 9)
+- Loudness after amp-up (~5 dB), Back to PinVol (config.txt hash must match the backup), Start with Windows + reboot.

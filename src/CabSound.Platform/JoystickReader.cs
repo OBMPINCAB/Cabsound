@@ -2,8 +2,11 @@ using System.Runtime.InteropServices;
 
 namespace CabSound.Platform;
 
-/// <summary>Polls all joysticks (PinOne shows up as one) and reports button presses, 1-based.</summary>
-public sealed class JoystickReader
+/// <summary>
+/// Polls joysticks (PinOne shows up as one) and reports button presses, 1-based.
+/// onlyId: poll just that joystick (also avoids slow calls on unplugged IDs).
+/// </summary>
+public sealed class JoystickReader(int? onlyId = null)
 {
     private const int MaxJoysticks = 16;
     private readonly uint[] _last = new uint[MaxJoysticks];
@@ -29,6 +32,7 @@ public sealed class JoystickReader
     {
         for (var id = 0; id < MaxJoysticks; id++)
         {
+            if (onlyId is not null && id != onlyId) continue;
             var info = NewInfo();
             if (joyGetPosEx(id, ref info) != 0) continue;
 

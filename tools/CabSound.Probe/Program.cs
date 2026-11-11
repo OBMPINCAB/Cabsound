@@ -6,7 +6,19 @@ using Binding = CabSound.Core.Binding;
 // CabSound Probe: checks everything step 3 touches. Changes nothing, except the menu test
 // sends VPX its pause key (P) so the table pauses while the test menu is open.
 // "tone ..." runs the bass routing test tone instead (see ToneTest.cs).
-if (args is ["tone", ..]) return ToneTest.Run(args);
+if (args is ["tone", ..] or ["clicks", ..] or ["voice", ..]) return ToneTest.Run(args);
+if (args is ["device"])
+{
+    var d = AudioDevice.Find(null, "USB Sound Device");
+    Console.WriteLine(d is null ? "USB Sound Device: NOT FOUND" : $"Found: {d.FriendlyName}\nID: {d.ID}");
+    return d is null ? 1 : 0;
+}
+if (args is ["eqapo"])
+{
+    var d = AudioDevice.Find(null, "USB Sound Device");
+    Console.WriteLine(d is null ? "USB Sound Device: NOT FOUND" : $"Equalizer APO on {d.FriendlyName}: {EqApoCheck.Status(d.ID)}");
+    return 0;
+}
 
 var logPath = Path.Combine(Environment.CurrentDirectory, "probe-log.txt");
 var log = new StreamWriter(logPath, append: false) { AutoFlush = true };
