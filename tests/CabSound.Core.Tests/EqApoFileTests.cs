@@ -15,8 +15,8 @@ public class EqApoFileTests
         var text = EqApoFile.Build(new TableLevel("VP.X", 100, 66, -3, -4, -5), NoCalibration, Sound, subConnected: false, BoostLimitDb);
 
         Assert.Equal("-13 dB", Preamp(text, "L R"));
-        Assert.Equal("-14 dB", Preamp(text, "RL RR"));
-        Assert.Equal("-15 dB", Preamp(text, "SL SR"));
+        Assert.Equal("-14 dB", Preamp(text, "SL SR")); // rear
+        Assert.Equal("-15 dB", Preamp(text, "RL RR")); // front
     }
 
     [Fact]
@@ -44,8 +44,8 @@ public class EqApoFileTests
         var text = EqApoFile.Build(new TableLevel("VP.X", 100, 66, 3, 1, 0), calibration, Sound, subConnected: false, BoostLimitDb);
 
         Assert.Equal("-15 dB", Preamp(text, "L R"));
-        Assert.Equal("-9 dB", Preamp(text, "RL RR"));
-        Assert.Equal("-12 dB", Preamp(text, "SL SR"));
+        Assert.Equal("-9 dB", Preamp(text, "SL SR"));  // rear
+        Assert.Equal("-12 dB", Preamp(text, "RL RR")); // front
     }
 
     [Fact]
@@ -148,8 +148,8 @@ public class EqApoFileTests
         Assert.Equal(
             "# Updated by CabSound Automatically -- do not edit\r\nStage: post-mix\r\n" +
             "Channel: L R\r\n" + filters + "Preamp: -20 dB\r\n" +
-            "Channel: SL SR\r\n" + filters + "Preamp: 0 dB\r\n" +
             "Channel: RL RR\r\n" + filters + "Preamp: 0 dB\r\n" +
+            "Channel: SL SR\r\n" + filters + "Preamp: 0 dB\r\n" +
             "Channel: all\r\nCopy: SL=RL SR=RR RL=SL RR=SR\r\n",
             EqApoFile.Build(T, Cal, new SoundSettings(JacksSwapped: true), false, 0));
     }
@@ -160,8 +160,8 @@ public class EqApoFileTests
         var text = EqApoFile.Build(T, Cal, new SoundSettings(LowCutMode.Gentle), false, 0);
 
         Assert.Equal(["Filter: ON HP Fc 40 Hz", Dip, "Preamp: -20 dB"], Block(text, "L R"));
-        Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, "Preamp: 0 dB"], Block(text, "SL SR"));
-        Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, "Preamp: 0 dB", ""], Block(text, "RL RR"));
+        Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, "Preamp: 0 dB"], Block(text, "RL RR"));
+        Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, "Preamp: 0 dB", ""], Block(text, "SL SR"));
     }
 
     [Fact]
@@ -170,8 +170,8 @@ public class EqApoFileTests
         var text = EqApoFile.Build(T with { BackboxLowCut = 120, ExciterLowCut = 0 }, Cal, Sound, false, 0);
 
         Assert.Equal(["Filter: ON HP Fc 120 Hz", Dip, "Preamp: -20 dB"], Block(text, "L R"));
-        Assert.Equal([Dip, "Preamp: 0 dB"], Block(text, "SL SR"));
-        Assert.DoesNotContain(Block(text, "RL RR"), l => l.Contains(" HP "));
+        Assert.Equal([Dip, "Preamp: 0 dB"], Block(text, "RL RR"));
+        Assert.DoesNotContain(Block(text, "SL SR"), l => l.Contains(" HP "));
     }
 
     [Fact]
@@ -195,18 +195,20 @@ public class EqApoFileTests
     {
         var lines = EqApoFile.Build(T, Cal, new SoundSettings(JacksSwapped: true), true, 0).Split("\r\n").ToList();
 
-        Assert.True(lines.IndexOf("Channel: RL RR") < lines.IndexOf("Channel: SUB"));
+        Assert.True(lines.IndexOf("Channel: SL SR") < lines.IndexOf("Channel: SUB"));
         Assert.True(lines.IndexOf("Channel: SUB") < lines.IndexOf("Channel: all"));
         Assert.StartsWith("Preamp: ", lines[lines.IndexOf("Channel: SUB") + 1]);
     }
 
     [Fact]
-    public void Build_FrontLevelIsOnSlSr_RearOnRlRr()
+    public void Build_FrontLevelIsOnRlRr_RearOnSlSr()
     {
+        // VPX (SSF standard) sends the player end of the table to RL RR and the backbox end to SL SR.
+        // Measured on the cabinet 2026-11-11: flippers arrive on RL RR.
         var text = EqApoFile.Build(T with { FrontDb = -5, RearDb = -4 }, Cal, Sound, false, 0);
 
-        Assert.Equal("-5 dB", Preamp(text, "SL SR"));
-        Assert.Equal("-4 dB", Preamp(text, "RL RR"));
+        Assert.Equal("-5 dB", Preamp(text, "RL RR"));
+        Assert.Equal("-4 dB", Preamp(text, "SL SR"));
     }
 
     [Fact]

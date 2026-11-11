@@ -46,6 +46,61 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   the card isn't found, PinVol killed without saving when it has no window, table detection polls WMI every 2 s,
   night mode not saved, hard-coded Equalizer APO / PinVol paths, orphaned doc comment in CabSoundApp.
 - Flipper sounds spread over front and rear exciters: not solved, parked (owner may try VPX 10.8.1 later).
+  **2026-11-11 12:30:** owner reported it again; `Sound3D` was back on 4 (file saved 12:28 when the VPX editor closed,
+  cause unknown). Set to 5 again with the owner's OK (backup `App\backups\VPinballX.ini.20261111-123219.bak`, one byte
+  changed). VPX wrote 4 back twice (it saves its settings on close; the Audio Options dialog showed 4); set to 5 a
+  third time 12:46 with VPX closed (backup `...20261111-124625.bak`), dialog then showed "SSF (enhanced)" and it stuck.
+  **Measured 13:00 (new Probe `listen` mode = per-channel loopback levels, post Equalizer APO; uncommitted), mode 5,
+  jack swap ON, World Cup Soccer, 22 flips:** one flipper = rear-right exciter −3 dBFS, front-right −14, nothing left;
+  the other = rear-left −3, rear-right −10, nothing front. No flipper signal on the backbox channels. So VPX sends
+  flippers mainly to its Rear (RL RR) channel pair (SSF standard: Rear channels = player end), and with the jack swap
+  ON those reach the exciters near the backbox. Next: owner unticks the jack swap and flips again (expect flippers on
+  the front exciters); if confirmed, CabSound's Front/Rear groups and the voice check labels must follow VPX
+  (Front exciters = RL RR channels). Loopback names: captured RL RR = front exciters, SL SR = rear (swap ON).
+  **13:11 owner unticked the jack swap (still OFF).** Voice check 13:20 with VPX's layout (front voices on RL RR = ch 4 5,
+  rear voices on SL SR = ch 6 7): owner says **locations are good**, so with the swap OFF the Rear channels reach the
+  front exciters = what VPX expects. **New problem since about 12:50: every voice/flipper also comes, echo-like, from all
+  backbox speakers and exciters.** Loopback (tone on one channel, 13:25) is clean after Equalizer APO: one channel in,
+  one out; no other Windows effect is registered on the endpoint. So the spread is added after Equalizer APO: suspect
+  the C-Media driver's own DSP (panel `C:\WINDOWS\system\Cm106eye.exe`: environment/Xear/speaker shifter), possibly
+  switched on when VPX first ran in mode 5 (DirectSound 3D). Next: owner checks the panel + reboots; then replay the
+  voice check (clips are temporary: regenerate with Windows speech, 16-bit mono 48 kHz).
+  **13:27 owner: switching "DSP Mode" ON in the C-Media panel (Main Setting) removed the echo** (screenshot: 8 CH,
+  7.1 Speakers, 48 kHz, Shifter panel greyed). Not understood yet why ON is the clean state (CLAUDE.md said "no DSP
+  effect"); voice check replayed 13:28, owner's answer on "one place each" still open. Flippers still heard front + back.
+  13:35 owner: voices **still spread** over several speakers with DSP Mode ON (no echo). Driver settings (read-only,
+  `HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-...}\0011\Settings`): `VSpeakerPos` set, `ListenerMode = 1`,
+  `GlobalReverb = 1C`, `ReverbLevel = 0`, `BassManagement = 0`, `FrontRearXchg = 0`, `SpeakerConfig = 7`. Suspect: DSP
+  Mode ON = virtual speaker shifter mixes channels; DSP OFF + an Environment on the Effect tab = the echo. Wanted
+  state: DSP Mode OFF and Environment none (as in the morning, when voices were clean). Fallback: Windows' own driver.
+  13:41–13:50: Effect tab shows Environment "Generic", no picture button pressed (the list has no "none"); both DSP
+  buttons (Virtual Speaker Shifter, Xear) unlit. Owner unticked Center + Subwoofer in the Windows speaker setup; echo
+  is gone and the backbox is clean, but a voice on one exciter channel is still heard on the front AND rear pair of
+  that side (voice checks 13:41, 13:48, 13:49). DSP Mode on/off during these runs: not confirmed by the owner.
+  Loopback stays clean, so it is the driver or the cabinet. Plan: reboot with DSP Mode off; if still mixed, pull the
+  Side plug and replay (cabinet vs driver), then consider Windows' own driver (usbaudio.sys; clean on 2026-11-10).
+  **13:52 reboot with DSP Mode off: CabSound started with Windows (clean log); voice check 13:53: owner "I think one
+  place each".** VPX had written `Sound3D = 4` again at 13:46 (third time; what writes it is still unknown, owner
+  asked not to open Audio Options); set to 5 at 13:55, backup `App\backups\VPinballX.ini.20261111-135512.bak`.
+  Open: owner flips in a table (expect flippers at the front exciters); check after VPX closes that the file stays 5.
+  **Measured 13:59 (mode 5 stuck, swap OFF, DSP off, 21 flips, `listen`):** one flipper = front-right exciter −3 dBFS,
+  rear-right −14, nothing left; the other = front-left −3, front-right −10, rear only background. So the signal now
+  goes to the front exciters as intended; the owner still hears it "from all exciters". Remaining suspects: the
+  cabinet carrying a −3 dBFS thump, or the driver after the loopback point. Click test (`clicks`, one exciter at a
+  time: 1 click front-left, 2 front-right, 3 rear-left, 4 rear-right) played 14:00; owner's answer open.
+  **14:10 single-exciter tests (Probe `voice` with generated clips, one side at a time, front then rear):**
+  flipper-like thump (150 Hz + clack) = front and rear heard together; sharp clack without lows = **clearly front vs
+  rear**; voice = not clearly separate. So the spread depends on frequency: routing and driver are right, and the
+  low/mid part of a sound travels through the cabinet (all exciters on one cabinet; the amp also builds sub + shaker
+  from the exciter inputs). **Conclusion: flipper routing is solved (swap OFF, mode 5, DSP off); what remains is
+  physical.** Remedies are taste: amp shaker/sub knobs, exciter low cut per table (e.g. 120 Hz), exciter levels.
+  **DONE 14:12 (published, NOT committed): CabSound's Front exciters = RL RR, Rear exciters = SL SR**
+  (`EqApoFile.Build`, `TestTone.ChannelsFor`; 388 tests). No data change needed: the saved Front/Rear numbers were
+  always tuned on the same physical exciters (PinVol era and swap-ON era both put "Front" on the exciters near the
+  player). `CabSound.txt` now has `Channel: RL RR` (front) before `Channel: SL SR` (rear); backup of the old file and
+  exe: `App\backups\*.20261111-141238.bak`. Owner check: Front exciters up/down on a table changes the pair near him.
+  Voice check for this layout: front voices on ch 4 5, rear on ch 6 7. Still uncommitted as well: Probe `listen` mode
+  (`tools/CabSound.Probe/ListenTest.cs`), CLAUDE.md and this file.
 
 ## Cabinet checks for "CabSound owns its files" (owner, nothing confirmed yet)
 Publish with `publish-app.bat`, then start `App\CabSound.exe`.
@@ -69,6 +124,16 @@ Publish with `publish-app.bat`, then start `App\CabSound.exe`.
 10. **Owner 2026-11-11: with the menu open in Popper, Popper scrolls its tables too** (PinOne's joystick buttons can't
    be held back). **Decided by the owner 2026-11-11: keep the menu in Popper as it is** (Popper scrolls, Start may
    launch the selected table). Step F item 7 is closed; no code change.
+- **Owner walkthrough 2026-11-11 (build 8a1bffd), confirmed so far:**
+  - Part 1 (menu in Popper): done, see items 8 and 10.
+  - Part 2 (pop-up in a table: same place and size, "Magna + Vol Up: full menu" line, level text readable): OK.
+  - Part 3 (menu in a table: opens and pauses, also with a flipper held; 10 rows fit; flippers move, magnas change
+    with sound, nothing reaches the table; Reset needs two presses; Start closes and resumes, no lag or stuck key): OK.
+  - Part 4 (Vol Up closes, 15 s idle closes and resumes, Esc while open, overlapping flippers in a table never
+    scroll on their own, first flipper press in the game after an idle close works): OK.
+  - Part 5 (low cut per table from the menu, sound on 2–3 tables, Gentle on the Sound tab): owner says it all works;
+    not yet asked back: any click on a level change, any exciter rattle on Gentle, and which low cut he keeps.
+  - Still open: Part 6 (Display page and Display tab), Part 7 (restart keeps settings, reboot).
 - Next after the checks: phone-meter calibration wizard, then profiles/presets (PLAN.md "Decisions").
 
 ## Older notes (2026-11-10; "config.txt uses CabSoundSSF.txt" and "Back to PinVol" below are history)

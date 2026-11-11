@@ -5,6 +5,8 @@ using Binding = CabSound.Core.Binding;
 // CabSound Probe: checks everything step 3 touches. Changes nothing.
 // "tone ..." runs the bass routing test tone instead (see ToneTest.cs).
 if (args is ["tone", ..] or ["clicks", ..] or ["voice", ..]) return ToneTest.Run(args);
+// "listen [seconds] [floorDb]": measures what is sent to each channel (see ListenTest.cs)
+if (args is ["listen", ..]) return ListenTest.Run(args);
 // "device [name]" / "eqapo [name]": name = part of the card's name (default "USB"; a driver can rename the card)
 if (args is ["device", ..])
 {

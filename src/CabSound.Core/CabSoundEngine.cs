@@ -51,7 +51,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             case CabAction.TableDown: ChangeVolume(-1, nowMs, true); break;
             case CabAction.BackglassUp: ChangeSsf(SsfGroup.Backglass, +1, nowMs, true); break;
             case CabAction.BackglassDown: ChangeSsf(SsfGroup.Backglass, -1, nowMs, true); break;
-            // Front exciters (near the player) are SL SR, confirmed by the voice check on the cabinet
+            // Front exciters (near the player) are RL RR, as VPX sends them (see EqApoFile)
             case CabAction.FrontUp: ChangeSsf(SsfGroup.Front, +1, nowMs, true); break;
             case CabAction.FrontDown: ChangeSsf(SsfGroup.Front, -1, nowMs, true); break;
             case CabAction.RearUp: ChangeSsf(SsfGroup.Rear, +1, nowMs, true); break;

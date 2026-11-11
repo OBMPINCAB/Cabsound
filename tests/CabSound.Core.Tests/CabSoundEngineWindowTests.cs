@@ -51,7 +51,7 @@ public class CabSoundEngineWindowTests
         engine.Tick(299);
         Assert.Empty(output.Includes);
         engine.Tick(300);
-        Assert.Contains("Channel: SL SR\r\n" + Filters + "Preamp: -2 dB", Assert.Single(output.Includes));
+        Assert.Contains("Channel: RL RR\r\n" + Filters + "Preamp: -2 dB", Assert.Single(output.Includes));
         Assert.Empty(output.Popups);
     }
 

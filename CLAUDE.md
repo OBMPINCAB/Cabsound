@@ -36,6 +36,8 @@ for where the last session stopped.
 - Audio: USB 7.1 card → Cleveland Software Design SSF amp. C/SUB jack NOT connected: amp makes
   sub + shaker from its inputs (own knobs). VPX audio: `Sound3D = 5` ("7.1 Surround Sound
   Feedback (enhanced)"), set 2026-11-10; the old 4 ("front is rear") put flippers on the rear exciters.
+  Found back on 4 on 2026-11-11 12:28 (cause unknown; VPX rewrites the file when it closes); set to 5 again, backup
+  App\backups\VPinballX.ini.20261111-123219.bak. VPinballX.ini is ANSI, not UTF-8: edit it byte-safe (Latin-1), VPX closed.
   **Confirmed per channel (voice check 2026-11-10):** L R = backbox; SL / SR = front-left /
   front-right exciters (near player); RL / RR = rear-left / rear-right (near backbox). The rear
   pair was L/R swapped in the wiring; owner fixed it. **2026-11-10 later:** a Windows update
@@ -47,9 +49,19 @@ for where the last session stopped.
   last in CabSound.txt); "Back to PinVol" is gone, the pre-take-over config.txt is kept in App\backups.**
   **2026-11-11 08:22: C-Media vendor driver (`USBMULCD` 10.0.8.2167, panel `Cm106eye.exe`) replaced usbaudio.sys.**
   Card is now "Speakers (USB Multi-Channel Audio Device)", new endpoint ID; Equalizer APO active on it. Panel must stay:
-  8 CH, 7.1 Speakers, 48 kHz, no DSP effect (Virtual Speaker Shifter / Xear off). **The jack swap is still
-  needed with this driver** (owner confirmed all six channels with the voice check, swap ON, 2026-11-11). Tones/chimes by ear were unreliable (the
-  playfield rings); use the Probe `voice` check for channel tests.
+  8 CH, 7.1 Speakers, 48 kHz, DSP Mode OFF (Virtual Speaker Shifter / Xear off); Windows speaker setup: Center and
+  Subwoofer unticked. A wrong panel state gave echo and channels spread over all speakers (2026-11-11 afternoon);
+  fixed by DSP off + reboot.
+  **CORRECTED 2026-11-11 afternoon (supersedes the SL/SR = front lines above):** VPX sends player-end sounds
+  (flippers) to the Rear channels RL RR (SSF standard; measured with the Probe `listen` mode). With this driver the
+  **jack swap must be OFF**: then RL RR = front exciters (near player), SL SR = rear exciters (near backbox); owner
+  confirmed with the voice check (front voices on ch 4 5, rear on ch 6 7). The morning check passed with the swap ON
+  only because its labels assumed SL SR = front. CabSound follows this since the 14:12 build: Front exciters =
+  RL RR, Rear exciters = SL SR (`EqApoFile.Build`, `TestTone.ChannelsFor`). The flipper's sharp clack is at the front;
+  its thump and voices are heard at both ends because low/mid frequencies travel through the cabinet (single-exciter
+  tests: clacks clearly front vs rear, thumps not). That part is physical, not routing.
+  Tones/chimes by ear were unreliable (the playfield rings); use the Probe `voice` check for channel tests and
+  `listen` (per-channel loopback levels after Equalizer APO) to see what a program sends.
 - PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
   Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,
   17/18 Ctrl+I/Ctrl+G. btn 24 unknown/free.

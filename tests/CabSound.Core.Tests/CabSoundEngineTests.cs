@@ -75,21 +75,20 @@ public class CabSoundEngineTests
     }
 
     [Fact]
-    public void FrontButtons_AdjustTheLockbarPair_SlSr()
+    public void FrontButtons_AdjustTheLockbarPair()
     {
-        // Confirmed on the cabinet (voice check): SL SR are the exciters near the player
         var (engine, output) = OnTableA();
 
         engine.Handle(CabAction.FrontDown, 0);
 
         Assert.Equal(new PopupInfo("VP.A", "Front exciters", "-2 dB", false, 8.0 / 13), Assert.Single(output.Popups));
         var t = engine.Current;
-        Assert.Equal(-2, t.FrontDb); // SL SR
-        Assert.Equal(0, t.RearDb);   // RL RR untouched
+        Assert.Equal(-2, t.FrontDb);
+        Assert.Equal(0, t.RearDb);   // untouched
     }
 
     [Fact]
-    public void RearButtons_AdjustTheBackboxPair_RlRr()
+    public void RearButtons_AdjustTheBackboxPair()
     {
         var (engine, output) = OnTableA();
 
@@ -99,8 +98,8 @@ public class CabSoundEngineTests
 
         Assert.Equal(new PopupInfo("VP.A", "Rear exciters", "-1 dB", false, 9.0 / 13), output.Popups[^1]);
         var t = engine.Current;
-        Assert.Equal(-1, t.RearDb);  // RL RR
-        Assert.Equal(-1, t.FrontDb); // SL SR untouched
+        Assert.Equal(-1, t.RearDb);
+        Assert.Equal(-1, t.FrontDb); // untouched
     }
 
     [Fact]

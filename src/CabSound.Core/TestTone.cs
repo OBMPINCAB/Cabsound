@@ -33,12 +33,15 @@ public sealed class TestTone
         _amplitude = Math.Pow(10, levelDb / 20);
     }
 
-    /// <summary>Channel indexes in 7.1 order (FL FR FC LFE BL BR SL SR).</summary>
+    /// <summary>
+    /// Channel indexes in 7.1 order (FL FR FC LFE BL BR SL SR). SSF standard, as VPX sends it:
+    /// RL RR (4 5) = front exciters near the player, SL SR (6 7) = rear exciters near the backbox.
+    /// </summary>
     public static int[] ChannelsFor(ToneTarget target) => target switch
     {
         ToneTarget.Backbox => [0, 1],
-        ToneTarget.RearExciters => [4, 5],
-        ToneTarget.FrontExciters => [6, 7],
+        ToneTarget.FrontExciters => [4, 5],
+        ToneTarget.RearExciters => [6, 7],
         _ => throw new ArgumentOutOfRangeException(nameof(target))
     };
 

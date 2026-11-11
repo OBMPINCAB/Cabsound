@@ -8,7 +8,8 @@ public readonly record struct GroupLevels(int Backglass, int Rear, int Front, in
 /// <summary>
 /// Builds CabSound.txt, the one Equalizer APO file CabSound writes (config.txt only includes it).
 /// Fixed order: per group the low cut and 250 Hz dip, then the level; the Side/Rear jack swap last,
-/// so every line above it names the channels as the tables use them (SL SR = front exciters).
+/// so every line above it names the channels as the tables use them: VPX (SSF standard) sends the
+/// player end of the table to RL RR (front exciters) and the backbox end to SL SR (rear exciters).
 /// Level per group = cabinet calibration + table offset - headroom. SUB is only written when the
 /// C/SUB jack is connected. Clipping protection uses a FIXED headroom: every group is lowered by the
 /// largest boost any table could reach (calibration + boost limit). Because it doesn't depend on the
@@ -53,8 +54,8 @@ public static class EqApoFile
         }
 
         Group("L R", LowCutGroup.Backbox, t.BackboxLowCut, a.Backglass);
-        Group("SL SR", LowCutGroup.Exciters, t.ExciterLowCut, a.Front);
-        Group("RL RR", LowCutGroup.Exciters, t.ExciterLowCut, a.Rear);
+        Group("RL RR", LowCutGroup.Exciters, t.ExciterLowCut, a.Front);
+        Group("SL SR", LowCutGroup.Exciters, t.ExciterLowCut, a.Rear);
         if (subConnected) text.Append($"Channel: SUB\r\nPreamp: {a.Sub} dB\r\n");
         if (sound.JacksSwapped) text.Append("Channel: all\r\n" + JackSwapLine + "\r\n");
         return text.ToString();

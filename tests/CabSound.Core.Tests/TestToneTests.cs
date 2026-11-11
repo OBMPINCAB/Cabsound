@@ -16,9 +16,10 @@ public class TestToneTests
 
     [Theory]
     // 7.1 order: FL FR FC LFE BL BR SL SR. Equalizer APO: RL RR = BL BR, SL SR = side.
+    // SSF standard (what VPX sends): RL RR = front exciters (near the player), SL SR = rear exciters.
     [InlineData(ToneTarget.Backbox, 0, 1)]
-    [InlineData(ToneTarget.FrontExciters, 6, 7)]
-    [InlineData(ToneTarget.RearExciters, 4, 5)]
+    [InlineData(ToneTarget.FrontExciters, 4, 5)]
+    [InlineData(ToneTarget.RearExciters, 6, 7)]
     public void Channels_MatchTheCardOutputs(ToneTarget target, int left, int right)
     {
         Assert.Equal(new[] { left, right }, TestTone.ChannelsFor(target));
@@ -32,7 +33,7 @@ public class TestToneTests
         for (var ch = 0; ch < Channels; ch++)
         {
             var peak = Enumerable.Range(0, Rate).Max(f => Math.Abs(buf[f * Channels + ch]));
-            if (ch is 4 or 5) Assert.True(peak > 0.09f, $"channel {ch} should play");
+            if (ch is 6 or 7) Assert.True(peak > 0.09f, $"channel {ch} should play");
             else Assert.Equal(0f, peak);
         }
     }
