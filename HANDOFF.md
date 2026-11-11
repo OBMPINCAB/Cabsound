@@ -10,22 +10,21 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   "USB Sound Device" output shows as unplugged. Equalizer APO is registered on the new output (Probe `eqapo`: Active).
   Driver panel (`Cm106eye.exe`, tray): 8 CH in, 7.1 Speakers, 48 kHz, DSP effects off. Keep "7.1 Virtual Speaker
   Shifter" and "Xear Surround Max" off.
-- **Built for it (not published, not committed, 385 tests):**
+- **Built for it (commit d48155e, published to `App` 2026-11-11, 385 tests; not started on the cabinet yet):**
   - Saved card not found by ID or name → start-up asks the owner to pick the output (`SoundCardDialog`); the pick is
     saved as ID + card name without Windows' port number (`SoundCardChoice.NameHint`).
   - Start-up remembers the card's driver (`CabSoundData.DeviceDriver`, read via WMI in `AudioDevice.Driver`) and shows
     a "run the voice check" message when the driver or the card changed (`ChannelCheckAdvice`).
   - Probe `device [name]` / `eqapo [name]` (default name "USB"); `device` also prints the driver.
 - **Owner checks for this:**
-  1. Publish (`publish-app.bat`), start CabSound: it asks for the sound card; pick "Speakers (USB Multi-Channel Audio
+  1. Start `App\CabSound.exe`: it asks for the sound card; pick "Speakers (USB Multi-Channel Audio
      Device)". Then the "different sound card output" message appears once. Table volume changes again.
   2. **Jack swap is still ON** in `CabSound.txt` (`Copy: SL=RL SR=RR RL=SL RR=SR`). Run the Probe `voice` check; if
      front/rear exciters are swapped, untick "Side and Rear jacks are swapped" on the Sound tab and check again.
   3. Restart CabSound: no dialog, no message.
 - Known limits: the driver-change message is a plain message box (may open behind Popper at boot); no card picker on
   the Sound tab yet (re-pick = only when the saved card is missing); Windows Update may replace the 2016 driver again.
-- `App\CabSound.exe` was republished 2026-11-11 early morning with everything below (old exe and CabSound.json backed
-  up in `Appbackups`); that build does NOT have the card picker.
+- Old exe and CabSound.json from before this publish are in `App\backups` (`*.20261111-084414.bak`).
 - Branch `step-f/menu` now also holds **"CabSound owns its Equalizer APO files"** (spec + plan of 2026-11-11, 371 tests, whole-branch review done):
   - `config.txt` becomes one Include line; CabSound writes `CabSound.txt` (low cuts + 250 Hz dip → levels → jack swap).
   - Start-up shows a **take-over preview** (carried over / dropped / not understood); Cancel changes nothing.
