@@ -97,4 +97,14 @@ public class VolumeBookTests
         Assert.Equal(new[] { "System", "VP.Fish Tales", "VP.Brand New" }, all.Select(t => t.Name));
         Assert.Equal(90, all[2].Volume);
     }
+
+    [Fact]
+    public void Set_StoresBeyondLimitValuesAsGiven()
+    {
+        var b = Book();
+
+        b.Set(new TableLevel("VP.Fish Tales", 43, 71, -10, 2, 6));
+
+        Assert.Equal(6, b.Get("VP.Fish Tales").FrontDb);
+    }
 }

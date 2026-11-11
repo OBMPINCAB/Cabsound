@@ -63,6 +63,9 @@ public sealed class VolumeBook
 
     private bool InRange(int v) => v >= -_cutLimitDb && v <= _boostLimitDb;
 
+    /// <summary>Stores a table's levels as given (window edits; no limits applied).</summary>
+    public TableLevel Set(TableLevel t) => Save(t);
+
     public List<TableLevel> All() => _tables.ToList();
 
     private TableLevel? Find(string key) => _tables.FirstOrDefault(t => t.Name == key);

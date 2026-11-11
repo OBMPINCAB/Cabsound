@@ -59,6 +59,41 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         }
     }
 
+    // --- Window edits (step E): no pop-up; nothing happens when nothing changed ---
+
+    /// <summary>Sets any table's levels (the table is levels.Name).</summary>
+    public void SetLevels(TableLevel levels, long nowMs) => Store([levels], nowMs);
+
+    /// <summary>System volume, 0 dB offsets; Volume2 kept.</summary>
+    public void Reset(string table, long nowMs)
+    {
+        var volume = _book.Get(PinVolImport.SystemRow).Volume;
+        Store([_book.Get(table) with { Volume = volume, BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0 }], nowMs);
+    }
+
+    /// <summary>Copies volume and SSF offsets; each target keeps its name and Volume2.</summary>
+    public void CopyLevels(string from, IEnumerable<string> to, long nowMs)
+    {
+        var s = _book.Get(from);
+        Store(to.Where(name => name != from).Select(name => _book.Get(name) with
+        {
+            Volume = s.Volume, BackglassDb = s.BackglassDb, RearDb = s.RearDb, FrontDb = s.FrontDb, SubDb = s.SubDb,
+        }).ToList(), nowMs);
+    }
+
+    private void Store(IReadOnlyList<TableLevel> levels, long nowMs)
+    {
+        var changed = levels.Where(t => _book.Get(t.Name) != t).ToList();
+        if (changed.Count == 0) return;
+        foreach (var t in changed) _book.Set(t);
+        _writes.DataChanged(nowMs);
+        if (changed.Any(t => t.Name == CurrentTable))
+        {
+            ApplyVolume();
+            _writes.IncludeChanged(nowMs);
+        }
+    }
+
     public void Tick(long nowMs) => Write(_writes.Due(nowMs));
 
     /// <summary>On exit: always write both files, so a write that failed earlier is repaired too.</summary>
