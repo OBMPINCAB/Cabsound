@@ -35,6 +35,16 @@ public class OverlayEditorTests
     }
 
     [Fact]
+    public void Nudges_StopAtTheLargerSideOfTheMonitor()
+    {
+        MonitorInfo[] monitors = [new("A", 0, 0, 1920, 1080, true)];
+        var atLimit = Base with { Along = 1920, Toward = -1920 };
+        Assert.Equal(1920, OverlayEditor.Step(atLimit, MenuRow.NudgeAlong, +1, monitors).Along);
+        Assert.Equal(-1920, OverlayEditor.Step(atLimit, MenuRow.NudgeToward, -1, monitors).Toward);
+        Assert.Equal(1910, OverlayEditor.Step(atLimit, MenuRow.NudgeAlong, -1, monitors).Along);
+    }
+
+    [Fact]
     public void Size_Clamps()
     {
         Assert.Equal(200, OverlayEditor.Step(Base with { SizePercent = 200 }, MenuRow.Size, +1, None).SizePercent);
