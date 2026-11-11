@@ -16,19 +16,21 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   - Start-up remembers the card's driver (`CabSoundData.DeviceDriver`, read via WMI in `AudioDevice.Driver`) and shows
     a "run the voice check" message when the driver or the card changed (`ChannelCheckAdvice`).
   - Probe `device [name]` / `eqapo [name]` (default name "USB"); `device` also prints the driver.
-- **Sound-tab card picker (built after that publish; NOT published, 388 tests):** "Sound card" list on the Sound tab
+- **Sound-tab card picker (commits 58425f8 + d7b3c82, published to `App` 2026-11-11 10:03, 388 tests):** "Sound card" list on the Sound tab
   (`SoundView`), `CabSoundEngine.SetSoundCard` → `IEngineOutput.UseSoundCard`; switches the output at once, re-applies
-  the table volume, saves, and forgets the old card's driver. Owner check after the next publish: the list shows the
-  USB card selected; picking another output moves the Windows volume changes to it; picking the USB card again restores it.
+  the table volume, saves, and forgets the old card's driver.
+- **Saved card is wrong right now:** at 08:45 the owner picked "Digital Output (USB Multi-Channel Audio Device)" in
+  the start-up dialog (S/PDIF, no Equalizer APO). The dialog text now says to pick "Speakers" (d7b3c82).
 - **Owner checks for this:**
-  1. Start `App\CabSound.exe`: it asks for the sound card; pick "Speakers (USB Multi-Channel Audio
-     Device)". Then the "different sound card output" message appears once. Table volume changes again.
+  1. Start `App\CabSound.exe`, Sound tab → Sound card: pick "Speakers (USB Multi-Channel Audio Device)".
+     Table volume changes again; the Equalizer APO warning goes away.
   2. **Jack swap is still ON** in `CabSound.txt` (`Copy: SL=RL SR=RR RL=SL RR=SR`). Run the Probe `voice` check; if
      front/rear exciters are swapped, untick "Side and Rear jacks are swapped" on the Sound tab and check again.
   3. Restart CabSound: no dialog, no message.
 - Known limits: the driver-change message is a plain message box (may open behind Popper at boot); a card change on
   the Sound tab has no Undo; Windows Update may replace the 2016 driver again.
-- Old exe and CabSound.json from before this publish are in `App\backups` (`*.20261111-084414.bak`).
+- Old exe and CabSound.json from before these publishes are in `App\backups` (`*.20261111-084414.bak`,
+  `*.20261111-085736.bak`). CabSound was force-closed for the 10:03 publish (it ignored a normal close request).
 - Branch `step-f/menu` now also holds **"CabSound owns its Equalizer APO files"** (spec + plan of 2026-11-11, 371 tests, whole-branch review done):
   - `config.txt` becomes one Include line; CabSound writes `CabSound.txt` (low cuts + 250 Hz dip → levels → jack swap).
   - Start-up shows a **take-over preview** (carried over / dropped / not understood); Cancel changes nothing.
