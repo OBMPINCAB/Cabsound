@@ -47,8 +47,8 @@ for where the last session stopped.
   last in CabSound.txt); "Back to PinVol" is gone, the pre-take-over config.txt is kept in App\backups.**
   **2026-11-11 08:22: C-Media vendor driver (`USBMULCD` 10.0.8.2167, panel `Cm106eye.exe`) replaced usbaudio.sys.**
   Card is now "Speakers (USB Multi-Channel Audio Device)", new endpoint ID; Equalizer APO active on it. Panel must stay:
-  8 CH, 7.1 Speakers, 48 kHz, no DSP effect (Virtual Speaker Shifter / Xear off). Whether the jack swap is still
-  needed with this driver is NOT confirmed (voice check pending; see HANDOFF.md). Tones/chimes by ear were unreliable (the
+  8 CH, 7.1 Speakers, 48 kHz, no DSP effect (Virtual Speaker Shifter / Xear off). **The jack swap is still
+  needed with this driver** (owner confirmed all six channels with the voice check, swap ON, 2026-11-11). Tones/chimes by ear were unreliable (the
   playfield rings); use the Probe `voice` check for channel tests.
 - PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
   Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,

@@ -24,8 +24,9 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - **Owner checks for this:**
   1. Start `App\CabSound.exe`, Sound tab → Sound card: pick "Speakers (USB Multi-Channel Audio Device)".
      Table volume changes again; the Equalizer APO warning goes away.
-  2. **Jack swap is still ON** in `CabSound.txt` (`Copy: SL=RL SR=RR RL=SL RR=SR`). Run the Probe `voice` check; if
-     front/rear exciters are swapped, untick "Side and Rear jacks are swapped" on the Sound tab and check again.
+  2. DONE 2026-11-11: Probe `voice` check with the jack swap ON (`Copy: SL=RL SR=RR RL=SL RR=SR`): owner heard all
+     six channels in the right place. The swap stays ON with the C-Media driver. (The spoken clips are not in the
+     project; they were made with Windows speech, 16-bit mono 48 kHz, in a temporary folder.)
   3. Restart CabSound: no dialog, no message.
 - Known limits: the driver-change message is a plain message box (may open behind Popper at boot); a card change on
   the Sound tab has no Undo; Windows Update may replace the 2016 driver again.
