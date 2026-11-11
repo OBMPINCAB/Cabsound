@@ -44,7 +44,7 @@ for where the last session stopped.
   App\backups\config.txt.20261110-182640-before-swap.bak). If a future update undoes the
   driver change, remove that line. Owner confirmed with the voice check. **From the 2026-11-11 build on,
   the swap is the "Side and Rear jacks swapped" setting on the Sound tab (CabSound writes the Copy line
-  last in CabSound.txt); "Back to PinVol" is gone, the pre-take-over config.txt is kept in Appbackups.** Tones/chimes by ear were unreliable (the
+  last in CabSound.txt); "Back to PinVol" is gone, the pre-take-over config.txt is kept in App\backups.** Tones/chimes by ear were unreliable (the
   playfield rings); use the Probe `voice` check for channel tests.
 - PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
   Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,
