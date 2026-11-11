@@ -100,7 +100,7 @@
 - ~~B. Bass routing test~~ done: backbox → sub, exciters → shaker. Crossover choice still open (see Sound Setup).
 - ~~C. Core changes~~ done: calibration + offsets model, import that subtracts "System", Sub hidden unless jack connected, switch-over removes the fixed -5 dB, safe file writer, own data file. Import keeps exact offsets even beyond the limit (owner choice); buttons only move them back toward it. Data file = `CabSound.json` (JSON). Not yet: grouping rapid presses into one write (App, step D).
 - **D. Minimal tray app = PinVol replacement:** table detection, Layout 1 buttons, quick pop-up, auto-save, device by name, Equalizer APO install/health check, switch-over + roll back. Cabinet check, then PinVol off.
-- **E. App screens:** Now Playing + Tables.
+- ~~E. App screens~~ done (2026-11-10, owner-checked): window from the tray with Now Playing (levels, night mode, global/night), Tables (search, edit, copy, reset), Calibration. Undo = last window gesture only. Branch `step-e/screens`.
 - **F. Full on-screen menu** + display settings (rotation, position).
 - **G. Controls screen:** press-to-assign, conflict warnings.
 - **H. First-run wizard** polish (import, amp-up step, undo).

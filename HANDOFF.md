@@ -1,14 +1,19 @@
 # CabSound — handoff (2026-11-10)
 
-Read `CLAUDE.md` and `PLAN.md` first. Step D spec/plan: `docs/superpowers/specs|plans/2026-11-10-step-d-*`.
-Ledger with every ruling: `.superpowers/sdd/2026-11-10-step-d-tray-app/progress.md` (git-ignored).
+Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/2026-11-10-step-{d,e}-*`.
 
 ## Where things stand
-- Branch `step-d/tray-app` (not merged). 199 tests pass. Tasks 1–8 done, final review done (2 Important fixed).
+- Branch `step-e/screens` (cut from `step-d/tray-app`; neither merged to main yet). 257 tests pass.
 - **CabSound is running on the cabinet** from `App\CabSound.exe` (publish with `publish-app.bat`, run it by full path).
   PinVol is closed; config.txt uses `CabSoundSSF.txt` (original in `App\backups\config.txt.20261110-072121.bak`).
-- Cabinet check (task 9) done so far: take-over OK, import OK, buttons + pop-up OK, rotation fixed, level bar
-  + volume step 1/2/5 added (owner request), restart remembers levels, include-write retry added.
+- Step D cabinet checks OK: take-over, import, keys + pop-up, rotation, level bar, volume step 1/2/5, restart
+  remembers levels, include-write retry.
+- **Step E done, owner-checked 2026-11-10:** tray → Open CabSound (or double-click): Now Playing, Tables, Calibration.
+  Final review: 2 Important fixed (undo only reverts the window gesture; window edits send one value).
+  Deferred minors: window centers on the cursor's monitor; state rebuilt while hidden; editing System doesn't
+  re-apply volume for a running table not yet saved; slider value text can flicker mid-drag; +6 → +3 needs +2 first;
+  edits queued after Exit are dropped; running table not yet saved can't be a copy target.
+- Next: step F (on-screen menu + display settings).
 
 ## Exciter levels (fixed 2026-11-10, confirmed on the cabinet)
 - Channel mapping resolved: voice check SL SR = front, RL RR = rear; rear L/R wiring fixed by owner; VPX `Sound3D = 5`.
@@ -23,10 +28,6 @@ Ledger with every ruling: `.superpowers/sdd/2026-11-10-step-d-tray-app/progress.
 - Controls = PinVol's keys now (keyboard hook): Ctrl(magna)+F4/F5 rear, Ctrl+F9/F8 global, Ctrl+Enter night. Owner: all working.
 - Shaker felt weakly: likely the two 90 Hz low cuts on SL SR RL RR in config.txt (amp builds the shaker from
   the exciter inputs). Owner: tune later (crossover, step I / bass routing result in PLAN.md).
-
-## While owner was away (2026-11-10)
-- Deferred review fixes committed (3dc6da4), build-verified; included in the 15:16 republish.
-- Step E spec (owner answers in, awaiting review): docs/superpowers/specs/2026-11-10-step-e-screens.md.
 
 ## Remaining cabinet checks (plan task 9)
 - Loudness after amp-up (~5 dB), Back to PinVol (config.txt hash must match the backup), Start with Windows + reboot.

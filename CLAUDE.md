@@ -14,7 +14,7 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 199 passed, 0 failed.
+  Last result: 257 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
@@ -25,8 +25,8 @@ for where the last session stopped.
   KeyboardWatcher (LL hook, optional HoldBack), SystemVolume (NAudio), KeySender,
   PopperControls (winsqlite3, read-only).
 - `tools/CabSound.Probe` — console test tool with a WinForms test overlay.
-- Next: PLAN.md build order step A (Git), B (bass routing test), C (Core changes), then
-  `src/CabSound.App` (WPF, built-in Fluent theme, tray app) as a minimal PinVol replacement.
+- `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
+  (Now Playing / Tables / Calibration). Steps A–E done (see PLAN.md); next: step F (on-screen menu).
 
 ## Cabinet facts (verified)
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:
