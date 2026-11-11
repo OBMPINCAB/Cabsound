@@ -42,8 +42,8 @@ public class CabSoundEngineTests
         engine.TableChanged("VP.A", 0);
 
         Assert.Equal([43], output.Volumes);
-        // totals backbox -8 / rear 10 / front 9 -> headroom 10
-        Assert.Contains("Channel: L R\r\nPreamp: -18 DB", Assert.Single(output.Includes));
+        // backbox total -8; fixed headroom = calibration 10 + boost limit 3 = 13
+        Assert.Contains("Channel: L R\r\nPreamp: -21 DB", Assert.Single(output.Includes));
         Assert.Equal("VP.A", engine.CurrentTable);
     }
 
@@ -69,7 +69,7 @@ public class CabSoundEngineTests
 
         engine.Tick(300);
         Assert.Single(output.Includes);
-        Assert.Equal(new PopupInfo("VP.A", "Backbox", "+3 dB", false, 0.65), Assert.Single(output.Popups));
+        Assert.Equal(new PopupInfo("VP.A", "Backbox", "+3 dB", true, 1.0), Assert.Single(output.Popups));
     }
 
     [Fact]
@@ -80,10 +80,25 @@ public class CabSoundEngineTests
 
         engine.Handle(CabAction.FrontDown, 0);
 
-        Assert.Equal(new PopupInfo("VP.A", "Front exciters", "-2 dB", false, 0.4), Assert.Single(output.Popups));
+        Assert.Equal(new PopupInfo("VP.A", "Front exciters", "-2 dB", false, 8.0 / 13), Assert.Single(output.Popups));
         var t = engine.Current;
         Assert.Equal(-2, t.FrontDb); // SL SR
         Assert.Equal(0, t.RearDb);   // RL RR untouched
+    }
+
+    [Fact]
+    public void RearButtons_AdjustTheBackboxPair_RlRr()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.Handle(CabAction.RearDown, 0);
+        engine.Handle(CabAction.RearDown, 0);
+        engine.Handle(CabAction.RearUp, 0);
+
+        Assert.Equal(new PopupInfo("VP.A", "Rear exciters", "-1 dB", false, 9.0 / 13), output.Popups[^1]);
+        var t = engine.Current;
+        Assert.Equal(-1, t.RearDb);  // RL RR
+        Assert.Equal(-1, t.FrontDb); // SL SR untouched
     }
 
     [Fact]
@@ -161,7 +176,7 @@ public class CabSoundEngineTests
         var (engine, output) = OnTableA();
 
         engine.Handle(CabAction.OpenMenu, 0);
-        engine.Handle(CabAction.NightMode, 0);
+        engine.Handle(CabAction.Mute, 0);
         engine.Tick(10_000);
 
         Assert.Equal(0, output.Calls);
@@ -208,10 +223,10 @@ public class CabSoundEngineTests
         var (engine, output) = OnTableA();
 
         engine.Handle(CabAction.TableUp, 0);      // 44 of 100
-        engine.Handle(CabAction.BackglassUp, 0);  // +3 dB of -10..+10
+        engine.Handle(CabAction.BackglassDown, 0); // +1 dB of -10..+3
 
         Assert.Equal(0.44, output.Popups[0].Level, 3);
-        Assert.Equal(0.65, output.Popups[1].Level, 3);
+        Assert.Equal(11.0 / 13, output.Popups[1].Level, 3);
     }
 
     [Fact]
@@ -220,7 +235,7 @@ public class CabSoundEngineTests
         var (engine, output) = OnTableA(Data(new TableLevel("VP.Totan", 50, 66, 20, 0, 0)));
         engine.TableChanged("VP.Totan", 0);
 
-        engine.Handle(CabAction.BackglassDown, 0); // 19 dB, past the +10 limit
+        engine.Handle(CabAction.BackglassDown, 0); // 19 dB, past the +3 limit
 
         Assert.Equal(1.0, output.Popups.Single().Level, 3);
     }
@@ -247,5 +262,90 @@ public class CabSoundEngineTests
         Assert.Equal("dev", snap.DeviceId);
         Assert.Equal("bak", snap.SwitchOverBackup);
         Assert.Equal(44, snap.Tables.Single(t => t.Name == "VP.A").Volume);
+    }
+
+    // Global volume (PinVol "Global") scales every table: Windows volume = table x global / 100
+    [Fact]
+    public void GlobalVolume_ScalesTheTableVolume()
+    {
+        var output = new FakeOutput();
+        var engine = new CabSoundEngine(Data() with { GlobalVolume = 80 }, output);
+
+        engine.TableChanged("VP.A", 0);
+
+        Assert.Equal([34], output.Volumes); // 43 x 0.80 = 34.4
+    }
+
+    [Fact]
+    public void GlobalUp_ChangesGlobal_AppliesAndSaves()
+    {
+        var (engine, output) = OnTableA(Data() with { GlobalVolume = 80 });
+
+        engine.Handle(CabAction.GlobalUp, 0);
+        engine.Tick(2000);
+
+        Assert.Equal([35], output.Volumes); // 43 x 0.81 = 34.8
+        Assert.Equal(new PopupInfo("VP.A", "Global volume", "81", false, 0.81), Assert.Single(output.Popups));
+        Assert.Equal(81, Assert.Single(output.Saves).GlobalVolume);
+        Assert.Equal(43, engine.Current.Volume); // table level untouched
+    }
+
+    [Fact]
+    public void GlobalVolume_StaysWithin0And100()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.Handle(CabAction.GlobalUp, 0);
+
+        Assert.Equal(100, engine.Snapshot().GlobalVolume);
+    }
+
+    [Fact]
+    public void TableUp_UsesGlobalToo()
+    {
+        var (engine, output) = OnTableA(Data() with { GlobalVolume = 50 });
+
+        engine.Handle(CabAction.TableUp, 0);
+
+        Assert.Equal([22], output.Volumes); // 44 x 0.50
+        Assert.Equal("44", output.Popups.Single().Value);
+    }
+
+    [Fact]
+    public void NightMode_SwitchesToTheNightLevel_AndBack()
+    {
+        var (engine, output) = OnTableA(Data() with { GlobalVolume = 80, NightVolume = 50 });
+
+        engine.Handle(CabAction.NightMode, 0);
+        Assert.Equal(new PopupInfo("VP.A", "Night mode", "On", false, 0.5), output.Popups[^1]);
+
+        engine.Handle(CabAction.NightMode, 0);
+        Assert.Equal(new PopupInfo("VP.A", "Night mode", "Off", false, 0.8), output.Popups[^1]);
+
+        Assert.Equal([22, 34], output.Volumes); // 43 x 0.50 = 21.5, 43 x 0.80
+    }
+
+    [Fact]
+    public void GlobalKeys_InNightMode_ChangeTheNightLevel()
+    {
+        var (engine, output) = OnTableA(Data() with { GlobalVolume = 80, NightVolume = 50 });
+
+        engine.Handle(CabAction.NightMode, 0);
+        engine.Handle(CabAction.GlobalDown, 0);
+
+        Assert.Equal(new PopupInfo("VP.A", "Night volume", "49", false, 0.49), output.Popups[^1]);
+        Assert.Equal(49, engine.Snapshot().NightVolume);
+        Assert.Equal(80, engine.Snapshot().GlobalVolume);
+    }
+
+    [Fact]
+    public void NightMode_StaysOnAcrossTableChanges()
+    {
+        var (engine, output) = OnTableA(Data() with { NightVolume = 50 });
+
+        engine.Handle(CabAction.NightMode, 0);
+        engine.TableChanged("VP.A", 0);
+
+        Assert.Equal(22, output.Volumes[^1]);
     }
 }

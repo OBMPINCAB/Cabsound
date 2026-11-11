@@ -9,7 +9,7 @@ using CabSound.Platform;
 namespace CabSound.App;
 
 /// <summary>
-/// Three background threads. Input: polls the joystick every 20 ms and only queues actions.
+/// Three background threads. Input: reads PinVol's keys (keyboard hook) every 20 ms and only queues actions.
 /// Table: asks Windows which table runs every 2 s and queues changes. Engine: the only thread that
 /// touches the engine (actions, ticks, file writes); flushes pending writes when stopping.
 /// </summary>
@@ -49,36 +49,28 @@ public sealed class Workers(CabSoundEngine engine)
 
     private void InputLoop()
     {
-        // Only PinOne: the first joystick found (joystick 0 on this cabinet); other controllers are ignored
-        var pinOne = JoystickReader.List().Select(j => j.Id).DefaultIfEmpty(0).First();
-        Log.Write($"Listening to joystick {pinOne}");
-        var joystick = new JoystickReader(onlyId: pinOne);
-        var gestures = new GestureDetector(ControlLayouts.PinVolStylePressOnly(), 2000);
-        var repeat = new RepeatTimer();
-        var started = new Dictionary<InputId, IReadOnlyList<CabAction>>();
-
-        joystick.Button += (_, button, down) =>
+        // PinVol's keys (PinOne sends them for its buttons). The hook only queues; this thread decides.
+        var presses = new ButtonPresses(ControlLayouts.PinVolKeys(), 2000);
+        var keys = new ConcurrentQueue<(int Vk, bool Down)>();
+        using var keyboard = new KeyboardWatcher
         {
-            var input = InputId.Joy(button);
-            if (down)
-            {
-                var actions = gestures.Down(input, Now);
-                started[input] = actions;
-                foreach (var a in actions) { Queue(a); repeat.Start(a, Now); }
-            }
-            else
-            {
-                foreach (var a in gestures.Up(input, Now)) Queue(a);
-                if (started.Remove(input, out var held)) foreach (var a in held) repeat.Stop(a);
-            }
+            // Volume keys are CabSound's: otherwise Windows changes the volume as well
+            HoldBack = ControlLayouts.IsVolumeKey,
         };
+        keyboard.Key += (vk, down) => keys.Enqueue((vk, down));
+        keyboard.Start();
+        Log.Write("Listening to PinVol's keys");
 
         while (!_stop.IsCancellationRequested)
         {
             try
             {
-                joystick.Poll();
-                foreach (var a in repeat.Tick(Now)) Queue(a);
+                while (keys.TryDequeue(out var k))
+                {
+                    var input = InputId.Key(k.Vk);
+                    foreach (var a in k.Down ? presses.Down(input, Now) : presses.Up(input, Now)) Queue(a);
+                }
+                foreach (var a in presses.Tick(Now)) Queue(a);
             }
             catch (Exception e) { Log.Write($"Input: {e.Message}"); }
             Thread.Sleep(20);

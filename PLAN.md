@@ -31,14 +31,14 @@
 
 ## Levels model: cabinet calibration + per-table offsets
 - **Cabinet calibration:** one global trim per group (Backbox / Front / Rear), set once; the amp knobs do most of the work.
-- **Per-table levels:** offsets on top of the calibration, ±10 (SSF limit setting).
+- **Per-table levels:** offsets on top of the calibration, -10 to +3 (`SsfLimitDb` cut, `SsfBoostLimitDb` boost; owner 2026-11-10: each dB of boost costs a dB of loudness for the whole cabinet).
 - **Import:** PinVol's "System" row becomes the calibration; it is subtracted from every table, so most tables become 0 / 0 / 0. New tables start at 0 / 0 / 0.
 - Why: the 171 identical rows are one cabinet-wide correction, not per-table tuning. Per-table sliders get their full range back; recalibrating is one change.
 
 ## Sound engine
 - Table volume → Windows master volume (Core Audio), the same approach PinVol uses. **Target the USB card by name/ID** (chosen in Settings), not "default device".
 - Calibration + per-table levels → `CabSoundSSF.txt` include (same format as PinVol's file).
-- **Headroom lives in one place: the include file.** If any group ends up above 0 dB, all groups are lowered by the largest boost (already built in `CabSoundIncludeFile`).
+- **Headroom lives in one place: the include file.** Fixed headroom: all groups are lowered by the largest boost any table could reach (calibration + SSF limit), so changing one group never moves the others (2026-11-10: auto headroom made raising the exciters sound quieter).
 - **Switch-over:** config.txt include changes `PinVolSSF.txt` → `CabSoundSSF.txt` **and the fixed `Preamp: -5 dB` is removed** (otherwise the cabinet gets ~10 dB quieter). Backup kept; one click back to PinVol. Wizard includes a "turn the amp up once" step.
 - **Sub:** not in the first version (jack not connected). Code stays, hidden behind the "C/SUB jack connected" setting; no SUB line written unless it is on. The dead `Channel: SUB` block is dropped when CabSound takes over config.txt.
 
@@ -48,7 +48,8 @@
 - **Live files:** config.txt changed only with a backup and the owner's OK. PinVol's files are read-only for CabSound.
 
 ## Controls (final)
-- Layout 1 (default, PinVol jobs): btn 20/21 table vol, 19/16 backbox, 17/18 front exciters. Layout 2 (switch in app): 20/21 adjust selected, 19 next group (Table → Backbox → Front exciters → Rear exciters).
+- **Now (owner 2026-11-10): PinVol's own keys** (`ControlLayouts.PinVolKeys`, keyboard hook; PinOne sends them): VolumeUp/Down table vol, F4/F5 backbox, Ctrl+I/G front, Ctrl+F4/F5 rear, Ctrl+F9/F8 global, Ctrl+Enter night mode (Ctrl = magna save). Volume keys held back from Windows. Customize later on the Controls screen.
+- Joystick layout 1 (for step G): btn 20/21 table vol, 19/16 backbox, 17/18 front exciters. Layout 2 (switch in app): 20/21 adjust selected, 19 next group (Table → Backbox → Front exciters → Rear exciters).
 - Both: hold Vol Up 1 s = on-screen menu (flippers move, magna change, Start saves, Vol Up/timeout cancels; table paused, menu keys held back). Hold Vol Down 2 s = night mode.
 - **Later (Controls screen):** rebindable actions; binding types = key, key combo, joystick button, two-button chord, hold. "Press to assign" capture. Conflict checker reads VPX keys (`VPinballX.ini`) and Popper controls (`PUPDatabase.db`) and warns if a binding is also a flipper, magna save, Start, Exit, etc.
 - Keys are observed, not blocked, except menu keys while the menu is open.
@@ -57,7 +58,7 @@
 - Settings: display style = Quick pop-up / Full menu / Both (default Both: single presses show the pop-up, hold Vol Up opens the menu).
 - Pop-up: table name, group, value + level bar, limit colour, night-mode icon; fades after ~2 s; game keeps running (no pause, no keys held back).
 - Never takes focus: WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW, shown without activating (apply to the full menu window too).
-- Hold-to-repeat (~0.4 s) on direct SSF buttons (19/16/17/18); Vol Up/Down can't repeat (their holds = menu / night mode).
+- Hold-to-repeat (~0.4 s, then every 0.1 s) on every key and Ctrl combo, Volume Up/Down included.
 - Changes apply instantly and auto-save per table.
 
 ## On-screen display settings

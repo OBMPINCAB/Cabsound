@@ -14,6 +14,10 @@ public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Ro
 /// DeviceId/DeviceName pick the USB card (ID first, name if the ID changed).
 /// SwitchOverBackup = config.txt as it was under PinVol, for rolling back.
 /// VolumeStep = table volume change per press (1 precise ... 5 fast).
+/// SsfLimitDb = how far a table can cut a group; SsfBoostLimitDb = how far it can boost one
+/// (every dB of boost costs a dB of headroom for the whole cabinet).
+/// GlobalVolume / NightVolume = PinVol's Global and Night levels (0..100): Windows volume =
+/// table volume x the active one / 100.
 /// </summary>
 public sealed record CabSoundData(
     GroupLevels Calibration,
@@ -24,7 +28,10 @@ public sealed record CabSoundData(
     string DeviceName = "USB Sound Device",
     DisplaySettings? Display = null,
     string? SwitchOverBackup = null,
-    int VolumeStep = 1)
+    int VolumeStep = 1,
+    int SsfBoostLimitDb = 3,
+    int GlobalVolume = 100,
+    int NightVolume = 100)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 

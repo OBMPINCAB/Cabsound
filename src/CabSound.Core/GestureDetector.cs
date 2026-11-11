@@ -1,9 +1,10 @@
 namespace CabSound.Core;
 
 /// <summary>
-/// Turns raw button presses into actions: single press, chord (two together) and hold.
-/// A button that is also part of a chord or hold fires its single action on release,
-/// and only if no chord or hold fired while it was down.
+/// Turns raw button presses into actions: single press, chord (two together), hold and
+/// PinVol-style combo (Ctrl held, then key). A button that is also part of a chord or hold fires
+/// its single action on release, and only if no chord or hold fired while it was down.
+/// A combo doesn't delay the key's single action: the modifier decides, at the moment of the press.
 /// </summary>
 public sealed class GestureDetector
 {
@@ -23,7 +24,15 @@ public sealed class GestureDetector
         if (_downSince.ContainsKey(input)) return [];
         _downSince[input] = timeMs;
 
-        var chord = _bindings.FirstOrDefault(b => !b.Hold && b.Inputs.Count > 1
+        var combo = _bindings.FirstOrDefault(b => b.Combo && b.Inputs[^1] == input
+            && b.Inputs.Take(b.Inputs.Count - 1).All(_downSince.ContainsKey));
+        if (combo is not null)
+        {
+            _consumed.Add(input); // the modifier stays usable for the next press
+            return [combo.Action];
+        }
+
+        var chord = _bindings.FirstOrDefault(b => !b.Hold && !b.Combo && b.Inputs.Count > 1
             && b.Inputs.Contains(input) && b.Inputs.All(_downSince.ContainsKey));
         if (chord is not null)
         {
@@ -61,8 +70,8 @@ public sealed class GestureDetector
     }
 
     private Binding? Single(InputId input) =>
-        _bindings.FirstOrDefault(b => !b.Hold && b.Inputs.Count == 1 && b.Inputs[0] == input);
+        _bindings.FirstOrDefault(b => !b.Hold && !b.Combo && b.Inputs.Count == 1 && b.Inputs[0] == input);
 
     private bool IsShared(InputId input) =>
-        _bindings.Any(b => b.Inputs.Contains(input) && (b.Hold || b.Inputs.Count > 1));
+        _bindings.Any(b => !b.Combo && b.Inputs.Contains(input) && (b.Hold || b.Inputs.Count > 1));
 }

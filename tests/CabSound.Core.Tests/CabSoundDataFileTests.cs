@@ -37,7 +37,25 @@ public sealed class CabSoundDataFileTests : IDisposable
         Assert.Equal(new GroupLevels(0, 0, 0, 0), loaded.Calibration);
         Assert.False(loaded.SubConnected);
         Assert.Equal(10, loaded.SsfLimitDb);
+        Assert.Equal(3, loaded.SsfBoostLimitDb);
+        Assert.Equal(100, loaded.GlobalVolume);
+        Assert.Equal(100, loaded.NightVolume);
         Assert.Empty(loaded.Tables);
+    }
+
+    [Fact]
+    public void Load_OldFileWithoutNewLevels_GetsDefaults()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        File.WriteAllText(path, """
+            { "Calibration": { "Backglass": -10, "Rear": 10, "Front": 10, "Sub": 0 },
+              "SubConnected": false, "SsfLimitDb": 10, "Tables": [] }
+            """);
+
+        var loaded = CabSoundDataFile.Load(path);
+        Assert.Equal(3, loaded.SsfBoostLimitDb);
+        Assert.Equal(100, loaded.GlobalVolume);
+        Assert.Equal(100, loaded.NightVolume);
     }
 
     [Fact]

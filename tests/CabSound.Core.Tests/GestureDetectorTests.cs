@@ -86,4 +86,44 @@ public class GestureDetectorTests
         Assert.Empty(d.Down(InputId.Joy(20), 0));
         Assert.Equal(new[] { CabAction.Mute }, d.Down(InputId.Key(20), 10));
     }
+
+    // PinVol-style combo: modifier held, then key (Ctrl+F4). The key alone still acts on press.
+    private static readonly InputId Ctrl = InputId.Key(0xA2), F4 = InputId.Key(0x73);
+
+    private static GestureDetector WithCombo() => new(new[]
+    {
+        new Binding(CabAction.BackglassUp, new[] { F4 }),
+        new Binding(CabAction.RearUp, new[] { Ctrl, F4 }, Combo: true),
+    }, holdMs: 2000);
+
+    [Fact]
+    public void Combo_KeyAlone_ActsOnPress()
+    {
+        var d = WithCombo();
+
+        Assert.Equal([CabAction.BackglassUp], d.Down(F4, 0));
+        Assert.Empty(d.Up(F4, 100));
+    }
+
+    [Fact]
+    public void Combo_KeyWhileModifierHeld_FiresCombo_EveryPress()
+    {
+        var d = WithCombo();
+
+        Assert.Empty(d.Down(Ctrl, 0));
+        Assert.Equal([CabAction.RearUp], d.Down(F4, 10));
+        Assert.Empty(d.Up(F4, 100));
+        Assert.Equal([CabAction.RearUp], d.Down(F4, 200)); // modifier still held
+        Assert.Empty(d.Up(F4, 300));
+        Assert.Empty(d.Up(Ctrl, 400));
+    }
+
+    [Fact]
+    public void Combo_ModifierAfterKey_IsNotACombo()
+    {
+        var d = WithCombo();
+
+        Assert.Equal([CabAction.BackglassUp], d.Down(F4, 0));
+        Assert.Empty(d.Down(Ctrl, 10));
+    }
 }

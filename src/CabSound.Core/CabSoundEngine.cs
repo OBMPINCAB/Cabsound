@@ -22,7 +22,7 @@ public sealed record PopupInfo(string Table, string Group, string Value, bool At
 /// </summary>
 public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 {
-    private readonly VolumeBook _book = new(data.Tables, data.SsfLimitDb);
+    private readonly VolumeBook _book = new(data.Tables, data.SsfLimitDb, data.SsfBoostLimitDb);
     private readonly WriteScheduler _writes = new();
 
     public string CurrentTable { get; private set; } = PinVolImport.SystemRow;
@@ -30,10 +30,13 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     /// <summary>Levels of the running table (System volume + 0 offsets if it's new).</summary>
     public TableLevel Current => _book.Get(CurrentTable);
 
+    /// <summary>Night mode (PinVol style): the Night level replaces the Global level until toggled off.</summary>
+    public bool NightMode { get; private set; }
+
     public void TableChanged(string key, long nowMs)
     {
         CurrentTable = key;
-        output.SetVolume(_book.Get(key).Volume);
+        ApplyVolume();
         output.WriteInclude(Include());
     }
 
@@ -48,6 +51,11 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             // Front exciters (near the player) are SL SR, confirmed by the voice check on the cabinet
             case CabAction.FrontUp: ChangeSsf(SsfGroup.Front, +1, nowMs); break;
             case CabAction.FrontDown: ChangeSsf(SsfGroup.Front, -1, nowMs); break;
+            case CabAction.RearUp: ChangeSsf(SsfGroup.Rear, +1, nowMs); break;
+            case CabAction.RearDown: ChangeSsf(SsfGroup.Rear, -1, nowMs); break;
+            case CabAction.GlobalUp: ChangeGlobal(+1, nowMs); break;
+            case CabAction.GlobalDown: ChangeGlobal(-1, nowMs); break;
+            case CabAction.NightMode: ToggleNightMode(); break;
         }
     }
 
@@ -72,10 +80,33 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     private void ChangeVolume(int direction, long nowMs)
     {
         var t = _book.ChangeVolume(CurrentTable, direction * data.VolumeStep);
-        output.SetVolume(t.Volume);
+        ApplyVolume();
         output.ShowPopup(new PopupInfo(CurrentTable, "Table volume", $"{t.Volume}", false, t.Volume / 100.0));
         _writes.DataChanged(nowMs);
     }
+
+    /// <summary>Global keys change whichever level is active: Night in night mode, else Global.</summary>
+    private void ChangeGlobal(int direction, long nowMs)
+    {
+        var level = Math.Clamp(ActiveGlobal + direction * data.VolumeStep, 0, 100);
+        data = NightMode ? data with { NightVolume = level } : data with { GlobalVolume = level };
+        ApplyVolume();
+        output.ShowPopup(new PopupInfo(CurrentTable, NightMode ? "Night volume" : "Global volume", $"{level}", false, level / 100.0));
+        _writes.DataChanged(nowMs);
+    }
+
+    private void ToggleNightMode()
+    {
+        NightMode = !NightMode;
+        ApplyVolume();
+        output.ShowPopup(new PopupInfo(CurrentTable, "Night mode", NightMode ? "On" : "Off", false, ActiveGlobal / 100.0));
+    }
+
+    private int ActiveGlobal => NightMode ? data.NightVolume : data.GlobalVolume;
+
+    /// <summary>Windows volume = table volume x active global level (PinVol's model).</summary>
+    private void ApplyVolume() =>
+        output.SetVolume((int)Math.Round(_book.Get(CurrentTable).Volume * ActiveGlobal / 100.0, MidpointRounding.AwayFromZero));
 
     private void ChangeSsf(SsfGroup group, int delta, long nowMs)
     {
@@ -86,9 +117,10 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             SsfGroup.Front => ("Front exciters", t.FrontDb),
             _ => ("Rear exciters", t.RearDb),
         };
-        var limit = data.SsfLimitDb;
-        var level = Math.Clamp((value + limit) / (2.0 * limit), 0, 1);
-        output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", Math.Abs(value) >= limit, level));
+        var (cut, boost) = (data.SsfLimitDb, data.SsfBoostLimitDb);
+        var level = Math.Clamp((value + cut) / (double)(cut + boost), 0, 1);
+        var atLimit = value <= -cut || value >= boost;
+        output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", atLimit, level));
         _writes.IncludeChanged(nowMs);
         _writes.DataChanged(nowMs);
     }
@@ -100,5 +132,5 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     }
 
     private string Include() =>
-        CabSoundIncludeFile.Build(_book.Get(CurrentTable), data.Calibration, data.SubConnected);
+        CabSoundIncludeFile.Build(_book.Get(CurrentTable), data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
 }
