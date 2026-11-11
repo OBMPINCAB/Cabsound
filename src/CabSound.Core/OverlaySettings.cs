@@ -15,6 +15,7 @@ public enum OverlayKind { Popup, Menu }
 /// <summary>
 /// Placement of one overlay. Monitor = device name (null = primary). Rotation 0/90/180/270.
 /// Width/Height = unrotated base box in pixels; drawn size = base x SizePercent / 100.
+/// Along = pixels along the lockdown bar (positive = player's right); Toward = pixels toward the backbox.
 /// OpacityPercent = how see-through the overlay is (30..100).
 /// </summary>
 public sealed record OverlayPlacement(string? Monitor, int Rotation, OverlayPosition Position, int Along, int Toward, int Width, int Height, int SizePercent = 100, int OpacityPercent = 80);
