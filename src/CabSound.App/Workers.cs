@@ -61,6 +61,7 @@ public sealed class Workers(CabSoundEngine engine)
     private OverlayMenu? _menu;
     private string _menuTable = "";
     private bool _menuKeysMissingLogged;
+    private bool _pauseTapped; // CabSound really sent the open tap, so it must send the resume tap
 
     private void InputLoop()
     {
@@ -112,6 +113,9 @@ public sealed class Workers(CabSoundEngine engine)
             catch (Exception e) { Log.Write($"Input: {e.Message}"); }
             Thread.Sleep(20);
         }
+
+        try { if (_menu is not null) CloseMenu(); } // CabSound is quitting: keys must not stay held back, the table must resume
+        catch (Exception e) { Log.Write($"Closing menu: {e.Message}"); }
     }
 
     /// <summary>VPX's flipper/magna/Start/Pause keys from VPinballX.ini (read-only, once); null if not found.</summary>
@@ -148,6 +152,7 @@ public sealed class Workers(CabSoundEngine engine)
 
         _menu = new OverlayMenu(now);
         _menuTable = _tableKey;
+        _pauseTapped = false;
         _holdBack!.SetActive(true);
         Log.Write("Menu opened");
         MenuChanged?.Invoke(_menu);
@@ -157,32 +162,60 @@ public sealed class Workers(CabSoundEngine engine)
     /// <summary>Held flippers/magnas repeat; idle timeout, reset-confirm expiry and table change.</summary>
     private void MenuTick(long now)
     {
+        if (_tableKey != _menuTable) { CloseMenu(tableStillRunning: false); return; } // before any idle close: a gone table isn't paused
         MenuSignals(_session!.Tick(now), now);
         if (_menu is not { } menu) return;
 
         var armed = menu.ResetArmed;
         menu.Tick(now);
         if (menu.IsClosed) CloseMenu();
-        else if (_tableKey != _menuTable) CloseMenu(tableStillRunning: false);
         else if (menu.ResetArmed != armed) MenuChanged?.Invoke(menu);
     }
 
     /// <summary>Acts on the session's signals; ends the menu when the session or the menu has closed.</summary>
     private void MenuSignals(IReadOnlyList<MenuSignal> signals, long now)
     {
-        foreach (var s in signals)
+        try
         {
-            if (s.Kind == MenuSignalKind.TapPause) KeySender.Tap(_menuKeys!.Pause);
-            else if (s.Kind == MenuSignalKind.Command && _menu?.Handle(s.Command, now) is { } effect)
+            foreach (var s in signals)
             {
-                var monitors = Monitors.All();
-                Run((e, t) => e.ApplyMenu(effect, monitors, t));
+                if (s.Kind == MenuSignalKind.TapPause) PauseSignal();
+                else if (s.Kind == MenuSignalKind.Command && _menu?.Handle(s.Command, now) is { } effect)
+                {
+                    var monitors = Monitors.All();
+                    Run((e, t) => e.ApplyMenu(effect, monitors, t));
+                }
             }
         }
+        catch (Exception e) { Log.Write($"Menu: {e.Message}"); }
+        finally
+        {
+            // Even after an error: a closed session or menu must end the menu (hold-back off, table resumed)
+            if (_menu is not null && signals.Count > 0)
+            {
+                if (!_session!.IsOpen || _menu.IsClosed) CloseMenu();
+                else MenuChanged?.Invoke(_menu);
+            }
+        }
+    }
 
-        if (_menu is null || signals.Count == 0) return;
-        if (!_session!.IsOpen || _menu.IsClosed) CloseMenu();
-        else MenuChanged?.Invoke(_menu);
+    /// <summary>The session wants a pause tap: while it is open that pauses the table, after closing it resumes it.</summary>
+    private void PauseSignal()
+    {
+        if (_session!.IsOpen) _pauseTapped = TapPauseInVpx();
+        else if (_pauseTapped) { _pauseTapped = false; TapPauseInVpx(); } // resume only what we paused
+    }
+
+    /// <summary>Taps VPX's pause key, but only if VPX has the focus (else the key would go to another program).</summary>
+    private bool TapPauseInVpx()
+    {
+        if (!ForegroundApp.IsVpx())
+        {
+            Log.Write("Pause key not sent: VPX isn't the foreground window");
+            return false;
+        }
+        KeySender.Tap(_menuKeys!.Pause);
+        return true;
     }
 
     /// <summary>
@@ -196,7 +229,8 @@ public sealed class Workers(CabSoundEngine engine)
         _holdBack!.SetActive(false);
         Log.Write("Menu closed");
         foreach (var s in resume)
-            if (s.Kind == MenuSignalKind.TapPause) KeySender.Tap(_menuKeys!.Pause);
+            if (s.Kind == MenuSignalKind.TapPause) PauseSignal();
+        _pauseTapped = false;
         MenuChanged?.Invoke(null);
     }
 

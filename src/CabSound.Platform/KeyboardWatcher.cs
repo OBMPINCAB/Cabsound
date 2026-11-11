@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 namespace CabSound.Platform;
 
 /// <summary>
-/// Global keyboard hook that only OBSERVES keys: every key is always passed on,
-/// so VPX, Popper and tables never lose input.
+/// Global keyboard hook. Every key is passed on to other programs, except while the on-screen menu is
+/// open: then <see cref="HoldBack"/> may hold back the flipper/magna/Start keys (keys CabSound sends
+/// itself always pass), so VPX, Popper and tables never lose input otherwise.
 /// </summary>
 public sealed class KeyboardWatcher : IDisposable
 {

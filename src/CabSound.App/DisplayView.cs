@@ -52,6 +52,7 @@ public sealed class DisplayView : StackPanel
         preview5s.Click += (_, _) => _preview(Kind);
         Children.Add(preview5s);
 
+        _window.SelectedIndex = 0; // Pop-up; set before the handler is wired, so nothing is sent
         _window.SelectionChanged += (_, _) => { if (!_showing) { _current = null; Refresh(); } };
         _monitor.SelectionChanged += (_, _) =>
             Edit(p => _monitor.SelectedItem is ComboBoxItem { Tag: MonitorInfo m } ? p with { Monitor = m.Name } : p);
