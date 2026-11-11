@@ -33,29 +33,32 @@ public sealed class NowPlayingView : StackPanel
         foreach (UIElement e in new UIElement[] { _name, _source, _volume, _backbox, _front, _rear, _night, _global, _nightVolume, buttons })
             Children.Add(e);
 
-        Edit(_volume, (t, v) => t with { Volume = v });
-        Edit(_backbox, (t, v) => t with { BackglassDb = v });
-        Edit(_front, (t, v) => t with { FrontDb = v });
-        Edit(_rear, (t, v) => t with { RearDb = v });
-        Undoable(_global, v => _workers.Run((e, now) => e.SetGlobal(v, now)));
-        Undoable(_nightVolume, v => _workers.Run((e, now) => e.SetNight(v, now)));
+        Edit(_volume, LevelField.Volume);
+        Edit(_backbox, LevelField.Backglass);
+        Edit(_front, LevelField.Front);
+        Edit(_rear, LevelField.Rear);
+        Setting(_global, (e, v, now) => e.SetGlobal(v, now));
+        Setting(_nightVolume, (e, v, now) => e.SetNight(v, now));
         _night.Click += (_, _) => { if (!_showing) { var on = _night.IsChecked == true; _workers.Run((e, _) => e.SetNightMode(on)); } };
         reset.Click += (_, _) =>
         {
             if (_state is not { } s) return;
-            _workers.Run((e, now) => { e.SaveUndoPoint(); e.Reset(s.Table, now); });
+            _workers.Run((e, now) => { e.SaveUndoPoint([s.Table]); e.Reset(s.Table, now); });
         };
         _undo.Click += (_, _) => _workers.Run((e, now) => e.Undo(now));
     }
 
-    /// <summary>Slider edits apply to the table shown (built from the latest state).</summary>
-    private void Edit(LevelSlider slider, Func<TableLevel, int, TableLevel> change) =>
-        Undoable(slider, v => { if (_state is { } s) _workers.Run((e, now) => e.SetLevels(change(s.Levels, v), now)); });
-
-    private void Undoable(LevelSlider slider, Action<int> apply)
+    /// <summary>Slider edits change one value of the table shown, as it is on the engine thread.</summary>
+    private void Edit(LevelSlider slider, LevelField field)
     {
-        slider.GestureStarted += () => _workers.Run((e, _) => e.SaveUndoPoint());
-        slider.Changed += apply;
+        slider.GestureStarted += () => { if (_state is { } s) _workers.Run((e, _) => e.SaveUndoPoint([s.Table])); };
+        slider.Changed += v => { if (_state is { } s) _workers.Run((e, now) => e.SetTableValue(s.Table, field, v, now)); };
+    }
+
+    private void Setting(LevelSlider slider, Action<CabSoundEngine, int, long> apply)
+    {
+        slider.GestureStarted += () => _workers.Run((e, _) => e.SaveSettingsUndoPoint());
+        slider.Changed += v => _workers.Run((e, now) => apply(e, v, now));
     }
 
     public void ShowState(EngineState s)

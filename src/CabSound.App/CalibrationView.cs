@@ -28,15 +28,15 @@ public sealed class CalibrationView : StackPanel
         });
         foreach (UIElement e in new UIElement[] { _backbox, _front, _rear, _headroom, _written }) Children.Add(e);
 
-        Edit(_backbox, (c, v) => c with { Backglass = v });
-        Edit(_front, (c, v) => c with { Front = v });
-        Edit(_rear, (c, v) => c with { Rear = v });
+        Edit(_backbox, SsfGroup.Backglass);
+        Edit(_front, SsfGroup.Front);
+        Edit(_rear, SsfGroup.Rear);
     }
 
-    private void Edit(LevelSlider slider, Func<GroupLevels, int, GroupLevels> change)
+    private void Edit(LevelSlider slider, SsfGroup group)
     {
-        slider.GestureStarted += () => _workers.Run((e, _) => e.SaveUndoPoint());
-        slider.Changed += v => { if (_state is { } s) _workers.Run((e, now) => e.SetCalibration(change(s.Calibration, v), now)); };
+        slider.GestureStarted += () => _workers.Run((e, _) => e.SaveSettingsUndoPoint());
+        slider.Changed += v => _workers.Run((e, now) => e.SetCalibrationGroup(group, v, now));
     }
 
     public void ShowState(EngineState s)

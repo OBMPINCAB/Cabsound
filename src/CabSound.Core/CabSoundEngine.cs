@@ -92,6 +92,32 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         ApplyVolume();
     }
 
+    /// <summary>One table value from the window, applied to the table as it is now (keeps changes made meanwhile).</summary>
+    public void SetTableValue(string table, LevelField field, int value, long nowMs)
+    {
+        var t = _book.Get(table);
+        SetLevels(field switch
+        {
+            LevelField.Volume => t with { Volume = value },
+            LevelField.Backglass => t with { BackglassDb = value },
+            LevelField.Rear => t with { RearDb = value },
+            _ => t with { FrontDb = value },
+        }, nowMs);
+    }
+
+    /// <summary>One calibration group from the window (keeps the other groups as they are now).</summary>
+    public void SetCalibrationGroup(SsfGroup group, int value, long nowMs)
+    {
+        var c = data.Calibration;
+        SetCalibration(group switch
+        {
+            SsfGroup.Backglass => c with { Backglass = value },
+            SsfGroup.Rear => c with { Rear = value },
+            SsfGroup.Front => c with { Front = value },
+            _ => c with { Sub = value },
+        }, nowMs);
+    }
+
     /// <summary>Cabinet calibration, each group -30..+10 dB.</summary>
     public void SetCalibration(GroupLevels c, long nowMs)
     {
@@ -115,18 +141,29 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         }
     }
 
-    private (CabSoundData Data, List<TableLevel> Tables)? _undo;
+    /// <summary>One window gesture's "before": the table rows it touches (null = row didn't exist), or the settings.</summary>
+    private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows, (GroupLevels Calibration, int Global, int Night)? Settings);
 
-    /// <summary>Called by the window before each user gesture (click, slider drag start).</summary>
-    public void SaveUndoPoint() => _undo = (data, _book.All());
+    private UndoPoint? _undo;
 
-    /// <summary>One level: tables, calibration, global/night levels as at the undo point (night mode stays).</summary>
+    /// <summary>Before a window gesture on these tables (slider drag start, click). Undo restores only these rows.</summary>
+    public void SaveUndoPoint(IEnumerable<string> tables) =>
+        _undo = new UndoPoint(tables.Distinct().ToDictionary(n => n, n => _book.Find(n)), null);
+
+    /// <summary>Before a window gesture on calibration / global / night levels. Undo restores only those.</summary>
+    public void SaveSettingsUndoPoint() =>
+        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume));
+
+    /// <summary>One level; button and tray changes made since, elsewhere, stay.</summary>
     public void Undo(long nowMs)
     {
         if (_undo is not { } u) return;
         _undo = null;
-        data = u.Data;
-        _book.ReplaceAll(u.Tables);
+        foreach (var (name, row) in u.Rows ?? [])
+        {
+            if (row is null) _book.Remove(name); else _book.Set(row);
+        }
+        if (u.Settings is { } s) data = data with { Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night };
         ApplyVolume();
         _writes.IncludeChanged(nowMs);
         _writes.DataChanged(nowMs);

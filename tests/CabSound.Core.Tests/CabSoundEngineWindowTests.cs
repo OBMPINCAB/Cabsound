@@ -192,7 +192,7 @@ public class CabSoundEngineWindowTests
     {
         var (engine, output) = OnTableA();
 
-        engine.SaveUndoPoint();
+        engine.SaveUndoPoint(["VP.A"]);
         Assert.True(engine.State.CanUndo);
         engine.SetLevels(engine.Current with { FrontDb = 1 }, 0);
         engine.SetLevels(engine.Current with { FrontDb = 2 }, 0);
@@ -208,7 +208,7 @@ public class CabSoundEngineWindowTests
     {
         var (engine, output) = OnTableA();
 
-        engine.SaveUndoPoint();
+        engine.SaveUndoPoint(["VP.A"]);
         engine.SetLevels(engine.Current with { Volume = 50 }, 0);
         engine.TableChanged("VP.B", 0);
         engine.Undo(0);
@@ -222,7 +222,7 @@ public class CabSoundEngineWindowTests
     {
         var (engine, _) = OnTableA();
 
-        engine.SaveUndoPoint();
+        engine.SaveSettingsUndoPoint();
         engine.SetCalibration(new GroupLevels(-5, 10, 10, 0), 0);
         engine.SetGlobal(50, 0);
         engine.Undo(0);
@@ -240,5 +240,90 @@ public class CabSoundEngineWindowTests
         engine.Tick(5000);
 
         Assert.Equal(0, output.Calls);
+    }
+
+    // Final review, Important 1: undo only what the window gesture touched
+    [Fact]
+    public void Undo_KeepsButtonChangesMadeElsewhereAfterTheUndoPoint()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SaveUndoPoint(["VP.A"]);
+        engine.SetTableValue("VP.A", LevelField.Front, 1, 0);
+        engine.TableChanged("VP.B", 0);
+        engine.Handle(CabAction.TableDown, 0);   // cabinet button on another table
+        engine.Handle(CabAction.GlobalDown, 0);
+        engine.SetVolumeStep(5, 0);              // tray
+        engine.Undo(0);
+
+        var snap = engine.Snapshot();
+        Assert.Equal(-1, snap.Tables.Single(t => t.Name == "VP.A").FrontDb);
+        Assert.Equal(99, snap.Tables.Single(t => t.Name == "VP.B").Volume);
+        Assert.Equal(99, snap.GlobalVolume);
+        Assert.Equal(5, snap.VolumeStep);
+    }
+
+    [Fact]
+    public void Undo_TableThatWasNew_IsRemovedAgain()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SaveUndoPoint(["VP.C"]);
+        engine.SetTableValue("VP.C", LevelField.Volume, 30, 0);
+        engine.Undo(0);
+
+        Assert.DoesNotContain(engine.Snapshot().Tables, t => t.Name == "VP.C");
+    }
+
+    [Fact]
+    public void SettingsUndo_LeavesTablesAlone()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SaveSettingsUndoPoint();
+        engine.SetCalibrationGroup(SsfGroup.Backglass, -5, 0);
+        engine.Handle(CabAction.FrontDown, 0);
+        engine.Undo(0);
+
+        Assert.Equal(-10, engine.Snapshot().Calibration.Backglass);
+        Assert.Equal(-2, engine.Current.FrontDb);
+    }
+
+    // Final review, Important 2: window edits change one field, resolved on the engine thread
+    [Fact]
+    public void SetTableValue_KeepsFieldsChangedMeanwhile()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetTableValue("VP.A", LevelField.Front, 1, 0);
+        engine.Handle(CabAction.TableUp, 0);     // button press during a slider drag
+        engine.SetTableValue("VP.A", LevelField.Front, 2, 0);
+
+        Assert.Equal(new TableLevel("VP.A", 44, 66, 2, 0, 2), engine.Current);
+    }
+
+    [Theory]
+    [InlineData(LevelField.Volume, 50)]
+    [InlineData(LevelField.Backglass, -3)]
+    [InlineData(LevelField.Rear, 1)]
+    public void SetTableValue_SetsTheNamedField(LevelField field, int value)
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetTableValue("VP.A", field, value, 0);
+
+        var t = engine.Current;
+        Assert.Equal(value, field switch { LevelField.Volume => t.Volume, LevelField.Backglass => t.BackglassDb, _ => t.RearDb });
+    }
+
+    [Fact]
+    public void SetCalibrationGroup_KeepsOtherGroups()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetCalibrationGroup(SsfGroup.Backglass, -5, 0);
+        engine.SetCalibrationGroup(SsfGroup.Front, 5, 0);
+
+        Assert.Equal(new GroupLevels(-5, 10, 5, 0), engine.Snapshot().Calibration);
     }
 }

@@ -64,10 +64,10 @@ public sealed class TablesView : DockPanel
 
         _search.TextChanged += (_, _) => Refilter();
         _list.SelectionChanged += (_, _) => ShowEditor();
-        Edit(_volume, (t, v) => t with { Volume = v });
-        Edit(_backbox, (t, v) => t with { BackglassDb = v });
-        Edit(_front, (t, v) => t with { FrontDb = v });
-        Edit(_rear, (t, v) => t with { RearDb = v });
+        Edit(_volume, LevelField.Volume);
+        Edit(_backbox, LevelField.Backglass);
+        Edit(_front, LevelField.Front);
+        Edit(_rear, LevelField.Rear);
         _copy.Click += (_, _) => CopyLevels();
         _reset.Click += (_, _) => ResetSelected();
     }
@@ -127,13 +127,11 @@ public sealed class TablesView : DockPanel
         _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, "");
     }
 
-    private void Edit(LevelSlider slider, Func<TableLevel, int, TableLevel> change)
+    /// <summary>Slider edits change one value of the selected table, as it is on the engine thread.</summary>
+    private void Edit(LevelSlider slider, LevelField field)
     {
-        slider.GestureStarted += () => _workers.Run((e, _) => e.SaveUndoPoint());
-        slider.Changed += v =>
-        {
-            if (Selected is [var row] && Level(row.Name) is { } t) _workers.Run((e, now) => e.SetLevels(change(t, v), now));
-        };
+        slider.GestureStarted += () => { if (Selected is [var row]) _workers.Run((e, _) => e.SaveUndoPoint([row.Name])); };
+        slider.Changed += v => { if (Selected is [var row]) _workers.Run((e, now) => e.SetTableValue(row.Name, field, v, now)); };
     }
 
     private void CopyLevels()
@@ -143,7 +141,7 @@ public sealed class TablesView : DockPanel
         if (targets.Count == 0) return;
         var answer = MessageBox.Show($"Copy {from.Display}'s levels to {targets.Count} tables?", "CabSound", MessageBoxButton.YesNo);
         if (answer != MessageBoxResult.Yes) return;
-        _workers.Run((e, now) => { e.SaveUndoPoint(); e.CopyLevels(from.Name, targets, now); });
+        _workers.Run((e, now) => { e.SaveUndoPoint(targets); e.CopyLevels(from.Name, targets, now); });
     }
 
     private void ResetSelected()
@@ -152,7 +150,7 @@ public sealed class TablesView : DockPanel
         if (names.Count == 0) return;
         var answer = MessageBox.Show($"Reset {names.Count} tables to System volume and 0 dB?", "CabSound", MessageBoxButton.YesNo);
         if (answer != MessageBoxResult.Yes) return;
-        _workers.Run((e, now) => { e.SaveUndoPoint(); foreach (var n in names) e.Reset(n, now); });
+        _workers.Run((e, now) => { e.SaveUndoPoint(names); foreach (var n in names) e.Reset(n, now); });
     }
 
     /// <summary>One list row; 0 dB shows as a dim "·" so changed values stand out.</summary>

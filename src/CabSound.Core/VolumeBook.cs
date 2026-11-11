@@ -68,14 +68,11 @@ public sealed class VolumeBook
 
     public List<TableLevel> All() => _tables.ToList();
 
-    /// <summary>Puts every table back as given (undo).</summary>
-    public void ReplaceAll(IEnumerable<TableLevel> tables)
-    {
-        _tables.Clear();
-        _tables.AddRange(tables);
-    }
+    /// <summary>Forgets a table (undo of a table that didn't exist before).</summary>
+    public void Remove(string key) => _tables.RemoveAll(t => t.Name == key);
 
-    private TableLevel? Find(string key) => _tables.FirstOrDefault(t => t.Name == key);
+    /// <summary>The saved row, or null when the table has none yet.</summary>
+    public TableLevel? Find(string key) => _tables.FirstOrDefault(t => t.Name == key);
 
     private TableLevel Save(TableLevel t)
     {
