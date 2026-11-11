@@ -68,6 +68,13 @@ public sealed class VolumeBook
 
     public List<TableLevel> All() => _tables.ToList();
 
+    /// <summary>Puts every table back as given (undo).</summary>
+    public void ReplaceAll(IEnumerable<TableLevel> tables)
+    {
+        _tables.Clear();
+        _tables.AddRange(tables);
+    }
+
     private TableLevel? Find(string key) => _tables.FirstOrDefault(t => t.Name == key);
 
     private TableLevel Save(TableLevel t)

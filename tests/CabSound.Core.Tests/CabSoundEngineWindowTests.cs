@@ -169,4 +169,76 @@ public class CabSoundEngineWindowTests
 
         Assert.Equal(new GroupLevels(-30, 10, 0, 0), engine.Snapshot().Calibration);
     }
+
+    [Fact]
+    public void State_ShowsRunningTableAppliedLevelsAndHeadroom()
+    {
+        var (engine, _) = OnTableA();
+
+        var s = engine.State;
+
+        Assert.Equal("VP.A", s.Table);
+        Assert.Equal(engine.Current, s.Levels);
+        Assert.Equal((-21, -3, -4), (s.Applied.Backglass, s.Applied.Rear, s.Applied.Front));
+        Assert.Equal(13, s.HeadroomDb);
+        Assert.Equal((10, 3), (s.CutLimitDb, s.BoostLimitDb));
+        Assert.Equal(2, s.Tables.Count);
+        Assert.False(s.CanUndo);
+        Assert.False(s.NightMode);
+    }
+
+    [Fact]
+    public void Undo_RestoresLevelsBeforeTheGesture()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SaveUndoPoint();
+        Assert.True(engine.State.CanUndo);
+        engine.SetLevels(engine.Current with { FrontDb = 1 }, 0);
+        engine.SetLevels(engine.Current with { FrontDb = 2 }, 0);
+        engine.Undo(0);
+
+        Assert.Equal(-1, engine.Current.FrontDb);
+        Assert.False(engine.State.CanUndo);
+        Assert.Equal(43, output.Volumes[^1]);
+    }
+
+    [Fact]
+    public void Undo_AfterTableChange_RestoresEditedTable()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SaveUndoPoint();
+        engine.SetLevels(engine.Current with { Volume = 50 }, 0);
+        engine.TableChanged("VP.B", 0);
+        engine.Undo(0);
+
+        Assert.Equal(43, engine.Snapshot().Tables.Single(t => t.Name == "VP.A").Volume);
+        Assert.Equal(100, output.Volumes[^1]); // VP.B (new: System volume) is running
+    }
+
+    [Fact]
+    public void Undo_RestoresCalibrationAndGlobal()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SaveUndoPoint();
+        engine.SetCalibration(new GroupLevels(-5, 10, 10, 0), 0);
+        engine.SetGlobal(50, 0);
+        engine.Undo(0);
+
+        Assert.Equal(new GroupLevels(-10, 10, 10, 0), engine.Snapshot().Calibration);
+        Assert.Equal(100, engine.Snapshot().GlobalVolume);
+    }
+
+    [Fact]
+    public void Undo_WithoutUndoPoint_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.Undo(0);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
 }

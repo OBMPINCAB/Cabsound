@@ -103,6 +103,35 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _writes.DataChanged(nowMs);
     }
 
+    public EngineState State
+    {
+        get
+        {
+            var t = Current;
+            var (c, sub, boost) = (data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
+            return new EngineState(CurrentTable, t, CabSoundIncludeFile.AppliedLevels(t, c, sub, boost),
+                CabSoundIncludeFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
+                data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All());
+        }
+    }
+
+    private (CabSoundData Data, List<TableLevel> Tables)? _undo;
+
+    /// <summary>Called by the window before each user gesture (click, slider drag start).</summary>
+    public void SaveUndoPoint() => _undo = (data, _book.All());
+
+    /// <summary>One level: tables, calibration, global/night levels as at the undo point (night mode stays).</summary>
+    public void Undo(long nowMs)
+    {
+        if (_undo is not { } u) return;
+        _undo = null;
+        data = u.Data;
+        _book.ReplaceAll(u.Tables);
+        ApplyVolume();
+        _writes.IncludeChanged(nowMs);
+        _writes.DataChanged(nowMs);
+    }
+
     private void SetLevel(CabSoundData next, long nowMs)
     {
         if (next == data) return;
