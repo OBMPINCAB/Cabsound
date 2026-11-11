@@ -1,6 +1,40 @@
-# CabSound — handoff (2026-11-10)
+# CabSound — handoff (2026-11-11)
 
-Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/2026-11-10-step-{d,e,f}-*`.
+Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
+
+## Where things stand (2026-11-11)
+- **PinVol is in charge of the cabinet again** (owner used Back to PinVol 2026-11-10 19:54, then rewrote config.txt
+  at 20:35: `Preamp: -2 dB`, jack swap above `Include: PinVolSSF.txt`). CabSound is not running. `App\CabSound.exe`
+  is the old step-F build; nothing from 2026-11-11 is published.
+- Branch `step-f/menu` now also holds **"CabSound owns its Equalizer APO files"** (spec + plan of 2026-11-11, 353 tests):
+  - `config.txt` becomes one Include line; CabSound writes `CabSound.txt` (low cuts + 250 Hz dip → levels → jack swap).
+  - Start-up shows a **take-over preview** (carried over / dropped / not understood); Cancel changes nothing.
+    The old config.txt is backed up to `App\backups`.
+  - Cabinet settings on the new **Sound** tab: low cut Original (2× 90 Hz) / Gentle (backbox 40, exciters 60 Hz),
+    250 Hz dip, "Side and Rear jacks swapped".
+  - Per table: Backbox low cut and Exciter low cut (Cabinet default / Off / 40 / 60 / 90 / 120 Hz) in Now Playing,
+    Tables and two new on-screen menu rows.
+  - **"Back to PinVol" is removed** (owner: goes back by hand = copy the backup over config.txt, start PinVol).
+  - Held level keys now change the sound while held (include written ~every 300 ms).
+- Review findings of 2026-11-11 still open: failed volume set not retried (EngineOutput), volume keys swallowed when
+  the card isn't found, PinVol killed without saving when it has no window, table detection polls WMI every 2 s,
+  night mode not saved, hard-coded Equalizer APO / PinVol paths, orphaned doc comment in CabSoundApp.
+- Flipper sounds spread over front and rear exciters: not solved, parked (owner may try VPX 10.8.1 later).
+
+## Cabinet checks for "CabSound owns its files" (owner, nothing confirmed yet)
+Publish with `publish-app.bat`, then start `App\CabSound.exe`.
+1. It asks to close PinVol, then shows the preview: Original low cut, 250 Hz dip and jack swap carried over;
+   `Preamp: -2 dB`, the SUB block and PinVol's Include dropped; nothing "not understood". Take over.
+2. `config.txt` is two lines; `CabSound.txt` exists; the old config.txt is in `App\backups`.
+3. Same sound as before on two or three tables. Overall level differs from PinVol (fixed headroom): re-balance on the amp.
+4. Probe `voice` check: each channel in the right place with "jacks swapped" on.
+5. Low cut per table (window and Magna + Vol Up menu) changes the sound and is remembered after a restart.
+   Listen for a click when a level changes (filters are rewritten with the levels); if it clicks, tell Claude.
+6. Sound tab → Gentle: more sub/shaker; listen for exciter rattle.
+7. The on-screen menu now has 10 rows on the main page: check it still fits its box.
+- Next after the checks: phone-meter calibration wizard, then profiles/presets (PLAN.md "Decisions").
+
+## Older notes (2026-11-10; "config.txt uses CabSoundSSF.txt" and "Back to PinVol" below are history)
 
 ## Where things stand
 - Steps D and E merged to `main`. 257 tests on `main`. **Step F is on branch `step-f/menu`** (320 tests): code done + reviewed, awaiting cabinet checks.

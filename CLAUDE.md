@@ -14,19 +14,19 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 320 passed, 0 failed.
+  Last result: 353 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
 - `src/CabSound.Core` — pure logic, fully unit-tested (PinVol import, table keys, levels,
-  CabSoundSSF.txt with headroom, config.txt include switcher, bindings/gestures, conflict
+  CabSound.txt builder (low cuts, levels with headroom, jack swap), config.txt reader + take-over, bindings/gestures, conflict
   checker, ButtonTwins, control layouts, overlay menu state, menu keys).
 - `src/CabSound.Platform` — Windows-only: TableWatcher (WMI), JoystickReader (winmm),
   KeyboardWatcher (LL hook, optional HoldBack), SystemVolume (NAudio), KeySender,
   PopperControls (winsqlite3, read-only).
 - `tools/CabSound.Probe` — console test tool with a WinForms test overlay.
 - `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
-  (Now Playing / Tables / Calibration). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md); next: step G.
+  (Now Playing / Tables / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md); next: step G.
 
 ## Cabinet facts (verified)
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:
@@ -38,7 +38,13 @@ for where the last session stopped.
   Feedback (enhanced)"), set 2026-11-10; the old 4 ("front is rear") put flippers on the rear exciters.
   **Confirmed per channel (voice check 2026-11-10):** L R = backbox; SL / SR = front-left /
   front-right exciters (near player); RL / RR = rear-left / rear-right (near backbox). The rear
-  pair was L/R swapped in the wiring; owner fixed it. Tones/chimes by ear were unreliable (the
+  pair was L/R swapped in the wiring; owner fixed it. **2026-11-10 later:** a Windows update
+  (usbaudio.sys 10.0.26100.9974) swapped the Side and Rear jacks; fixed with
+  `Copy: SL=RL SR=RR RL=SL RR=SR` after the Include line in config.txt (backup:
+  App\backups\config.txt.20261110-182640-before-swap.bak). If a future update undoes the
+  driver change, remove that line. Owner confirmed with the voice check. **From the 2026-11-11 build on,
+  the swap is the "Side and Rear jacks swapped" setting on the Sound tab (CabSound writes the Copy line
+  last in CabSound.txt); "Back to PinVol" is gone, the pre-take-over config.txt is kept in Appbackups.** Tones/chimes by ear were unreliable (the
   playfield rings); use the Probe `voice` check for channel tests.
 - PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
   Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,

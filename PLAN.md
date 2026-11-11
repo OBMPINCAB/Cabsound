@@ -10,6 +10,7 @@
 - `src/CabSound.Core`: PinVol import, table keys, `VolumeBook`, `CabSoundIncludeFile` (headroom), `EqApoConfigSwitcher`, bindings/gestures, conflict checker, `ButtonTwins`, control layouts, overlay menu state, menu keys.
 - `src/CabSound.Platform`: `TableWatcher`, `JoystickReader`, `KeyboardWatcher`, `SystemVolume`, `KeySender`, `PopperControls`.
 - Next: build order step D below.
+- **2026-11-11:** "CabSound owns its Equalizer APO files" built on `step-f/menu` (353 tests), awaiting cabinet checks (HANDOFF.md). Spec/plan: `docs/superpowers/*/2026-11-11-own-eqapo-files*`.
 
 ## Tech
 - .NET 10, **WPF with built-in Fluent theme** (dark by default, no extra packages).
@@ -37,9 +38,9 @@
 
 ## Sound engine
 - Table volume → Windows master volume (Core Audio), the same approach PinVol uses. **Target the USB card by name/ID** (chosen in Settings), not "default device".
-- Calibration + per-table levels → `CabSoundSSF.txt` include (same format as PinVol's file).
+- Calibration + per-table levels + low cuts → `CabSound.txt`, the one file CabSound writes (2026-11-11; was `CabSoundSSF.txt`). `config.txt` only includes it.
 - **Headroom lives in one place: the include file.** Fixed headroom: all groups are lowered by the largest boost any table could reach (calibration + SSF limit), so changing one group never moves the others (2026-11-10: auto headroom made raising the exciters sound quieter).
-- **Switch-over:** config.txt include changes `PinVolSSF.txt` → `CabSoundSSF.txt` **and the fixed `Preamp: -5 dB` is removed** (otherwise the cabinet gets ~10 dB quieter). Backup kept; one click back to PinVol. Wizard includes a "turn the amp up once" step.
+- **Switch-over (replaced 2026-11-11 by the take-over preview; no more Back to PinVol):** config.txt include changes `PinVolSSF.txt` → `CabSoundSSF.txt` **and the fixed `Preamp: -5 dB` is removed** (otherwise the cabinet gets ~10 dB quieter). Backup kept; one click back to PinVol. Wizard includes a "turn the amp up once" step.
 - **Sub:** not in the first version (jack not connected). Code stays, hidden behind the "C/SUB jack connected" setting; no SUB line written unless it is on. The dead `Channel: SUB` block is dropped when CabSound takes over config.txt.
 
 ## Robustness rules
