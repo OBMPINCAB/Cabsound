@@ -83,10 +83,10 @@ Header: table name. Footer hint: "Flippers: move · Magna: change · Start: clos
   270 = left. That edge is the **backbox**; the opposite edge is the **lockdown bar**.
   (Today's pop-up: 270 → backbox left, lockdown bar right; PinVol's box at x 3610 is at the lockdown bar.)
 - **Placement** (one for pop-up, one for menu):
-  `OverlayPlacement(string? Monitor, int Rotation, OverlayPosition Position, int Along, int Toward, int Width, int Height, int OpacityPercent)`
+  `OverlayPlacement(string? Monitor, int Rotation, OverlayPosition Position, int Along, int Toward, int Width, int Height, int SizePercent, int OpacityPercent)`
   - `Monitor` = Windows device name (`\\.\DISPLAY3`); missing/unknown → primary monitor.
-  - `Width`/`Height` = the unrotated box in pixels (as the text reads); Size % changes both, shown
-    relative to the window's default size.
+  - `Width`/`Height` = the unrotated base box in pixels (as the text reads); drawn size =
+    base × `SizePercent` / 100 (Size % starts at 100 for the migrated pop-up and both defaults).
   - `Position`: Lockdown bar = box touches the lockdown edge; Backbox = touches the backbox edge;
     Middle = centred. Always centred along the bar. Then `Toward` moves it toward the backbox, `Along`
     along the bar (positive = to the player's right).
@@ -123,7 +123,9 @@ Header: table name. Footer hint: "Flippers: move · Magna: change · Start: clos
     asks `MenuSession` (a quick lookup, no file/UI work on the hook thread).
   - **Display** tab in the CabSound window: Pop-up / Menu, same fields, "Preview" (shows that window on
     the cabinet screen ~5 s).
-- Platform: unchanged (`KeyboardWatcher.HoldBack`, `KeySender.Tap` exist).
+- Platform: `KeyboardWatcher.HoldBack` gets the key's down/up and the `Key` event reports whether the
+  key was held back (needed to pair key-ups with held-back key-downs). `KeySender.Tap` as is.
+- Probe's old menu test is removed (it used the old `OverlayMenu`; the App replaces it).
 
 ## Build order
 1. Display model + `OverlayLayout` + migration; pop-up placed by it (cabinet: pop-up unchanged).
