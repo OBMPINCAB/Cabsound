@@ -120,6 +120,50 @@ public sealed class CabSoundDataFileTests : IDisposable
     }
 
     [Fact]
+    public void Overlays_RoundTrip()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var overlays = new OverlaySettings(
+            Popup: new OverlayPlacement("DISPLAY2", 90, OverlayPosition.LockdownBar, 120, 40, 400, 120),
+            Menu: new OverlayPlacement(null, 0, OverlayPosition.Middle, 0, 0, 900, 700, 120, 85));
+
+        CabSoundDataFile.Save(path, Sample() with { Overlays = overlays });
+        var loaded = CabSoundDataFile.Load(path);
+
+        Assert.Equal(overlays, loaded.Overlays);
+        Assert.Contains("\"LockdownBar\"", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void OldFile_WithoutOverlays_LoadsNull()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        File.WriteAllText(path, """
+            { "Calibration": { "Backglass": -10, "Rear": 10, "Front": 10, "Sub": 0 },
+              "SubConnected": false, "SsfLimitDb": 10, "Tables": [],
+              "Display": { "X": 3610, "Y": 50, "Width": 180, "Height": 2035, "Rotation": 90 } }
+            """);
+
+        var loaded = CabSoundDataFile.Load(path);
+
+        Assert.Null(loaded.Overlays);
+        Assert.Equal(new DisplaySettings(3610, 50, 180, 2035, 90), loaded.Display);
+    }
+
+    [Fact]
+    public void OverlaySettings_GetWith()
+    {
+        var popup = new OverlayPlacement("DISPLAY1", 0, OverlayPosition.LockdownBar, 0, 0, 400, 120);
+        var menu = new OverlayPlacement(null, 0, OverlayPosition.Middle, 0, 0, 900, 700, 100, 85);
+        var settings = new OverlaySettings(popup, popup);
+
+        var updated = settings.With(OverlayKind.Menu, menu);
+
+        Assert.Equal(menu, updated.Get(OverlayKind.Menu));
+        Assert.Equal(popup, updated.Get(OverlayKind.Popup));
+    }
+
+    [Fact]
     public void FileName_IsCabSoundJson()
     {
         Assert.Equal("CabSound.json", CabSoundDataFile.FileName);

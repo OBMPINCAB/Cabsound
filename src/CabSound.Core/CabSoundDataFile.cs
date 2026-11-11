@@ -18,6 +18,7 @@ public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Ro
 /// (every dB of boost costs a dB of headroom for the whole cabinet).
 /// GlobalVolume / NightVolume = PinVol's Global and Night levels (0..100): Windows volume =
 /// table volume x the active one / 100.
+/// Overlays = pop-up and menu placement (null until first saved; old files load as null).
 /// </summary>
 public sealed record CabSoundData(
     GroupLevels Calibration,
@@ -31,7 +32,8 @@ public sealed record CabSoundData(
     int VolumeStep = 1,
     int SsfBoostLimitDb = 3,
     int GlobalVolume = 100,
-    int NightVolume = 100)
+    int NightVolume = 100,
+    OverlaySettings? Overlays = null)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 
