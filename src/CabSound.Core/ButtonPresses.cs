@@ -5,11 +5,11 @@ namespace CabSound.Core;
 /// while the button stays down; actions fired on release (tap of a button that also has a hold)
 /// happen once.
 /// </summary>
-public sealed class ButtonPresses(IEnumerable<Binding> bindings, int holdMs, RepeatTimer? repeat = null)
+public sealed class ButtonPresses(IEnumerable<Binding> bindings, int holdMs, RepeatTimer<CabAction>? repeat = null)
 {
     private readonly List<Binding> _bindings = bindings.ToList();
     private readonly GestureDetector _gestures = new(bindings, holdMs);
-    private readonly RepeatTimer _repeat = repeat ?? new RepeatTimer();
+    private readonly RepeatTimer<CabAction> _repeat = repeat ?? new RepeatTimer<CabAction>();
     private readonly Dictionary<InputId, List<CabAction>> _repeating = new();
 
     public IReadOnlyList<CabAction> Down(InputId input, long nowMs)
