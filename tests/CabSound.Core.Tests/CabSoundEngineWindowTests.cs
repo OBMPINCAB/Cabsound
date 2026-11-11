@@ -97,4 +97,76 @@ public class CabSoundEngineWindowTests
         Assert.Contains(new TableLevel("VP.C", 30, 66, -3, 1, 0), tables);
         Assert.Contains(new TableLevel("VP.B", 30, 50, -3, 1, 0), tables);
     }
+
+    [Fact]
+    public void SetGlobal_InNightMode_ChangesGlobalWithoutTouchingVolume()
+    {
+        var (engine, output) = OnTableA();
+        engine.SetNightMode(true);
+        var volumes = output.Volumes.Count;
+
+        engine.SetGlobal(50, 0);
+
+        Assert.Equal(volumes, output.Volumes.Count);
+        Assert.Equal(50, engine.Snapshot().GlobalVolume);
+    }
+
+    [Fact]
+    public void SetNight_WhileNightModeOn_AppliesAtOnce()
+    {
+        var (engine, output) = OnTableA(Data() with { NightVolume = 50 });
+        engine.SetNightMode(true);
+
+        engine.SetNight(40, 0);
+
+        Assert.Equal(17, output.Volumes[^1]); // 43 x 0.40 = 17.2
+        Assert.Equal(40, engine.Snapshot().NightVolume);
+        Assert.Empty(output.Popups);
+    }
+
+    [Fact]
+    public void SetNightMode_SameValue_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetNightMode(false);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
+
+    [Fact]
+    public void SetCalibration_RewritesIncludeAndSaves()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetCalibration(new GroupLevels(-5, 10, 10, 0), 0);
+        engine.Tick(2000);
+
+        Assert.Contains("Channel: L R\r\nPreamp: -16 DB", output.Includes[^1]); // 2 - 5 - 13
+        Assert.Equal(new GroupLevels(-5, 10, 10, 0), Assert.Single(output.Saves).Calibration);
+    }
+
+    [Fact]
+    public void SetCalibration_NothingWrittenAboveZero()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetCalibration(new GroupLevels(10, 10, 10, 0), 0);
+        engine.Tick(300);
+
+        var preamps = output.Includes[^1].Split("\r\n").Where(l => l.StartsWith("Preamp:"))
+            .Select(l => int.Parse(l.Split(' ')[1]));
+        Assert.All(preamps, p => Assert.True(p <= 0));
+    }
+
+    [Fact]
+    public void SetCalibration_ClampsToMinus30Plus10()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetCalibration(new GroupLevels(-50, 20, 0, 0), 0);
+
+        Assert.Equal(new GroupLevels(-30, 10, 0, 0), engine.Snapshot().Calibration);
+    }
 }

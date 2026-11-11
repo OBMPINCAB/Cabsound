@@ -16,18 +16,21 @@ public static class CabSoundIncludeFile
 
     public static GroupLevels AppliedLevels(TableLevel t, GroupLevels calibration, bool subConnected, int boostLimitDb)
     {
-        var bg = calibration.Backglass + t.BackglassDb;
-        var rear = calibration.Rear + t.RearDb;
-        var front = calibration.Front + t.FrontDb;
-        var sub = calibration.Sub + t.SubDb;
+        var headroom = Headroom(t, calibration, subConnected, boostLimitDb);
+        return new GroupLevels(calibration.Backglass + t.BackglassDb - headroom, calibration.Rear + t.RearDb - headroom,
+            calibration.Front + t.FrontDb - headroom, calibration.Sub + t.SubDb - headroom);
+    }
 
+    /// <summary>How far every group is lowered: the largest boost any table could reach (calibration + boost limit).</summary>
+    public static int Headroom(TableLevel t, GroupLevels calibration, bool subConnected, int boostLimitDb)
+    {
         var possible = subConnected
             ? new[] { calibration.Backglass, calibration.Rear, calibration.Front, calibration.Sub }
             : new[] { calibration.Backglass, calibration.Rear, calibration.Front };
-        var written = subConnected ? new[] { bg, rear, front, sub } : new[] { bg, rear, front };
+        var totals = new[] { calibration.Backglass + t.BackglassDb, calibration.Rear + t.RearDb, calibration.Front + t.FrontDb };
+        var written = subConnected ? [.. totals, calibration.Sub + t.SubDb] : totals;
         // written.Max() only matters for an imported offset beyond the limit
-        var headroom = Math.Max(0, Math.Max(possible.Max() + boostLimitDb, written.Max()));
-        return new GroupLevels(bg - headroom, rear - headroom, front - headroom, sub - headroom);
+        return Math.Max(0, Math.Max(possible.Max() + boostLimitDb, written.Max()));
     }
 
     public static string Build(TableLevel t, GroupLevels calibration, bool subConnected, int boostLimitDb)

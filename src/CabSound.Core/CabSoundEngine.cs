@@ -81,6 +81,37 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         }).ToList(), nowMs);
     }
 
+    public void SetGlobal(int level, long nowMs) => SetLevel(data with { GlobalVolume = Math.Clamp(level, 0, 100) }, nowMs);
+
+    public void SetNight(int level, long nowMs) => SetLevel(data with { NightVolume = Math.Clamp(level, 0, 100) }, nowMs);
+
+    public void SetNightMode(bool on)
+    {
+        if (NightMode == on) return;
+        NightMode = on;
+        ApplyVolume();
+    }
+
+    /// <summary>Cabinet calibration, each group -30..+10 dB.</summary>
+    public void SetCalibration(GroupLevels c, long nowMs)
+    {
+        static int Clamp(int v) => Math.Clamp(v, -30, 10);
+        var next = new GroupLevels(Clamp(c.Backglass), Clamp(c.Rear), Clamp(c.Front), Clamp(c.Sub));
+        if (next == data.Calibration) return;
+        data = data with { Calibration = next };
+        _writes.IncludeChanged(nowMs);
+        _writes.DataChanged(nowMs);
+    }
+
+    private void SetLevel(CabSoundData next, long nowMs)
+    {
+        if (next == data) return;
+        var before = ActiveGlobal;
+        data = next;
+        if (ActiveGlobal != before) ApplyVolume();
+        _writes.DataChanged(nowMs);
+    }
+
     private void Store(IReadOnlyList<TableLevel> levels, long nowMs)
     {
         var changed = levels.Where(t => _book.Get(t.Name) != t).ToList();

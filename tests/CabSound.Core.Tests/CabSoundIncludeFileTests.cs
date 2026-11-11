@@ -115,4 +115,13 @@ public class CabSoundIncludeFileTests
         Assert.Contains("do not edit", lines[0]);
         Assert.Equal("Stage: post-mix", lines[1]);
     }
+
+    [Fact]
+    public void Headroom_IsMaxCalibrationPlusBoost()
+    {
+        var calibration = new GroupLevels(-10, 10, 10, 0);
+
+        Assert.Equal(13, CabSoundIncludeFile.Headroom(new TableLevel("VP.X", 100, 66, 0, 0, 0), calibration, false, 3));
+        Assert.Equal(16, CabSoundIncludeFile.Headroom(new TableLevel("VP.X", 100, 66, 0, 0, 6), calibration, false, 3));
+    }
 }
