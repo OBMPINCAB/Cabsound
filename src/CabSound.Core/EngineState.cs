@@ -17,7 +17,8 @@ public sealed record EngineState(
     bool NightMode,
     bool CanUndo,
     IReadOnlyList<TableLevel> Tables,
-    OverlaySettings Overlays);
+    OverlaySettings Overlays,
+    SoundSettings Sound);
 
 /// <summary>A table value the window changes.</summary>
 public enum LevelField { Volume, Backglass, Rear, Front }

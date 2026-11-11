@@ -68,6 +68,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             case MenuRow.Backbox: ChangeSsf(SsfGroup.Backglass, e.Direction, nowMs, false); break;
             case MenuRow.FrontExciters: ChangeSsf(SsfGroup.Front, e.Direction, nowMs, false); break;
             case MenuRow.RearExciters: ChangeSsf(SsfGroup.Rear, e.Direction, nowMs, false); break;
+            case MenuRow.BackboxLowCut: StepLowCut(LowCutGroup.Backbox, e.Direction, nowMs); break;
+            case MenuRow.ExciterLowCut: StepLowCut(LowCutGroup.Exciters, e.Direction, nowMs); break;
             case MenuRow.GlobalVolume: ChangeGlobal(e.Direction, nowMs, false); break;
             case MenuRow.NightMode: SetNightMode(e.Direction > 0); break;
             case MenuRow.Reset: Reset(CurrentTable, nowMs); break;
@@ -83,20 +85,24 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     /// <summary>Sets any table's levels (the table is levels.Name).</summary>
     public void SetLevels(TableLevel levels, long nowMs) => Store([levels], nowMs);
 
-    /// <summary>System volume, 0 dB offsets; Volume2 kept.</summary>
+    /// <summary>System volume, 0 dB offsets, cabinet-default low cuts; Volume2 kept.</summary>
     public void Reset(string table, long nowMs)
     {
         var volume = _book.Get(PinVolImport.SystemRow).Volume;
-        Store([_book.Get(table) with { Volume = volume, BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0 }], nowMs);
+        Store([_book.Get(table) with
+        {
+            Volume = volume, BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0, BackboxLowCut = null, ExciterLowCut = null,
+        }], nowMs);
     }
 
-    /// <summary>Copies volume and SSF offsets; each target keeps its name and Volume2.</summary>
+    /// <summary>Copies volume, SSF offsets and low cuts; each target keeps its name and Volume2.</summary>
     public void CopyLevels(string from, IEnumerable<string> to, long nowMs)
     {
         var s = _book.Get(from);
         Store(to.Where(name => name != from).Select(name => _book.Get(name) with
         {
             Volume = s.Volume, BackglassDb = s.BackglassDb, RearDb = s.RearDb, FrontDb = s.FrontDb, SubDb = s.SubDb,
+            BackboxLowCut = s.BackboxLowCut, ExciterLowCut = s.ExciterLowCut,
         }).ToList(), nowMs);
     }
 
@@ -122,6 +128,28 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             LevelField.Rear => t with { RearDb = value },
             _ => t with { FrontDb = value },
         }, nowMs);
+    }
+
+    /// <summary>One table's low cut for a group (see LowCutChoices); the file is rewritten only if that table is running.</summary>
+    public void SetLowCut(string table, LowCutGroup group, int? value, long nowMs)
+    {
+        var t = _book.Get(table);
+        SetLevels(group == LowCutGroup.Backbox ? t with { BackboxLowCut = value } : t with { ExciterLowCut = value }, nowMs);
+    }
+
+    /// <summary>Cabinet sound settings (low cut mode, 250 Hz dip, jack swap); nothing happens when unchanged.</summary>
+    public void SetSound(SoundSettings sound, long nowMs)
+    {
+        if (sound == data.SoundOrDefault) return;
+        data = data with { Sound = sound };
+        _writes.IncludeChanged(nowMs);
+        _writes.DataChanged(nowMs);
+    }
+
+    private void StepLowCut(LowCutGroup group, int direction, long nowMs)
+    {
+        var current = group == LowCutGroup.Backbox ? Current.BackboxLowCut : Current.ExciterLowCut;
+        SetLowCut(CurrentTable, group, LowCutChoices.Step(current, direction), nowMs);
     }
 
     /// <summary>One calibration group from the window (keeps the other groups as they are now).</summary>
@@ -166,12 +194,12 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             return new EngineState(CurrentTable, t, EqApoFile.AppliedLevels(t, c, sub, boost),
                 EqApoFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
-                data.Overlays ?? OverlayLayout.Defaults([]));
+                data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault);
         }
     }
 
     /// <summary>One window gesture's "before": the table rows it touches (null = row didn't exist), or the settings.</summary>
-    private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows, (GroupLevels Calibration, int Global, int Night)? Settings);
+    private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows, (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound)? Settings);
 
     private UndoPoint? _undo;
 
@@ -179,9 +207,9 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     public void SaveUndoPoint(IEnumerable<string> tables) =>
         _undo = new UndoPoint(tables.Distinct().ToDictionary(n => n, n => _book.Find(n)), null);
 
-    /// <summary>Before a window gesture on calibration / global / night levels. Undo restores only those.</summary>
+    /// <summary>Before a window gesture on calibration / global / night levels / sound settings. Undo restores only those.</summary>
     public void SaveSettingsUndoPoint() =>
-        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume));
+        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound));
 
     /// <summary>One level; button and tray changes made since, elsewhere, stay.</summary>
     public void Undo(long nowMs)
@@ -192,7 +220,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         {
             if (row is null) _book.Remove(name); else _book.Set(row);
         }
-        if (u.Settings is { } s) data = data with { Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night };
+        if (u.Settings is { } s) data = data with { Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night, Sound = s.Sound };
         ApplyVolume();
         _writes.IncludeChanged(nowMs);
         _writes.DataChanged(nowMs);

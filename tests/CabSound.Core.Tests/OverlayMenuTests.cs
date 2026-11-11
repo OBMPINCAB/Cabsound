@@ -35,7 +35,7 @@ public class OverlayMenuTests
     public void Rows_ListEachPageInOrder()
     {
         Assert.Equal(
-            [MenuRow.TableVolume, MenuRow.Backbox, MenuRow.FrontExciters, MenuRow.RearExciters,
+            [MenuRow.TableVolume, MenuRow.Backbox, MenuRow.FrontExciters, MenuRow.RearExciters, MenuRow.BackboxLowCut, MenuRow.ExciterLowCut,
              MenuRow.GlobalVolume, MenuRow.NightMode, MenuRow.Reset, MenuRow.Display],
             OverlayMenu.Rows(MenuPage.Main));
         Assert.Equal(

@@ -354,4 +354,144 @@ public class CabSoundEngineWindowTests
 
         Assert.Equal(0, output.Calls);
     }
+
+    // --- Low cut per table and cabinet sound settings ---
+
+    [Fact]
+    public void SetLowCut_RunningTable_RewritesTheFileAndSaves()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetLowCut("VP.A", LowCutGroup.Exciters, 120, 0);
+        engine.Tick(300);
+        engine.Tick(2000);
+
+        var file = Assert.Single(output.Includes);
+        Assert.Contains("Channel: SL SR\r\nFilter: ON HP Fc 120 Hz\r\n", file);
+        Assert.Contains("Channel: RL RR\r\nFilter: ON HP Fc 120 Hz\r\n", file);
+        Assert.Contains("Channel: L R\r\n" + Filters, file); // backbox still on the cabinet default
+        Assert.Equal(120, Assert.Single(output.Saves).Tables.Single(t => t.Name == "VP.A").ExciterLowCut);
+    }
+
+    [Fact]
+    public void SetLowCut_Backbox_Off_WritesNoBackboxCut()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetLowCut("VP.A", LowCutGroup.Backbox, 0, 0);
+        engine.Tick(300);
+
+        Assert.Contains("Channel: L R\r\nFilter: ON PK", output.Includes[^1]);
+        Assert.Equal(0, engine.Current.BackboxLowCut);
+    }
+
+    [Fact]
+    public void SetLowCut_OtherTable_SavesButDoesNotRewriteTheFile()
+    {
+        var (engine, output) = OnTableA(Data(new TableLevel("VP.B", 50, 66, 0, 0, 0)));
+
+        engine.SetLowCut("VP.B", LowCutGroup.Exciters, 60, 0);
+        engine.Tick(300);
+        engine.Tick(2000);
+
+        Assert.Empty(output.Includes);
+        Assert.Equal(60, Assert.Single(output.Saves).Tables.Single(t => t.Name == "VP.B").ExciterLowCut);
+    }
+
+    [Fact]
+    public void SetLowCut_SameValue_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetLowCut("VP.A", LowCutGroup.Exciters, null, 0);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
+
+    [Fact]
+    public void SetSound_Gentle_RewritesTheFileAndSaves()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetSound(new SoundSettings(LowCutMode.Gentle), 0);
+        engine.Tick(300);
+        engine.Tick(2000);
+
+        Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 40 Hz\r\nFilter: ON PK", output.Includes[^1]);
+        Assert.Contains("Channel: SL SR\r\nFilter: ON HP Fc 60 Hz\r\nFilter: ON PK", output.Includes[^1]);
+        Assert.Equal(LowCutMode.Gentle, Assert.Single(output.Saves).Sound!.LowCut);
+        Assert.Equal(LowCutMode.Gentle, engine.State.Sound.LowCut);
+    }
+
+    [Fact]
+    public void SetSound_Unchanged_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetSound(new SoundSettings(), 0);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
+
+    [Fact]
+    public void State_Sound_IsTheDefaultForOldData()
+    {
+        var (engine, _) = OnTableA();
+
+        Assert.Equal(new SoundSettings(), engine.State.Sound);
+    }
+
+    [Fact]
+    public void Reset_ClearsLowCuts()
+    {
+        var (engine, _) = OnTableA();
+        engine.SetLowCut("VP.A", LowCutGroup.Backbox, 40, 0);
+        engine.SetLowCut("VP.A", LowCutGroup.Exciters, 0, 0);
+
+        engine.Reset("VP.A", 0);
+
+        Assert.Null(engine.Current.BackboxLowCut);
+        Assert.Null(engine.Current.ExciterLowCut);
+    }
+
+    [Fact]
+    public void CopyLevels_CopiesLowCuts()
+    {
+        var (engine, _) = OnTableA(Data(new TableLevel("VP.B", 50, 66, 0, 0, 0)));
+        engine.SetLowCut("VP.A", LowCutGroup.Backbox, 40, 0);
+        engine.SetLowCut("VP.A", LowCutGroup.Exciters, 120, 0);
+
+        engine.CopyLevels("VP.A", ["VP.B"], 0);
+
+        var b = engine.State.Tables.Single(t => t.Name == "VP.B");
+        Assert.Equal((40, 120), (b.BackboxLowCut, b.ExciterLowCut));
+    }
+
+    [Fact]
+    public void Undo_RestoresALowCut()
+    {
+        var (engine, _) = OnTableA();
+        engine.SaveUndoPoint(["VP.A"]);
+        engine.SetLowCut("VP.A", LowCutGroup.Exciters, 0, 0);
+
+        engine.Undo(0);
+
+        Assert.Null(engine.Current.ExciterLowCut);
+    }
+
+    [Fact]
+    public void Undo_RestoresSoundSettings()
+    {
+        var (engine, output) = OnTableA();
+        engine.SaveSettingsUndoPoint();
+        engine.SetSound(new SoundSettings(LowCutMode.Gentle, JacksSwapped: true), 0);
+
+        engine.Undo(0);
+        engine.Tick(300);
+
+        Assert.Equal(new SoundSettings(), engine.State.Sound);
+        Assert.DoesNotContain("Copy:", output.Includes[^1]);
+    }
 }

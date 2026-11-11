@@ -136,4 +136,32 @@ public class CabSoundEngineMenuTests
         Assert.Equal(90, engine.State.Overlays.Menu.Rotation);
         Assert.Equal(0, engine.State.Overlays.Popup.Rotation);
     }
+
+    [Fact]
+    public void ApplyMenu_ExciterLowCutRow_StepsThroughTheChoices()
+    {
+        var (engine, _) = OnTableA(Data());
+
+        engine.ApplyMenu(Effect(MenuRow.ExciterLowCut, -1), NoMonitors, 0);
+        Assert.Null(engine.Current.ExciterLowCut); // already at the first choice
+
+        engine.ApplyMenu(Effect(MenuRow.ExciterLowCut, +1), NoMonitors, 0);
+        Assert.Equal(0, engine.Current.ExciterLowCut);
+
+        engine.ApplyMenu(Effect(MenuRow.ExciterLowCut, +1), NoMonitors, 0);
+        Assert.Equal(40, engine.Current.ExciterLowCut);
+        Assert.Null(engine.Current.BackboxLowCut);
+    }
+
+    [Fact]
+    public void ApplyMenu_BackboxLowCutRow_ChangesOnlyTheBackbox()
+    {
+        var (engine, output) = OnTableA(Data());
+
+        engine.ApplyMenu(Effect(MenuRow.BackboxLowCut, +1), NoMonitors, 0);
+
+        Assert.Equal(0, engine.Current.BackboxLowCut);
+        Assert.Null(engine.Current.ExciterLowCut);
+        Assert.Empty(output.Popups);
+    }
 }
