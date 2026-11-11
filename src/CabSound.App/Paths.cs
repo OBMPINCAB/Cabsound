@@ -14,7 +14,7 @@ public static class Paths
 
     public const string EqApoConfigDir = @"C:\Program Files\EqualizerAPO\config";
     public static string EqApoConfig => Path.Combine(EqApoConfigDir, "config.txt");
-    public static string Include => Path.Combine(EqApoConfigDir, CabSoundIncludeFile.FileName);
+    public static string Include => Path.Combine(EqApoConfigDir, EqApoFile.FileName);
 
     public const string PinVolDefaultDir = @"C:\Users\PINBALL\Desktop\PinVol-20251008";
 }

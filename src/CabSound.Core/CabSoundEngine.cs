@@ -163,8 +163,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         {
             var t = Current;
             var (c, sub, boost) = (data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
-            return new EngineState(CurrentTable, t, CabSoundIncludeFile.AppliedLevels(t, c, sub, boost),
-                CabSoundIncludeFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
+            return new EngineState(CurrentTable, t, EqApoFile.AppliedLevels(t, c, sub, boost),
+                EqApoFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
                 data.Overlays ?? OverlayLayout.Defaults([]));
         }
@@ -293,5 +293,5 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     }
 
     private string Include() =>
-        CabSoundIncludeFile.Build(_book.Get(CurrentTable), data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
+        EqApoFile.Build(_book.Get(CurrentTable), data.Calibration, data.SoundOrDefault, data.SubConnected, data.SsfBoostLimitDb);
 }

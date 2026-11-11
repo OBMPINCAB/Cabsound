@@ -6,6 +6,8 @@ namespace CabSound.Core.Tests;
 /// <summary>Engine methods the CabSound window uses (step E).</summary>
 public class CabSoundEngineWindowTests
 {
+    private const string Filters = "Filter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON PK Fc 250 Hz Gain -2 dB Q 1.0\r\n";
+
     private sealed class FakeOutput : IEngineOutput
     {
         public List<int> Volumes { get; } = [];
@@ -45,7 +47,7 @@ public class CabSoundEngineWindowTests
         engine.Tick(299);
         Assert.Empty(output.Includes);
         engine.Tick(300);
-        Assert.Contains("Channel: SL SR\r\nPreamp: -2 DB", Assert.Single(output.Includes));
+        Assert.Contains("Channel: SL SR\r\n" + Filters + "Preamp: -2 dB", Assert.Single(output.Includes));
         Assert.Empty(output.Popups);
     }
 
@@ -58,7 +60,7 @@ public class CabSoundEngineWindowTests
         engine.Tick(5000);
 
         Assert.Empty(output.Volumes);
-        Assert.All(output.Includes, i => Assert.Contains("Channel: L R\r\nPreamp: -21 DB", i));
+        Assert.All(output.Includes, i => Assert.Contains("Channel: L R\r\n" + Filters + "Preamp: -21 dB", i));
         Assert.Contains(new TableLevel("VP.B", 30, 66, 1, 1, 1), Assert.Single(output.Saves).Tables);
     }
 
@@ -143,7 +145,7 @@ public class CabSoundEngineWindowTests
         engine.SetCalibration(new GroupLevels(-5, 10, 10, 0), 0);
         engine.Tick(2000);
 
-        Assert.Contains("Channel: L R\r\nPreamp: -16 DB", output.Includes[^1]); // 2 - 5 - 13
+        Assert.Contains("Channel: L R\r\n" + Filters + "Preamp: -16 dB", output.Includes[^1]); // 2 - 5 - 13
         Assert.Equal(new GroupLevels(-5, 10, 10, 0), Assert.Single(output.Saves).Calibration);
     }
 

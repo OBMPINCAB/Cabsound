@@ -13,7 +13,7 @@ namespace CabSound.Core;
 public static class EqApoConfigSwitcher
 {
     private const string PinVolLine = "Include: PinVolSSF.txt";
-    private const string CabSoundLine = "Include: " + CabSoundIncludeFile.FileName;
+    private const string CabSoundLine = "Include: " + "CabSoundSSF.txt";
     private const string OffMark = "# Off while CabSound is active: ";
     private const string MovedMark = "# Moved below the levels while CabSound is active: ";
     private const string MovedBlock = "\r\n# Jack swap, moved here by CabSound (must come after the levels):";

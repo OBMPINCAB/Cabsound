@@ -5,6 +5,8 @@ namespace CabSound.Core.Tests;
 
 public class CabSoundEngineTests
 {
+    private const string Filters = "Filter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON PK Fc 250 Hz Gain -2 dB Q 1.0\r\n";
+
     private sealed class FakeOutput : IEngineOutput
     {
         public List<int> Volumes { get; } = [];
@@ -43,7 +45,7 @@ public class CabSoundEngineTests
 
         Assert.Equal([43], output.Volumes);
         // backbox total -8; fixed headroom = calibration 10 + boost limit 3 = 13
-        Assert.Contains("Channel: L R\r\nPreamp: -21 DB", Assert.Single(output.Includes));
+        Assert.Contains("Channel: L R\r\n" + Filters + "Preamp: -21 dB", Assert.Single(output.Includes));
         Assert.Equal("VP.A", engine.CurrentTable);
     }
 
