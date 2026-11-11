@@ -7,7 +7,7 @@ Approved in chat by the owner on 2026-11-11. First step of the order in PLAN.md 
 - Nobody needs the Equalizer APO editor or hand edits any more.
 - Each table can have its own low cut (crossover), next to its own levels.
 - Done means: after take-over the cabinet sounds the same as before, every table still gets its
-  levels, and "Back to PinVol" restores `config.txt` exactly.
+  levels, and the old `config.txt` is kept as a backup.
 
 ## Not in this step
 Phone-meter wizard, presets and preset button, Ask Claude, night-mode EQ, per-channel (L/R) levels.
@@ -84,9 +84,11 @@ Phone-meter wizard, presets and preset button, Ask Claude, night-mode EQ, per-ch
 - This also covers "something else changed config.txt while CabSound was off or running": the
   next start shows the preview again instead of overwriting silently.
 
-## Back to PinVol
-- Restores the take-over backup byte for byte. Safe now: under CabSound nobody edits config.txt.
-- If the backup is missing: write a minimal PinVol config (`Include: PinVolSSF.txt`) and say so.
+## Back to PinVol: removed (owner 2026-11-11)
+- The tray item "Back to PinVol" and `SwitchOver.RollBack` are removed; the owner goes back by hand if needed.
+- The take-over backup of `config.txt` is still made and kept in `backups` (its path is shown in the
+  preview and logged), so going back by hand = copy that file back and start PinVol.
+- "Start with Windows" keeps working as it does now (PinVol's parked shortcut stays in `backups\startup`).
 
 ## Code (Core unless noted; tests first)
 - `SoundSettings` record + `LowCutMode` enum; `CabSoundData.Sound`.
@@ -95,7 +97,7 @@ Phone-meter wizard, presets and preset button, Ask Claude, night-mode EQ, per-ch
   `CabSoundIncludeFile.Build`. `AppliedLevels` and `Headroom` stay as they are.
 - `ConfigReader.Read(text)` → `FoundConfig(Sound, Owner, NotUnderstood, Dropped)`.
 - `ManagedConfig`: the managed text and `IsOurs(text)`.
-- `SwitchOver`: take-over and rollback as above. `EqApoConfigSwitcher` is removed.
+- `SwitchOver`: take-over as above; `RollBack` and `EqApoConfigSwitcher` are removed (with the tray item).
 - `CabSoundEngine`: `SetLowCut(table, group, value)`, `SetSound(settings)`; both schedule the file write.
 - `OverlayMenu`: the two rows. App: pickers, Sound tab, preview window, `Paths.Include` → `CabSound.txt`.
 
@@ -105,8 +107,7 @@ Phone-meter wizard, presets and preset button, Ask Claude, night-mode EQ, per-ch
 - `ConfigReader`: the real config.txt of 2026-11-10 20:35 and the older PinVol one (both stored as
   test data) give the expected settings, dropped lines and "not understood" list; a config with odd
   low cuts falls back to Original with the lines listed.
-- `SwitchOver`: take-over writes both files and the backup; second start does nothing; rollback is
-  byte-exact; missing backup gives the minimal PinVol config.
+- `SwitchOver`: take-over writes both files and the backup; second start does nothing.
 - Engine: low-cut change writes the file and is saved, copied, reset and undone with the levels.
 - Old CabSound.json (no `Sound`, no low-cut fields) loads with defaults.
 
@@ -116,7 +117,7 @@ Phone-meter wizard, presets and preset button, Ask Claude, night-mode EQ, per-ch
 3. Probe `voice` check: each channel in the right place with "Jacks swapped" as detected.
 4. Low cut per table changes the sound (shaker/sub) and is remembered after restart.
 5. Gentle toggle: more sub/shaker, listen for exciter rattle.
-6. Back to PinVol: config.txt hash equals the backup.
+6. The backup in `backups` is the config.txt from before take-over.
 
 ## Risks
 - `Stage: post-mix` now also covers the filters; today they run in config.txt's default stage.
