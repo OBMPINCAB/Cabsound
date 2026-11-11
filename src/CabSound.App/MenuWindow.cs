@@ -57,12 +57,13 @@ public sealed class MenuWindow : Window
 
     public void HideMenu() => Hide();
 
-    /// <summary>New placement (rotation, size, opacity, position); applied on the next show. UI thread.</summary>
+    /// <summary>New placement (rotation, size, opacity, position); a visible menu moves at once. UI thread.</summary>
     public void Place(OverlayPlacement p)
     {
         if (p == _placement) return;
         _placement = p;
         ApplyLook();
+        if (IsVisible) OverlayWindow.ShowAt(this, _placement);
     }
 
     private void ApplyLook()

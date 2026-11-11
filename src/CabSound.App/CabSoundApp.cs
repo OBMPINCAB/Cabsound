@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using CabSound.Core;
 using CabSound.Platform;
 using Forms = System.Windows.Forms;
@@ -24,9 +25,10 @@ public sealed class CabSoundApp
     public CabSoundApp(CabSoundData data, string? pinVolExe, EqApoStatus? apo, bool deviceFound)
     {
         _pinVolExe = pinVolExe;
-        var popup = new Popup(data.Overlays!.Popup);
-        var menuWindow = new MenuWindow(data.Overlays.Menu);
-        _engine = new CabSoundEngine(data, new EngineOutput(data.DeviceId, data.DeviceName, popup, Warn));
+        _popup = new Popup(data.Overlays!.Popup);
+        _menuWindow = new MenuWindow(data.Overlays.Menu);
+        _previewTimer.Tick += (_, _) => EndPreview();
+        _engine = new CabSoundEngine(data, new EngineOutput(data.DeviceId, data.DeviceName, _popup, Warn));
         _workers = new Workers(_engine);
 
         var menu = new Forms.ContextMenuStrip();
@@ -53,17 +55,19 @@ public sealed class CabSoundApp
         _workers.StateChanged += s => Application.Current.Dispatcher.BeginInvoke(() =>
         {
             _state = s;
-            popup.Place(s.Overlays.Popup);
-            menuWindow.Place(s.Overlays.Menu);
-            if (_menu is not null) menuWindow.Show(_menu, s);
+            _popup.Place(s.Overlays.Popup);
+            _menuWindow.Place(s.Overlays.Menu);
+            if (_menu is not null) _menuWindow.Show(_menu, s);
+            SyncSample();
             _window?.ShowState(s);
         });
         _workers.MenuChanged += m => Application.Current.Dispatcher.BeginInvoke(() =>
         {
             _menu = m;
-            if (m is null) menuWindow.HideMenu();
-            else if (_state is { } s) menuWindow.Show(m, s);
+            if (m is null) _menuWindow.HideMenu();
+            else if (_state is { } s) _menuWindow.Show(m, s);
             else _workers.Run((_, _) => { }); // no values yet: any work item publishes the state
+            SyncSample();
         });
 
         if (!deviceFound) Warn($"Sound card '{data.DeviceName}' not found. Table volume won't change.");
@@ -76,6 +80,42 @@ public sealed class CabSoundApp
         Log.Write("Running");
     }
 
+    private readonly Popup _popup;
+    private readonly MenuWindow _menuWindow;
+    private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private bool _previewPopup, _sampleOn;
+
+    /// <summary>
+    /// Display tab "Preview": shows that window on its monitor for 5 s. Skipped while the real menu is
+    /// open. The menu preview is a fresh read-only menu. UI thread.
+    /// </summary>
+    private void Preview(OverlayKind kind)
+    {
+        if (_menu is not null || _state is not { } s) return;
+        if (kind == OverlayKind.Popup) _previewPopup = true;
+        else _menuWindow.Show(new OverlayMenu(0), s);
+        SyncSample();
+        _previewTimer.Stop();
+        _previewTimer.Start();
+    }
+
+    private void EndPreview()
+    {
+        _previewTimer.Stop();
+        _previewPopup = false;
+        if (_menu is null) _menuWindow.HideMenu();
+        SyncSample();
+    }
+
+    /// <summary>The sample pop-up is up during a preview and while the menu's Display page edits the pop-up.</summary>
+    private void SyncSample()
+    {
+        var want = _previewPopup || _menu is { Page: MenuPage.Display, EditingWindow: OverlayKind.Popup };
+        if (want == _sampleOn) return;
+        _sampleOn = want;
+        _popup.ShowSample(want);
+    }
+
     private MainWindow? _window;
     private EngineState? _state;   // latest engine state (UI thread)
     private OverlayMenu? _menu;    // open on-screen menu, null = closed (UI thread)
@@ -83,7 +123,7 @@ public sealed class CabSoundApp
     /// <summary>Shows the CabSound window (created once; closing only hides it) and asks the engine for its state.</summary>
     private void OpenWindow()
     {
-        _window ??= new MainWindow(_workers);
+        _window ??= new MainWindow(_workers, Preview);
         _window.Show();
         if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
         _window.Activate();

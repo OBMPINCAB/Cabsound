@@ -21,6 +21,7 @@ public sealed class Popup : Window
     private const double BarWidth = 260;
     private readonly ScaleTransform _barScale = new(0, 1);
     private readonly Border _bar;
+    private bool _sample;
 
     public Popup(OverlayPlacement placement)
     {
@@ -60,6 +61,7 @@ public sealed class Popup : Window
 
     public void ShowInfo(PopupInfo info)
     {
+        _sample = false;
         _table.Text = info.Table;
         _group.Text = info.Group;
         _value.Text = info.Value;
@@ -74,12 +76,36 @@ public sealed class Popup : Window
         _hide.Start();
     }
 
-    /// <summary>New placement (rotation, size, opacity, position); applied on the next show. UI thread.</summary>
+    /// <summary>
+    /// Sample pop-up for the Display page / preview: fixed text, no fade, stays until switched off.
+    /// Follows placement changes. UI thread.
+    /// </summary>
+    public void ShowSample(bool on)
+    {
+        if (!on)
+        {
+            if (_sample) { _sample = false; Hide(); }
+            return;
+        }
+        _hide.Stop();
+        _sample = true;
+        _table.Text = "Sample";
+        _group.Text = "Pop-up position";
+        _value.Text = "";
+        _value.Foreground = Brushes.White;
+        _bar.Background = Brushes.DeepSkyBlue;
+        _barScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        _barScale.ScaleX = 0.5;
+        OverlayWindow.ShowAt(this, _placement);
+    }
+
+    /// <summary>New placement (rotation, size, opacity, position); a visible pop-up moves at once. UI thread.</summary>
     public void Place(OverlayPlacement p)
     {
         if (p == _placement) return;
         _placement = p;
         ApplyLook();
+        if (IsVisible) OverlayWindow.ShowAt(this, _placement);
     }
 
     private void ApplyLook()
