@@ -168,4 +168,33 @@ public sealed class CabSoundDataFileTests : IDisposable
     {
         Assert.Equal("CabSound.json", CabSoundDataFile.FileName);
     }
+
+    [Fact]
+    public void Load_OldFileWithoutSoundOrLowCuts_UsesDefaults()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        File.WriteAllText(path, """{"Calibration":{"Backglass":-10,"Rear":10,"Front":10,"Sub":0},"SubConnected":false,"SsfLimitDb":10,"Tables":[{"Name":"VP.X","Volume":50,"Volume2":66,"BackglassDb":1,"RearDb":2,"FrontDb":3,"SubDb":0}]}""");
+
+        var data = CabSoundDataFile.Load(path);
+
+        Assert.Null(data.Sound);
+        Assert.Equal(new SoundSettings(), data.SoundOrDefault);
+        Assert.Equal(new TableLevel("VP.X", 50, 66, 1, 2, 3), Assert.Single(data.Tables));
+        Assert.Null(data.Tables[0].BackboxLowCut);
+        Assert.Null(data.Tables[0].ExciterLowCut);
+    }
+
+    [Fact]
+    public void SaveLoad_KeepsSoundAndLowCuts()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var sound = new SoundSettings(LowCutMode.Gentle, Dip250: false, JacksSwapped: true, RattleWarned: true);
+        var table = new TableLevel("VP.X", 50, 66, 1, 2, 3, BackboxLowCut: 0, ExciterLowCut: 120);
+
+        CabSoundDataFile.Save(path, Sample() with { Sound = sound, Tables = [table] });
+        var loaded = CabSoundDataFile.Load(path);
+
+        Assert.Equal(sound, loaded.Sound);
+        Assert.Equal(table, Assert.Single(loaded.Tables));
+    }
 }
