@@ -6,11 +6,14 @@ namespace CabSound.Core.Tests;
 public sealed class SwitchOverTests : IDisposable
 {
     private const string RealConfig =
-        "# Headroom for boosts - applies to all channels\r\nChannel: all\r\nPreamp: -5 dB\r\n\r\n" +
-        "Channel: SUB\r\nFilter: ON LP Fc 90 Hz\r\n\r\nChannel: all\r\n\r\nInclude: PinVolSSF.txt\r\nDevice: all\r\n";
+        "Channel: all\r\nPreamp: -5 dB\r\n" +
+        "Channel: SL SR RL RR\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\n" +
+        "Channel: L R\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\n" +
+        "Channel: all\r\nInclude: PinVolSSF.txt\r\nCopy: SL=RL SR=RR RL=SL RR=SR\r\n";
 
     private readonly string _dir = Directory.CreateTempSubdirectory("cabsound-test-").FullName;
     private string Config => Path.Combine(_dir, "config.txt");
+    private string CabSoundTxt => Path.Combine(_dir, "CabSound.txt");
     private string Backups => Path.Combine(_dir, "backups");
     private static readonly DateTime Now = new(2026, 11, 10, 6, 1, 16);
 
@@ -18,60 +21,67 @@ public sealed class SwitchOverTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    [Fact]
-    public void TakeOver_FromPinVol_BacksUpAndSwitches()
-    {
-        var data = SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults());
+    private CabSoundData TakeOver(CabSoundData? data = null) =>
+        SwitchOver.TakeOver(Config, Backups, Now, data ?? CabSoundData.Defaults(), ConfigReader.Read(RealConfig));
 
-        var text = File.ReadAllText(Config);
-        Assert.Contains("Include: CabSoundSSF.txt", text);
-        Assert.Contains("# Off while CabSound is active: Preamp: -5 dB", text);
+    [Fact]
+    public void NeedsTakeOver_TrueForPinVolConfig_FalseForManaged_FalseWhenMissing()
+    {
+        Assert.True(SwitchOver.NeedsTakeOver(Config));
+
+        File.WriteAllText(Config, ManagedConfig.Text);
+        Assert.False(SwitchOver.NeedsTakeOver(Config));
+
+        File.Delete(Config);
+        Assert.False(SwitchOver.NeedsTakeOver(Config));
+    }
+
+    [Fact]
+    public void TakeOver_BacksUp_WritesCabSoundTxt_ThenManagedConfig()
+    {
+        var data = TakeOver();
+
+        Assert.Equal(ManagedConfig.Text, File.ReadAllText(Config));
         Assert.Equal(RealConfig, File.ReadAllText(data.SwitchOverBackup!));
+        Assert.StartsWith(Backups, data.SwitchOverBackup);
+        Assert.Equal(new SoundSettings(LowCutMode.Original, Dip250: false, JacksSwapped: true), data.Sound);
+        Assert.False(SwitchOver.NeedsTakeOver(Config));
     }
 
     [Fact]
-    public void TakeOver_WhenAlreadyCabSound_KeepsFirstBackup()
+    public void TakeOver_CabSoundTxt_HasTheSystemLevelsAndTheFoundSound()
     {
-        var first = SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults());
+        var before = CabSoundData.Defaults() with
+        {
+            Calibration = new GroupLevels(-10, 10, 10, 0),
+            SsfBoostLimitDb = 0,
+            Tables = [new TableLevel("System", 70, 66, 0, 0, -4)],
+        };
 
-        var second = SwitchOver.TakeOver(Config, Backups, Now.AddMinutes(5), first);
+        var data = TakeOver(before);
 
-        Assert.Equal(first.SwitchOverBackup, second.SwitchOverBackup);
-        Assert.Single(Directory.GetFiles(Backups));
-        Assert.Equal(RealConfig, File.ReadAllText(second.SwitchOverBackup!));
+        Assert.Equal(
+            EqApoFile.Build(before.Tables[0], before.Calibration, data.Sound!, false, 0),
+            File.ReadAllText(CabSoundTxt));
+        Assert.EndsWith("Copy: SL=RL SR=RR RL=SL RR=SR\r\n", File.ReadAllText(CabSoundTxt));
     }
 
     [Fact]
-    public void RollBack_RestoresOriginalExactly()
+    public void TakeOver_KeepsRattleWarned()
     {
-        var data = SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults());
+        var data = TakeOver(CabSoundData.Defaults() with { Sound = new SoundSettings(RattleWarned: true) });
 
-        var after = SwitchOver.RollBack(Config, data);
+        Assert.True(data.Sound!.RattleWarned);
+    }
+
+    [Fact]
+    public void TakeOver_WhenCabSoundTxtCannotBeWritten_LeavesConfigUntouched()
+    {
+        // The Include must never point at a missing file: CabSound.txt is written before config.txt
+        Directory.CreateDirectory(CabSoundTxt); // a folder with that name makes the write fail
+
+        Assert.ThrowsAny<Exception>(() => TakeOver());
 
         Assert.Equal(RealConfig, File.ReadAllText(Config));
-        Assert.Null(after.SwitchOverBackup);
-    }
-
-    [Fact]
-    public void RollBack_WithoutBackup_UsesSwitcher()
-    {
-        var cabText = EqApoConfigSwitcher.UseCabSound(RealConfig);
-        File.WriteAllText(Config, cabText);
-
-        SwitchOver.RollBack(Config, CabSoundData.Defaults());
-
-        Assert.Equal(EqApoConfigSwitcher.UsePinVol(cabText), File.ReadAllText(Config));
-    }
-
-    [Fact]
-    public void RollBack_KeepsEditsMadeWhileCabSoundWasActive()
-    {
-        // 2026-11-10: the jack-swap line added after take-over was lost when the old backup was restored
-        var data = SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults());
-        File.AppendAllText(Config, "Copy: SL=RL SR=RR RL=SL RR=SR\r\n");
-
-        SwitchOver.RollBack(Config, data);
-
-        Assert.Equal(RealConfig + "Copy: SL=RL SR=RR RL=SL RR=SR\r\n", File.ReadAllText(Config));
     }
 }

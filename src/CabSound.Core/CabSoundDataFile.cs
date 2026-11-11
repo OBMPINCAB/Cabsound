@@ -12,7 +12,7 @@ public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Ro
 /// <summary>
 /// Everything CabSound remembers: cabinet calibration, settings and per-table offsets.
 /// DeviceId/DeviceName pick the USB card (ID first, name if the ID changed).
-/// SwitchOverBackup = config.txt as it was under PinVol, for rolling back.
+/// SwitchOverBackup = config.txt as it was before CabSound took over (kept; going back is done by hand).
 /// VolumeStep = table volume change per press (1 precise ... 5 fast).
 /// SsfLimitDb = how far a table can cut a group; SsfBoostLimitDb = how far it can boost one
 /// (every dB of boost costs a dB of headroom for the whole cabinet).

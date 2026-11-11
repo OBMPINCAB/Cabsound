@@ -8,7 +8,7 @@ namespace CabSound.App;
 
 /// <summary>
 /// Start-up: load data → close PinVol (asked) → first-run import → find the USB card →
-/// check Equalizer APO → take over config.txt → start running. Returns null when CabSound should exit.
+/// check Equalizer APO → take over config.txt (with a preview) → start running. Returns null when CabSound should exit.
 /// </summary>
 public static class StartupFlow
 {
@@ -79,12 +79,22 @@ public static class StartupFlow
             : EqApoCheck.Status(device.ID);
         Log.Write($"Equalizer APO: {apo?.ToString() ?? "not checked (no sound card)"}");
 
-        // 6. config.txt → CabSound (backup only while it's still PinVol's); nothing to switch without Equalizer APO
-        if (apo != EqApoStatus.NotInstalled && File.Exists(Paths.EqApoConfig))
+        // 6. config.txt → one Include line for CabSound.txt, after the owner has seen what changes
+        //    (also when something else rewrote config.txt since the last run)
+        if (apo != EqApoStatus.NotInstalled && SwitchOver.NeedsTakeOver(Paths.EqApoConfig))
         {
-            data = SwitchOver.TakeOver(Paths.EqApoConfig, Paths.Backups, DateTime.Now, data);
+            var text = File.ReadAllText(Paths.EqApoConfig);
+            var found = ConfigReader.Read(text);
+            if (!TakeOverDialog.Confirm(text, found, Paths.Backups))
+            {
+                Log.Write("Take-over cancelled; exit");
+                if (pinVolExe is not null) PinVolProcess.Start(pinVolExe); // it was closed above: leave things as they were
+                return null;
+            }
+            data = SwitchOver.TakeOver(Paths.EqApoConfig, Paths.Backups, DateTime.Now, data, found);
             CabSoundDataFile.Save(Paths.DataFile, data);
-            Log.Write($"config.txt uses CabSound (backup: {data.SwitchOverBackup ?? "none"})");
+            Log.Write($"config.txt now includes CabSound.txt (backup: {data.SwitchOverBackup})");
+            foreach (var line in found.NotUnderstood) Log.Write($"Take-over lost line: {line}");
         }
 
         return new CabSoundApp(data, pinVolExe, apo, deviceFound: device is not null);

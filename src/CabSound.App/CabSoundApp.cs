@@ -40,7 +40,6 @@ public sealed class CabSoundApp
         _startWithWindows.Click += (_, _) => ToggleStartWithWindows();
         menu.Items.Add(_startWithWindows);
         menu.Items.Add(VolumeStepMenu(data.VolumeStep));
-        menu.Items.Add("Back to PinVol", null, (_, _) => BackToPinVol());
         menu.Items.Add("Open data folder", null, (_, _) => Process.Start("explorer.exe", Paths.DataDir));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Exit());
@@ -174,33 +173,6 @@ public sealed class CabSoundApp
             Log.Write($"Start with Windows: {string.Join(", ", steps)}");
         }
         catch (Exception e) { Log.Write($"Start with Windows failed: {e}"); Warn($"Start with Windows failed: {e.Message}"); }
-    }
-
-    private void BackToPinVol()
-    {
-        var answer = Forms.MessageBox.Show("Put PinVol back in charge? CabSound restores config.txt, puts PinVol's startup shortcut back, starts PinVol and closes.",
-            "CabSound", Forms.MessageBoxButtons.YesNo, Forms.MessageBoxIcon.Question);
-        if (answer != Forms.DialogResult.Yes) return;
-
-        try
-        {
-            // If the engine thread didn't stop, don't read it from here: use what it last saved
-            var latest = _workers.Stop() ? _engine.Snapshot() : CabSoundDataFile.Load(Paths.DataFile);
-            var data = SwitchOver.RollBack(Paths.EqApoConfig, latest);
-            CabSoundDataFile.Save(Paths.DataFile, data);
-            StartupFolder.Apply(StartupPlan.Disable(StartupFolder.Files(StartupFolder.Path), StartupFolder.Files(Paths.ParkedStartup)),
-                Paths.ParkedStartup, Environment.ProcessPath!);
-            var exe = _pinVolExe ?? Path.Combine(Paths.PinVolDefaultDir, "PinVol.exe");
-            if (File.Exists(exe)) PinVolProcess.Start(exe);
-            Log.Write($"Back to PinVol done ({exe})");
-        }
-        catch (Exception e)
-        {
-            Log.Write($"Back to PinVol failed: {e}");
-            Forms.MessageBox.Show($"Back to PinVol failed: {e.Message}\n\nThe config.txt backup is in CabSound's backups folder.", "CabSound",
-                Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Error);
-        }
-        Shutdown();
     }
 
     private void Exit()

@@ -21,7 +21,7 @@ public sealed class EngineOutput(string? deviceId, string deviceName, Popup popu
         catch { _device = null; throw; }
     });
 
-    public void WriteInclude(string text) => Try("Write CabSoundSSF.txt", () => SafeFileWriter.Write(Paths.Include, text));
+    public void WriteInclude(string text) => Try("Write CabSound.txt", () => SafeFileWriter.Write(Paths.Include, text));
 
     public void SaveData(CabSoundData data) => Try("Save CabSound.json", () => CabSoundDataFile.Save(Paths.DataFile, data));
 
