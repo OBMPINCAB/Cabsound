@@ -5,7 +5,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 ## Where things stand (2026-11-11)
 - **PinVol is in charge of the cabinet again** (owner used Back to PinVol 2026-11-10 19:54, then rewrote config.txt
   at 20:35: `Preamp: -2 dB`, jack swap above `Include: PinVolSSF.txt`). CabSound is not running. `App\CabSound.exe`
-  is the old step-F build; nothing from 2026-11-11 is published.
+  was republished 2026-11-11 with everything below (old exe and CabSound.json backed up in `Appbackups`); not started yet.
 - Branch `step-f/menu` now also holds **"CabSound owns its Equalizer APO files"** (spec + plan of 2026-11-11, 371 tests, whole-branch review done):
   - `config.txt` becomes one Include line; CabSound writes `CabSound.txt` (low cuts + 250 Hz dip → levels → jack swap).
   - Start-up shows a **take-over preview** (carried over / dropped / not understood); Cancel changes nothing.
