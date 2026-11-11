@@ -16,7 +16,8 @@ namespace CabSound.App;
 /// </summary>
 public sealed class Popup : Window
 {
-    private readonly DisplaySettings _display;
+    private OverlayPlacement _placement;
+    private readonly Border _box;
     private readonly TextBlock _table = Text(16), _group = Text(22), _value = Text(44);
     private readonly DispatcherTimer _hide = new() { Interval = TimeSpan.FromSeconds(2) };
     private const double BarWidth = 260;
@@ -24,9 +25,9 @@ public sealed class Popup : Window
     private readonly Border _bar;
     private IntPtr _hwnd;
 
-    public Popup(DisplaySettings display)
+    public Popup(OverlayPlacement placement)
     {
-        _display = display;
+        _placement = placement;
         _bar = new Border
         {
             Background = Brushes.DeepSkyBlue, CornerRadius = new CornerRadius(7),
@@ -54,14 +55,15 @@ public sealed class Popup : Window
                 _bar,
             },
         });
-        Content = new Border
+        // Content is laid out at the base box size (100 %); the Viewbox scales it to the window
+        _box = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xD0, 0x10, 0x10, 0x14)),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16),
             Child = panel,
-            LayoutTransform = new RotateTransform(display.Rotation),
         };
+        Content = new Viewbox { Stretch = Stretch.Fill, Child = _box };
+        ApplyLook();
 
         _hide.Tick += (_, _) => { _hide.Stop(); Hide(); };
         SourceInitialized += (_, _) =>
@@ -86,10 +88,27 @@ public sealed class Popup : Window
         // First show: invisible until moved, so it never flashes at WPF's default size over the game
         if (!IsVisible) { Opacity = 0; Show(); }
         // Pixels, not WPF units, so it lands exactly where PinVol's pop-up did on a scaled 4K screen
-        SetWindowPos(_hwnd, HWND_TOPMOST, _display.X, _display.Y, _display.Width, _display.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        var r = OverlayLayout.Place(_placement, Monitors.All());
+        SetWindowPos(_hwnd, HWND_TOPMOST, r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         Opacity = 1;
         _hide.Stop();
         _hide.Start();
+    }
+
+    /// <summary>New placement (rotation, size, opacity, position); applied on the next show. UI thread.</summary>
+    public void Place(OverlayPlacement p)
+    {
+        if (p == _placement) return;
+        _placement = p;
+        ApplyLook();
+    }
+
+    private void ApplyLook()
+    {
+        _box.Width = _placement.Width;
+        _box.Height = _placement.Height;
+        _box.LayoutTransform = new RotateTransform(_placement.Rotation);
+        _box.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(_placement.OpacityPercent * 255 / 100.0), 0x10, 0x10, 0x14));
     }
 
     private static TextBlock Text(double size) => new()

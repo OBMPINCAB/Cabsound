@@ -24,7 +24,7 @@ public sealed class CabSoundApp
     public CabSoundApp(CabSoundData data, string? pinVolExe, EqApoStatus? apo, bool deviceFound)
     {
         _pinVolExe = pinVolExe;
-        var popup = new Popup(data.DisplayOrDefault);
+        var popup = new Popup(data.Overlays!.Popup);
         _engine = new CabSoundEngine(data, new EngineOutput(data.DeviceId, data.DeviceName, popup, Warn));
         _workers = new Workers(_engine);
 
@@ -49,7 +49,7 @@ public sealed class CabSoundApp
 
         _tray = new Forms.NotifyIcon { Icon = SystemIcons.Application, Text = "CabSound", ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => OpenWindow();
-        _workers.StateChanged += s => Application.Current.Dispatcher.BeginInvoke(() => _window?.ShowState(s));
+        _workers.StateChanged += s => Application.Current.Dispatcher.BeginInvoke(() => { popup.Place(s.Overlays.Popup); _window?.ShowState(s); });
 
         if (!deviceFound) Warn($"Sound card '{data.DeviceName}' not found. Table volume won't change.");
         if (apo == EqApoStatus.NotInstalled)

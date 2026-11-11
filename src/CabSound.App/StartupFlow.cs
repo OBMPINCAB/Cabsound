@@ -59,6 +59,15 @@ public static class StartupFlow
             Log.Write($"Imported {data.Tables.Count} tables from {dir}");
         }
 
+        // 3b. Pop-up/menu placement: saved, else migrated from PinVol's box, else defaults (saved once)
+        var hadOverlays = data.Overlays is not null;
+        data = data with { Overlays = OverlayLayout.Resolve(data, Monitors.All()) };
+        if (!hadOverlays)
+        {
+            CabSoundDataFile.Save(Paths.DataFile, data);
+            Log.Write("Overlay placement saved (migrated from PinVol's pop-up box)");
+        }
+
         // 4. The USB card (by ID, or by name if Windows renumbered it)
         var device = AudioDevice.Find(data.DeviceId, data.DeviceName);
         if (device is not null && device.ID != data.DeviceId) data = data with { DeviceId = device.ID };
