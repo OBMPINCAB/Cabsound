@@ -14,7 +14,7 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 257 passed, 0 failed.
+  Last result: 320 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
@@ -26,7 +26,7 @@ for where the last session stopped.
   PopperControls (winsqlite3, read-only).
 - `tools/CabSound.Probe` — console test tool with a WinForms test overlay.
 - `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
-  (Now Playing / Tables / Calibration). Steps A–E done (see PLAN.md); next: step F (on-screen menu).
+  (Now Playing / Tables / Calibration). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md); next: step G.
 
 ## Cabinet facts (verified)
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:

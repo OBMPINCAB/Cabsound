@@ -1,6 +1,6 @@
 # Step F — on-screen cabinet menu + display settings
 
-Status: **spec, owner answers in (2026-11-10); awaiting owner review.** Builds on PLAN.md "Controls",
+Status: **code done + reviewed (2026-11-10), awaiting cabinet checks.** Builds on PLAN.md "Controls",
 "Quick pop-up", "On-screen display settings" and steps D/E (tray app, PinVol keys, engine thread, window).
 
 ## Goal

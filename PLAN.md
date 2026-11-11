@@ -50,7 +50,8 @@
 ## Controls (final)
 - **Now (owner 2026-11-10): PinVol's own keys** (`ControlLayouts.PinVolKeys`, keyboard hook; PinOne sends them): VolumeUp/Down table vol, F4/F5 backbox, Ctrl+I/G front, Ctrl+F4/F5 rear, Ctrl+F9/F8 global, Ctrl+Enter night mode (Ctrl = magna save). Volume keys held back from Windows. Customize later on the Controls screen.
 - Joystick layout 1 (for step G): btn 20/21 table vol, 19/16 backbox, 17/18 front exciters. Layout 2 (switch in app): 20/21 adjust selected, 19 next group (Table → Backbox → Front exciters → Rear exciters).
-- Both: hold Vol Up 1 s = on-screen menu (flippers move, magna change, Start saves, Vol Up/timeout cancels; table paused, menu keys held back). Hold Vol Down 2 s = night mode.
+- **Magna + Vol Up = menu** (flippers move, magnas change, Start or Vol Up closes, 15 s idle closes; changes always kept; table paused, menu keys held back).
+- Both layouts: hold Vol Down 2 s = night mode.
 - **Later (Controls screen):** rebindable actions; binding types = key, key combo, joystick button, two-button chord, hold. "Press to assign" capture. Conflict checker reads VPX keys (`VPinballX.ini`) and Popper controls (`PUPDatabase.db`) and warns if a binding is also a flipper, magna save, Start, Exit, etc.
 - Keys are observed, not blocked, except menu keys while the menu is open.
 
@@ -101,7 +102,7 @@
 - ~~C. Core changes~~ done: calibration + offsets model, import that subtracts "System", Sub hidden unless jack connected, switch-over removes the fixed -5 dB, safe file writer, own data file. Import keeps exact offsets even beyond the limit (owner choice); buttons only move them back toward it. Data file = `CabSound.json` (JSON). Not yet: grouping rapid presses into one write (App, step D).
 - **D. Minimal tray app = PinVol replacement:** table detection, Layout 1 buttons, quick pop-up, auto-save, device by name, Equalizer APO install/health check, switch-over + roll back. Cabinet check, then PinVol off.
 - ~~E. App screens~~ done (2026-11-10, owner-checked): window from the tray with Now Playing (levels, night mode, global/night), Tables (search, edit, copy, reset), Calibration. Undo = last window gesture only. Branch `step-e/screens`.
-- **F. Full on-screen menu** + display settings (rotation, position).
+- **F. Full on-screen menu** + display settings (rotation, position, size, opacity, monitor). Code done + reviewed (branch `step-f/menu`, 320 tests); awaiting owner cabinet checks (HANDOFF.md).
 - **G. Controls screen:** press-to-assign, conflict warnings.
 - **H. First-run wizard** polish (import, amp-up step, undo).
 - **I. Sound Setup:** level matching (sets calibration), crossovers, buzz finder — needs a quiet room. Then full config.txt ownership + safe mode, night-mode EQ.

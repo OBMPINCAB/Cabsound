@@ -3,7 +3,7 @@
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/2026-11-10-step-{d,e,f}-*`.
 
 ## Where things stand
-- Steps D and E merged to `main`. 257 tests pass. **Step F work is on branch `step-f/menu`** (cut from `main`).
+- Steps D and E merged to `main`. 257 tests on `main`. **Step F is on branch `step-f/menu`** (320 tests): code done + reviewed, awaiting cabinet checks.
 - **CabSound is running on the cabinet** from `App\CabSound.exe` (publish with `publish-app.bat`, run it by full path).
   PinVol is closed; config.txt uses `CabSoundSSF.txt` (original in `App\backups\config.txt.20261110-072121.bak`).
 - Step D cabinet checks OK: take-over, import, keys + pop-up, rotation, level bar, volume step 1/2/5, restart
@@ -13,7 +13,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   Deferred minors: window centers on the cursor's monitor; state rebuilt while hidden; editing System doesn't
   re-apply volume for a running table not yet saved; slider value text can flicker mid-drag; +6 → +3 needs +2 first;
   edits queued after Exit are dropped; running table not yet saved can't be a copy target.
-- Next: **implement step F** from the approved spec + plan — see "Step F" below.
+- Next: **owner runs the step F cabinet checks** — see "Step F" below.
 
 ## Exciter levels (fixed 2026-11-10, confirmed on the cabinet)
 - Channel mapping resolved: voice check SL SR = front, RL RR = rear; rear L/R wiring fixed by owner; VPX `Sound3D = 5`.
@@ -24,7 +24,6 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - Overall level ~7 dB lower than PinVol era: owner to re-balance on the amp knobs (exciter/shaker up). Backbox
   calibration can rise for free (not the loudest group). If still quiet with knobs maxed: boost limit 0.
 - Rows still above +3 front: "System" (+6), "VP.Nightmare Before Christmas" (+10); owner lowers them with buttons.
-- `OverlayMenu` (not used by the App yet) still clamps ±SsfLimitDb: give it cut/boost when step F starts.
 - Controls = PinVol's keys now (keyboard hook): Ctrl(magna)+F4/F5 rear, Ctrl+F9/F8 global, Ctrl+Enter night. Owner: all working.
 - Shaker felt weakly: likely the two 90 Hz low cuts on SL SR RL RR in config.txt (amp builds the shaker from
   the exciter inputs). Owner: tune later (crossover, step I / bass routing result in PLAN.md).
@@ -32,21 +31,27 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 ## Remaining cabinet checks (plan task 9)
 - Loudness after amp-up (~5 dB), Back to PinVol (config.txt hash must match the backup), Start with Windows + reboot.
 
-## Step F: on-screen menu + display settings (spec + plan done, not implemented)
-- Branch `step-f/menu`. Spec (owner-approved 2026-11-10): `docs/superpowers/specs/2026-11-10-step-f-menu-design.md`.
-  Plan (12 tasks): `docs/superpowers/plans/2026-11-10-step-f-menu.md` — owner has NOT yet OK'd it or picked how to run it.
-- **First thing in the new chat:** ask the owner to OK the plan and pick execution: subagent-driven (recommended:
-  tasks depend on each other's interfaces; key-handling bugs could reach VPX) or native. Then use
-  superpowers:subagent-driven-development or superpowers:executing-plans.
-- Owner decisions (details in the spec): open = **Magna + Vol Up** (Ctrl+VolumeUp combo; Vol Up alone stays on-press);
-  in the menu only flippers (move) / magnas (change) / Start (close) / Vol Up (close) count, all PinVol keys ignored;
-  15 s idle closes; **changes always kept** (no restore), so the menu drives the engine directly; items Table,
-  Backbox, Front, Rear, Global/Night, Night mode, Reset (press twice), Display page; per-window placement
-  (pop-up, menu): monitor, rotation, position preset + nudge, size %, opacity; Display tab in the window.
-- Facts found: playfield = DISPLAY3 3840x2160 (primary). Live pop-up = (3610, 50, 180x2035, rotation 270) -> backbox
-  is the LEFT edge and the pop-up sits at the lockdown bar; plan task 3 migrates it to the exact same pixels.
-- Pause: tap VPX Pause only after the magna is released (avoid Ctrl+P). Hold-back pairs key-down/up so VPX never
-  gets a stuck magna or a stray Start key-up (plan "Review Focus").
-- Owner cabinet checks: after plan tasks 5, 10, 11.
+## Step F: on-screen menu + display settings (code done + reviewed, awaiting cabinet checks)
+- Branch `step-f/menu` (not merged). 320 tests pass. Spec: `docs/superpowers/specs/2026-11-10-step-f-menu-design.md`;
+  plan: `docs/superpowers/plans/2026-11-10-step-f-menu.md`. Whole-branch review + fix wave done; no open Critical/Important.
+- **Nothing is confirmed on the cabinet yet.** Open = Magna + Vol Up; menu keys held back from VPX; table paused via VPX `P`.
+- Cabinet checklist (publish with `publish-app.bat`, start CabSound the normal way, e.g. Startup folder, same elevation as VPX/Popper):
+  1. Pop-up (Vol Up in a table) in exactly the same place and size as before; `CabSound.json` now has "Overlays".
+  2. In a VPX table: Magna + Vol Up opens the menu; table pauses after the magna is released (check VPX pauses on the injected P; check a flipper held while opening doesn't cause trouble, VPX may see Shift+P).
+  3. Flippers move, magnas change (hear it); flippers/magna/Start do nothing in VPX while open; Start closes and resumes; no stuck magna; no flipper lag after closing.
+  4. Vol Up closes; 15 s idle closes; Esc exit while open closes the menu without a stray P.
+  5. Each row changes the sound; Reset needs two presses.
+  6. Display page: rotation/position/size/opacity/monitor move the windows live; sample pop-up shows while editing the pop-up; Display tab in the window does the same with Preview; settings kept after restart.
+  7. **OPEN DECISION (owner):** with the menu open in Popper (no table), PinOne also sends joystick buttons, which the key hook can't hold back, so flippers may scroll Popper and Start may launch a table. If so, choose: menu only while a table runs, or Vol Up as the only close key outside a table.
+  8. Known limits: pause can get out of sync if a P is lost (fix with keyboard P); quitting CabSound from the tray while the menu has a table paused leaves it paused (resume tap skipped when VPX isn't in front); ball can drain between opening and magna release (trigger choice).
+- After the checks: merge `step-f/menu` to `main`, then step G (Controls screen).
+- Deferred minors (from the review ledger, not fixed):
+  - Menu/session: open while open re-taps Pause (guard + test); missed key-up (secure desktop) swallows one later press, self-heals; ≤20 ms between opening key and SetActive(true) (paired, no stuck key); quitting with menu open never resumes (see limits); live OverlayMenu read on UI thread while input thread mutates (one stale frame); MenuWindow label catch-all `_ => "‹ Back"`; OpenMenu no-repeat special-cased twice (ButtonPresses.cs:34,51); stop-all-repeats loops the enum.
+  - Overlay layout/settings: hand-edited `"Overlays": {}` gives null Popup/Menu (fall back to defaults); migration exact only if old box fits its monitor; unknown rotation silently treated as 0; Backbox and Along sign tested at 270 only; `data.Overlays ?? Defaults([])` computed twice; `DisplayOrDefault` dead code.
+  - Pop-up: size in DIPs vs window in px (text shrinks if Windows scaling >100%, cabinet is 100%) plus stale "scaled 4K" comment; opacity 80% = alpha 204 vs old 208.
+  - Startup: log says "migrated from PinVol" even when defaults used; first run saves twice (StartupFlow.cs).
+  - OverlayMenu/Editor: dead line `if (Selected != Reset) ResetArmed=false`; IList-cast `IndexOf` (OverlayMenu, OverlayEditor:258) and `Rows()` exposes mutable static arrays; no reset-confirm test at exactly 3000 ms; missing tests (held-key repeat after close/reopen, two Ctrls one released, magna held at Open).
+  - Display tab/preview: `Monitors.All()` on every ShowState; real ShowInfo during sample/preview ends it without restoring; EndPreview hides menu even if none shown; slider limits duplicate OverlayEditor constants; nudge sliders ±1000 vs engine ±monitor size (display only).
+  - Other: `RepeatTimer` param still named `action`, summary says "button actions"; Probe `TestOverlay.cs` unused and Probe still prints menu-keys status; elevated VPX/Popper would block injected keys (run CabSound at the same level).
 - Rules that still apply: TDD in Core; engine thread is the only writer (`Workers.Run`); pop-up/menu windows never
   take focus; never change VPX/Popper settings without backup + OK.
