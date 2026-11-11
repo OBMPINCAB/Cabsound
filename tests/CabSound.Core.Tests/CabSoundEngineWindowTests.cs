@@ -20,6 +20,10 @@ public class CabSoundEngineWindowTests
         public void WriteInclude(string text) => Includes.Add(text);
         public void SaveData(CabSoundData data) => Saves.Add(data);
         public void ShowPopup(PopupInfo info) => Popups.Add(info);
+
+        /// <summary>Card switches, each with the number of volume calls made before it (for ordering).</summary>
+        public List<(string Id, string Name, int VolumesBefore)> Cards { get; } = [];
+        public void UseSoundCard(string id, string name) => Cards.Add((id, name, Volumes.Count));
     }
 
     private static CabSoundData Data(params TableLevel[] extra) => new(
@@ -422,6 +426,49 @@ public class CabSoundEngineWindowTests
         Assert.Contains("Channel: SL SR\r\nFilter: ON HP Fc 60 Hz\r\nFilter: ON PK", output.Includes[^1]);
         Assert.Equal(LowCutMode.Gentle, Assert.Single(output.Saves).Sound!.LowCut);
         Assert.Equal(LowCutMode.Gentle, engine.State.Sound.LowCut);
+    }
+
+    private static CabSoundData OldCard() =>
+        Data() with { DeviceId = "old", DeviceName = "USB Sound Device", DeviceDriver = "Microsoft 10.0" };
+
+    [Fact]
+    public void SetSoundCard_SwitchesTheOutputFirst_ThenAppliesTheTableVolume()
+    {
+        var (engine, output) = OnTableA(OldCard());
+
+        engine.SetSoundCard("new", "USB Multi-Channel Audio Device", 0);
+
+        Assert.Equal([("new", "USB Multi-Channel Audio Device", 0)], output.Cards);
+        Assert.Equal([43], output.Volumes);
+    }
+
+    [Fact]
+    public void SetSoundCard_IsSaved_AndTheOldCardsDriverIsForgotten()
+    {
+        var (engine, output) = OnTableA(OldCard());
+
+        engine.SetSoundCard("new", "USB Multi-Channel Audio Device", 0);
+        engine.Tick(2000);
+
+        var saved = Assert.Single(output.Saves);
+        Assert.Equal("new", saved.DeviceId);
+        Assert.Equal("USB Multi-Channel Audio Device", saved.DeviceName);
+        Assert.Null(saved.DeviceDriver); // next start just remembers the new card's driver, no warning
+        Assert.Equal("new", engine.State.SoundCardId);
+        Assert.Empty(output.Includes);   // CabSound.txt doesn't depend on the card
+    }
+
+    [Fact]
+    public void SetSoundCard_SameCard_DoesNothing()
+    {
+        var (engine, output) = OnTableA(OldCard());
+
+        engine.SetSoundCard("old", "USB Sound Device", 0);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+        Assert.Empty(output.Cards);
+        Assert.Equal("old", engine.State.SoundCardId);
     }
 
     [Fact]

@@ -16,7 +16,8 @@
   asks for the card when the saved one is gone; driver remembered, "run the voice check" message when it changes
   (385 tests). Plan changes from this:
   - **Moved up, before the calibration wizard:** voice channel check inside the app (Sound tab, next to the jack-swap
-    box) and a sound-card picker on the Sound tab. Was part of step I.
+    box; still to design: where the spoken clips come from) and a sound-card picker on the Sound tab (**built**,
+    388 tests, awaiting publish + cabinet check). Was part of step I.
   - **Calibration wizard waits** until the driver is settled (vendor driver may have other output levels / its own mixer).
   - **No front end for the C-Media panel.** Its correct settings are recorded in CLAUDE.md; the "Tune with Claude"
     report includes the driver name and version.

@@ -18,7 +18,8 @@ public sealed record EngineState(
     bool CanUndo,
     IReadOnlyList<TableLevel> Tables,
     OverlaySettings Overlays,
-    SoundSettings Sound);
+    SoundSettings Sound,
+    string? SoundCardId);
 
 /// <summary>A table value the window changes.</summary>
 public enum LevelField { Volume, Backglass, Rear, Front }

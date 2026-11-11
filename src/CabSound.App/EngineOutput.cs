@@ -13,6 +13,12 @@ public sealed class EngineOutput(string? deviceId, string deviceName, Popup popu
 {
     private MMDevice? _device;
 
+    public void UseSoundCard(string id, string name)
+    {
+        (deviceId, deviceName, _device) = (id, name, null);
+        Log.Write($"Sound card changed to '{name}'");
+    }
+
     public void SetVolume(int percent) => Try("Set volume", () =>
     {
         // Found here (engine thread) and found again after a failure, e.g. card unplugged and back

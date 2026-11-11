@@ -7,6 +7,9 @@ public interface IEngineOutput
     void WriteInclude(string text);
     void SaveData(CabSoundData data);
     void ShowPopup(PopupInfo info);
+
+    /// <summary>From now on SetVolume goes to this sound card (the owner picked another one on the Sound tab).</summary>
+    void UseSoundCard(string id, string name) { }
 }
 
 /// <summary>
@@ -146,6 +149,19 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _writes.DataChanged(nowMs);
     }
 
+    /// <summary>
+    /// Another sound card output for the table volume (Sound tab); nothing happens when it is the same one.
+    /// The remembered driver belonged to the old card, so it is forgotten (see ChannelCheckAdvice).
+    /// </summary>
+    public void SetSoundCard(string id, string name, long nowMs)
+    {
+        if (id == data.DeviceId) return;
+        data = data with { DeviceId = id, DeviceName = name, DeviceDriver = null };
+        output.UseSoundCard(id, name);
+        ApplyVolume();
+        _writes.DataChanged(nowMs);
+    }
+
     private void StepLowCut(LowCutGroup group, int direction, long nowMs)
     {
         var current = group == LowCutGroup.Backbox ? Current.BackboxLowCut : Current.ExciterLowCut;
@@ -203,7 +219,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             return new EngineState(CurrentTable, t, EqApoFile.AppliedLevels(t, c, sub, boost),
                 EqApoFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
-                data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault);
+                data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId);
         }
     }
 
