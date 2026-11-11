@@ -61,11 +61,14 @@ Publish with `publish-app.bat`, then start `App\CabSound.exe`.
 9. Pop-up shows a small line "Magna + Vol Up: full menu" (Display tab checkbox switches it off; kept after restart).
    The pop-up scales its content to its box, so check the level text is still big enough; the menu footer now reads
    "Start or Vol Up: close".
-8. Menu auto-scroll (owner report 2026-11-11: rows sometimes kept scrolling as if a flipper was held). Likely cause: both
-   flippers are Shift keys and Windows can drop one Shift's key-up while the other is down. Fixed in code (only the latest
-   press repeats, any menu key released stops it, a press after a lost key-up still counts; 365 tests) but NOT confirmed
-   on the cabinet: move with both flippers quickly, overlapping them, and check it never scrolls on its own, and that the
-   first flipper press in the game after closing the menu works.
+8. Menu auto-scroll: **FIXED, owner confirmed 2026-11-11.** Cabinet key log (12:02:23): with both flippers (Shift keys)
+   pressed, Windows sent no key-up for either, and the menu's timer repeat ran for 13 s. `MenuSession` now repeats only
+   on Windows' own key repeat (max one step per 100 ms), no timer (388 tests). Published to `App` 2026-11-11.
+   Known limit: after a lost key-up, if the menu closes by its idle timeout, the first press of that flipper in the
+   game may be swallowed once (`MenuHoldBack` keeps down/up paired; not changed, a held Start must not leak into VPX).
+10. **Owner 2026-11-11: with the menu open in Popper, Popper scrolls its tables too** (PinOne's joystick buttons can't
+   be held back). **Decided by the owner 2026-11-11: keep the menu in Popper as it is** (Popper scrolls, Start may
+   launch the selected table). Step F item 7 is closed; no code change.
 - Next after the checks: phone-meter calibration wizard, then profiles/presets (PLAN.md "Decisions").
 
 ## Older notes (2026-11-10; "config.txt uses CabSoundSSF.txt" and "Back to PinVol" below are history)

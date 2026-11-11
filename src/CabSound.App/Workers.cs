@@ -159,11 +159,10 @@ public sealed class Workers(CabSoundEngine engine)
         MenuSignals(_session.Open(_menuTable.StartsWith("VP."), now), now);
     }
 
-    /// <summary>Held flippers/magnas repeat; idle timeout, reset-confirm expiry and table change.</summary>
+    /// <summary>Idle timeout, reset-confirm expiry and table change.</summary>
     private void MenuTick(long now)
     {
         if (_tableKey != _menuTable) { CloseMenu(tableStillRunning: false); return; } // before any idle close: a gone table isn't paused
-        MenuSignals(_session!.Tick(now), now);
         if (_menu is not { } menu) return;
 
         var armed = menu.ResetArmed;

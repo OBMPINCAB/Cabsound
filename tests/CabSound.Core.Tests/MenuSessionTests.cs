@@ -5,10 +5,17 @@ namespace CabSound.Core.Tests;
 
 public class MenuSessionTests
 {
-    private const int LShift = 0xA0, LCtrl = 0xA2, RCtrl = 0xA3, F9 = 0x78, VolUp = 0xAF;
+    private const int LShift = 0xA0, RShift = 0xA1, LCtrl = 0xA2, RCtrl = 0xA3, F9 = 0x78, VolUp = 0xAF;
 
     private static MenuSession New() =>
-        new(new MenuKeys(LShift, 0xA1, LCtrl, RCtrl, F9, 0x50));
+        new(new MenuKeys(LShift, RShift, LCtrl, RCtrl, F9, 0x50));
+
+    private static MenuSession Opened()
+    {
+        var s = New();
+        s.Open(pauseTable: false, 0);
+        return s;
+    }
 
     private static readonly MenuSignal Pause = new(MenuSignalKind.TapPause);
     private static readonly MenuSignal CloseSignal = new(MenuSignalKind.Close);
@@ -21,7 +28,7 @@ public class MenuSessionTests
 
         Assert.Empty(s.Key(LShift, true, 0));
         Assert.Empty(s.Key(F9, true, 10));
-        Assert.Empty(s.Tick(1000));
+        Assert.Empty(s.Key(F9, true, 600)); // Windows' key repeat
         Assert.False(s.IsOpen);
     }
 
@@ -53,18 +60,18 @@ public class MenuSessionTests
         Assert.Equal([CloseSignal], s.Key(F9, true, 10));
     }
 
+    // A held key repeats on Windows' own key repeat (a "down" for the key pressed last), never on a timer:
+    // when the key is let go the repeat stops, even if its key-up gets lost.
     [Fact]
-    public void Flipper_GivesCommand_AndRepeats()
+    public void HeldFlipper_RepeatsOnWindowsKeyRepeat_AtMostEvery100Ms()
     {
-        var s = New();
-        s.Open(false, 0);
+        var s = Opened();
 
         Assert.Equal([Cmd(MenuCommand.Up)], s.Key(LShift, true, 0));
-        Assert.Empty(s.Tick(300));
-        Assert.Equal([Cmd(MenuCommand.Up)], s.Tick(400));
-        Assert.Equal([Cmd(MenuCommand.Up)], s.Tick(500));
-        s.Key(LShift, false, 510);
-        Assert.Empty(s.Tick(700));
+        Assert.Equal([Cmd(MenuCommand.Up)], s.Key(LShift, true, 500));
+        Assert.Empty(s.Key(LShift, true, 530));
+        Assert.Empty(s.Key(LShift, true, 560));
+        Assert.Equal([Cmd(MenuCommand.Up)], s.Key(LShift, true, 600));
     }
 
     [Fact]
@@ -77,11 +84,22 @@ public class MenuSessionTests
 
         Assert.Empty(s.Key(LCtrl, true, 500));
         Assert.Empty(s.Key(VolUp, true, 500));
-        Assert.Empty(s.Tick(2000));
-        s.Key(LCtrl, false, 600);
-        s.Key(VolUp, false, 600);
+        Assert.Empty(s.Key(LCtrl, true, 2000));
+        s.Key(LCtrl, false, 2100);
+        s.Key(VolUp, false, 2100);
 
-        Assert.Equal([CloseSignal], s.Key(VolUp, true, 700));
+        Assert.Equal([CloseSignal], s.Key(VolUp, true, 2200));
+    }
+
+    [Fact]
+    public void OpeningMagna_WorksAgainAfterItIsReleased()
+    {
+        var s = New();
+        s.Key(LCtrl, true, 0);
+        s.Open(false, 10);
+        s.Key(LCtrl, false, 100);
+
+        Assert.Equal([Cmd(MenuCommand.Decrease)], s.Key(LCtrl, true, 200));
     }
 
     [Fact]
@@ -92,6 +110,17 @@ public class MenuSessionTests
 
         Assert.Equal([CloseSignal, Pause], s.Key(F9, true, 100));
         Assert.False(s.IsOpen);
+    }
+
+    [Fact]
+    public void HeldStartKey_DoesNotRepeat()
+    {
+        var s = Opened();
+        s.Key(F9, true, 0);  // closes
+        s.Open(false, 100);  // opened again while Start is still down
+
+        Assert.Empty(s.Key(F9, true, 600));
+        Assert.True(s.IsOpen);
     }
 
     [Fact]
@@ -133,49 +162,16 @@ public class MenuSessionTests
     [Fact]
     public void Close_StopsRepeats()
     {
-        var s = New();
-        s.Open(false, 0);
+        var s = Opened();
         s.Key(LShift, true, 0);
         s.Close();
 
-        Assert.Empty(s.Tick(1000));
+        Assert.Empty(s.Key(LShift, true, 500));
     }
 
-    // --- Missed key-ups (owner 2026-11-11: the menu sometimes scrolled by itself) ---
-    // Both flippers are Shift keys; Windows can drop the key-up of one Shift while the other is down.
-
-    private const int RShift = 0xA1;
-
-    private static MenuSession Opened()
-    {
-        var s = New();
-        s.Open(pauseTable: false, 0);
-        return s;
-    }
-
-    [Fact]
-    public void MissedKeyUp_OfTheFirstFlipper_DoesNotScrollForever()
-    {
-        var s = Opened();
-        s.Key(LShift, true, 0);
-        s.Key(RShift, true, 100);
-        // LShift released here, but its key-up never arrives
-        s.Key(RShift, false, 200);
-
-        Assert.Empty(s.Tick(5000));
-    }
-
-    [Fact]
-    public void MissedKeyUp_OfTheSecondFlipper_StopsWhenTheOtherIsReleased()
-    {
-        var s = Opened();
-        s.Key(LShift, true, 0);
-        s.Key(RShift, true, 100);
-        // RShift released here, but its key-up never arrives
-        s.Key(LShift, false, 200);
-
-        Assert.Empty(s.Tick(5000));
-    }
+    // --- Lost key-ups (owner 2026-11-11: the menu scrolled by itself) ---
+    // Both flippers are Shift keys. Cabinet log 2026-11-11 12:02:23: with both pressed, Windows sent
+    // no key-up for either one, and the old timer repeat ran for 13 s.
 
     [Fact]
     public void OnlyTheLatestPressRepeats()
@@ -184,27 +180,28 @@ public class MenuSessionTests
         s.Key(LShift, true, 0);
         s.Key(RShift, true, 100);
 
-        Assert.Equal([Cmd(MenuCommand.Down)], s.Tick(1000));
+        Assert.Equal([Cmd(MenuCommand.Down)], s.Key(RShift, true, 600));
     }
 
     [Fact]
-    public void PressAfterAMissedKeyUp_StillCounts()
+    public void LostKeyUps_OfBothFlippers_NextPressesStillCount()
     {
         var s = Opened();
         s.Key(LShift, true, 0);
         s.Key(RShift, true, 100);
-        s.Key(RShift, false, 200); // LShift's key-up was lost
+        // both released here, but neither key-up arrives
 
-        Assert.Equal([Cmd(MenuCommand.Up)], s.Key(LShift, true, 300));
+        Assert.Equal([Cmd(MenuCommand.Up)], s.Key(LShift, true, 1000));
+        Assert.Equal([Cmd(MenuCommand.Down)], s.Key(RShift, true, 1050));
     }
 
     [Fact]
-    public void WindowsKeyRepeat_OfAHeldKey_IsStillIgnored()
+    public void PressOfTheSameKey_AfterItsLostKeyUp_StillCounts()
     {
         var s = Opened();
         s.Key(LShift, true, 0);
+        // released here, but the key-up never arrives
 
-        Assert.Empty(s.Key(LShift, true, 500));
-        Assert.Empty(s.Key(LShift, true, 530));
+        Assert.Equal([Cmd(MenuCommand.Up)], s.Key(LShift, true, 1000));
     }
 }
