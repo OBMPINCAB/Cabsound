@@ -326,4 +326,30 @@ public class CabSoundEngineWindowTests
 
         Assert.Equal(new GroupLevels(-5, 10, 5, 0), engine.Snapshot().Calibration);
     }
+
+    [Fact]
+    public void SetOverlay_Saves_AndShowsInState()
+    {
+        var (engine, output) = OnTableA();
+        var menu = engine.State.Overlays.Menu with { Along = 40, SizePercent = 120 };
+
+        engine.SetOverlay(OverlayKind.Menu, menu, 0);
+
+        Assert.Equal(menu, engine.State.Overlays.Menu);
+        engine.Tick(1999);
+        Assert.Empty(output.Saves);
+        engine.Tick(2000);
+        Assert.Equal(menu, Assert.Single(output.Saves).Overlays!.Menu);
+    }
+
+    [Fact]
+    public void SetOverlay_Same_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetOverlay(OverlayKind.Popup, engine.State.Overlays.Popup, 0);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
 }

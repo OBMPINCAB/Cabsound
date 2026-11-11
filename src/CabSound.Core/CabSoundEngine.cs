@@ -129,6 +129,15 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _writes.DataChanged(nowMs);
     }
 
+    /// <summary>One overlay's placement (pop-up or menu); nothing happens when it is unchanged.</summary>
+    public void SetOverlay(OverlayKind kind, OverlayPlacement p, long nowMs)
+    {
+        var current = data.Overlays ?? OverlayLayout.Defaults([]);
+        if (current.Get(kind) == p) return;
+        data = data with { Overlays = current.With(kind, p) };
+        _writes.DataChanged(nowMs);
+    }
+
     public EngineState State
     {
         get
@@ -137,7 +146,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             var (c, sub, boost) = (data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
             return new EngineState(CurrentTable, t, CabSoundIncludeFile.AppliedLevels(t, c, sub, boost),
                 CabSoundIncludeFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
-                data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All());
+                data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
+                data.Overlays ?? OverlayLayout.Defaults([]));
         }
     }
 
