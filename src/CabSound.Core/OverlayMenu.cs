@@ -1,84 +1,88 @@
 namespace CabSound.Core;
 
-public enum MenuItem { Table, Backglass, Front, Rear, Sub, NightMode }
-public enum MenuCommand { Up, Down, Decrease, Increase, Save, Cancel }
-public enum MenuState { Open, Saved, Cancelled }
+public enum MenuCommand { Up, Down, Decrease, Increase, Close }
+public enum MenuPage { Main, Display }
+public enum MenuRow
+{
+    TableVolume, Backbox, FrontExciters, RearExciters, GlobalVolume, NightMode, Reset, Display,
+    Window, Rotation, Position, NudgeAlong, NudgeToward, Size, Opacity, Monitor, Back,
+}
+
+/// <summary>A change the menu asks for: this row, one step down (-1) or up (+1), for this window.</summary>
+public sealed record MenuEffect(MenuRow Row, int Direction, OverlayKind Window);
 
 /// <summary>
-/// The on-screen menu (like VPX's F12 menu): flippers move, magna saves change the value,
-/// Start saves. Changes apply live; Cancel or 15 s without input restores the original.
+/// The on-screen menu's navigation only: pages, selected row, reset confirm, idle close.
+/// Levels live in the engine, which applies the returned effects.
 /// </summary>
-public sealed class OverlayMenu
+public sealed class OverlayMenu(long nowMs)
 {
-    public const int TimeoutMs = 15_000;
-    private const int VolumeStep = 2;
+    public const int IdleTimeoutMs = 15_000;
+    public const int ResetConfirmMs = 3_000;
 
-    private readonly TableLevel _original;
-    private readonly bool _originalNight;
-    private readonly int _ssfLimitDb;
-    private long _lastInputMs;
+    private static readonly MenuRow[] MainRows = [.. Enum.GetValues<MenuRow>().TakeWhile(r => r != MenuRow.Window)];
+    private static readonly MenuRow[] DisplayRows = [.. Enum.GetValues<MenuRow>().SkipWhile(r => r != MenuRow.Window)];
 
-    public OverlayMenu(TableLevel level, bool nightMode, int ssfLimitDb, long nowMs)
+    private long _lastInputMs = nowMs;
+    private long _armedAtMs;
+
+    public MenuPage Page { get; private set; } = MenuPage.Main;
+    public MenuRow Selected { get; private set; } = MenuRow.TableVolume;
+    public OverlayKind EditingWindow { get; private set; } = OverlayKind.Popup;
+    public bool ResetArmed { get; private set; }
+    public bool IsClosed { get; private set; }
+
+    public static IReadOnlyList<MenuRow> Rows(MenuPage page) => page == MenuPage.Main ? MainRows : DisplayRows;
+
+    public MenuEffect? Handle(MenuCommand command, long nowMs)
     {
-        _original = Level = level;
-        _originalNight = NightMode = nightMode;
-        _ssfLimitDb = ssfLimitDb;
-        _lastInputMs = nowMs;
-    }
-
-    public TableLevel Level { get; private set; }
-    public bool NightMode { get; private set; }
-    public MenuItem Selected { get; private set; } = MenuItem.Table;
-    public MenuState State { get; private set; } = MenuState.Open;
-
-    public static IReadOnlyList<MenuItem> Items { get; } = Enum.GetValues<MenuItem>();
-
-    public void Handle(MenuCommand command, long nowMs)
-    {
-        if (State != MenuState.Open) return;
+        Tick(nowMs);
+        if (IsClosed) return null;
         _lastInputMs = nowMs;
 
         switch (command)
         {
-            case MenuCommand.Up: Move(-1); break;
-            case MenuCommand.Down: Move(+1); break;
-            case MenuCommand.Decrease: Change(-1); break;
-            case MenuCommand.Increase: Change(+1); break;
-            case MenuCommand.Save: State = MenuState.Saved; break;
-            case MenuCommand.Cancel: Restore(); break;
+            case MenuCommand.Close: IsClosed = true; return null;
+            case MenuCommand.Up: Move(-1); return null;
+            case MenuCommand.Down: Move(+1); return null;
+        }
+
+        if (Selected != MenuRow.Reset) ResetArmed = false;
+
+        switch (Selected)
+        {
+            case MenuRow.Display: Go(MenuPage.Display, MenuRow.Window); return null;
+            case MenuRow.Back: Go(MenuPage.Main, MenuRow.Display); return null;
+            case MenuRow.Window:
+                EditingWindow = EditingWindow == OverlayKind.Popup ? OverlayKind.Menu : OverlayKind.Popup;
+                return null;
+            case MenuRow.Reset:
+                if (!ResetArmed) { ResetArmed = true; _armedAtMs = nowMs; return null; }
+                ResetArmed = false;
+                return new MenuEffect(MenuRow.Reset, +1, EditingWindow);
+            default:
+                return new MenuEffect(Selected, command == MenuCommand.Increase ? +1 : -1, EditingWindow);
         }
     }
 
     public void Tick(long nowMs)
     {
-        if (State == MenuState.Open && nowMs - _lastInputMs >= TimeoutMs) Restore();
+        if (IsClosed) return;
+        if (nowMs - _lastInputMs >= IdleTimeoutMs) IsClosed = true;
+        if (ResetArmed && nowMs - _armedAtMs > ResetConfirmMs) ResetArmed = false;
     }
 
     private void Move(int step)
     {
-        var count = Items.Count;
-        Selected = Items[((int)Selected + step + count) % count];
+        ResetArmed = false;
+        var rows = Rows(Page);
+        var index = ((IList<MenuRow>)rows).IndexOf(Selected);
+        Selected = rows[(index + step + rows.Count) % rows.Count];
     }
 
-    private void Change(int sign)
+    private void Go(MenuPage page, MenuRow selected)
     {
-        int Ssf(int v) => Math.Clamp(v + sign, -_ssfLimitDb, _ssfLimitDb);
-        Level = Selected switch
-        {
-            MenuItem.Table => Level with { Volume = Math.Clamp(Level.Volume + sign * VolumeStep, 0, 100) },
-            MenuItem.Backglass => Level with { BackglassDb = Ssf(Level.BackglassDb) },
-            MenuItem.Front => Level with { FrontDb = Ssf(Level.FrontDb) },
-            MenuItem.Rear => Level with { RearDb = Ssf(Level.RearDb) },
-            MenuItem.Sub => Level with { SubDb = Ssf(Level.SubDb) },
-            _ => Level,
-        };
-        if (Selected == MenuItem.NightMode) NightMode = sign > 0;
-    }
-
-    private void Restore()
-    {
-        Level = _original;
-        NightMode = _originalNight;
-        State = MenuState.Cancelled;
+        Page = page;
+        Selected = selected;
     }
 }

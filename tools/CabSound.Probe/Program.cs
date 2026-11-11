@@ -1,10 +1,8 @@
 using CabSound.Core;
 using CabSound.Platform;
-using MenuItem = CabSound.Core.MenuItem;
 using Binding = CabSound.Core.Binding;
 
-// CabSound Probe: checks everything step 3 touches. Changes nothing, except the menu test
-// sends VPX its pause key (P) so the table pauses while the test menu is open.
+// CabSound Probe: checks everything step 3 touches. Changes nothing.
 // "tone ..." runs the bass routing test tone instead (see ToneTest.cs).
 if (args is ["tone", ..] or ["clicks", ..] or ["voice", ..]) return ToneTest.Run(args);
 if (args is ["device"])
@@ -70,92 +68,26 @@ string KeyName(int vk) => Enum.IsDefined(typeof(ConsoleKey), vk) ? ((ConsoleKey)
 };
 
 var keyboard = new KeyboardWatcher();
-
-// ---- Menu test: hold Volume Up 1 s to open, flippers move, magna saves change, Start saves ----
-var overlay = new TestOverlay();
-var gestures = new GestureDetector(ControlLayouts.PinVolStyle(), 2000);
-var menuLock = new object();
-OverlayMenu? menu = null;
-var paused = false;
 var lastTable = "";
-var testLevel = new TableLevel("Test", 50, 50, 0, 0, 0);
-
-string MenuText(OverlayMenu m)
-{
-    string Row(MenuItem item, string value) => $"{(m.Selected == item ? "\u25B6 " : "    ")}{item,-10} {value}";
-    var l = m.Level;
-    return "CabSound MENU TEST\n(flippers should NOT move)\n\n" + string.Join("\n",
-        Row(MenuItem.Table, $"{l.Volume}"), Row(MenuItem.Backglass, $"{l.BackglassDb} dB"),
-        Row(MenuItem.Front, $"{l.FrontDb} dB"), Row(MenuItem.Rear, $"{l.RearDb} dB"),
-        Row(MenuItem.Sub, $"{l.SubDb} dB"), Row(MenuItem.NightMode, m.NightMode ? "On" : "Off")) +
-        "\n\nStart = save   Hold Vol Up = cancel";
-}
-
-void OpenOrCancelMenu(long now)
-{
-    lock (menuLock)
-    {
-        if (menu is not null) { menu.Handle(MenuCommand.Cancel, now); return; }
-        if (menuKeys is null) { Say("MENU   can't open: VPX menu keys not found"); return; }
-        menu = new OverlayMenu(testLevel, false, 10, now);
-        keyboard.HoldBack = vk => menuKeys.ShouldHoldBack(vk);
-        if (lastTable.StartsWith("VP.")) { KeySender.Tap(menuKeys.Pause); paused = true; }
-        overlay.Show(MenuText(menu));
-        Say($"MENU   opened (table paused: {paused}). Try flippers, magna saves, then Start.");
-    }
-}
-
-void CloseMenuIfDone()
-{
-    lock (menuLock)
-    {
-        if (menu is null || menu.State == MenuState.Open) return;
-        keyboard.HoldBack = null;
-        if (paused) { KeySender.Tap(menuKeys!.Pause); paused = false; }
-        overlay.Hide();
-        Say($"MENU   closed: {menu.State}. Did the flippers/magna/start stay still in VPX? Did you see the box?");
-        menu = null;
-    }
-}
 
 var joystick = new JoystickReader();
 joystick.Button += (id, button, down) =>
 {
-    var now = Environment.TickCount64;
-    var actions = down ? gestures.Down(InputId.Joy(button), now) : gestures.Up(InputId.Joy(button), now);
-    if (actions.Contains(CabAction.OpenMenu)) OpenOrCancelMenu(now);
     if (down) Say($"PRESS  joystick {id} button {button,2}  -> {Clash(InputId.Joy(button))}");
 };
 
 keyboard.Key += (vk, down) =>
 {
-    lock (menuLock)
-    {
-        if (menu is not null && menuKeys?.ToCommand(vk) is MenuCommand cmd)
-        {
-            if (down)
-            {
-                menu.Handle(cmd, Environment.TickCount64);
-                overlay.Show(MenuText(menu));
-                Say($"MENU   {cmd} (key 0x{vk:X2} held back from VPX)");
-            }
-            return;
-        }
-    }
     if (down) Say($"PRESS  key 0x{vk:X2} {KeyName(vk),-12} -> {Clash(InputId.Key(vk))}");
 };
 keyboard.Start();
 
-Say("Watching. Press cabinet buttons, launch a table, then HOLD Volume Up 1 second for the menu test.");
+Say("Watching. Press cabinet buttons, launch a table.");
 
 var nextTableCheck = DateTime.MinValue;
 while (true)
 {
     joystick.Poll();
-    var tickNow = Environment.TickCount64;
-    if (gestures.Tick(tickNow).Contains(CabAction.OpenMenu)) OpenOrCancelMenu(tickNow);
-    lock (menuLock) menu?.Tick(tickNow);
-    CloseMenuIfDone();
     if (DateTime.Now >= nextTableCheck)
     {
         nextTableCheck = DateTime.Now.AddSeconds(2);

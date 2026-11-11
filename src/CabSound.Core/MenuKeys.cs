@@ -23,7 +23,7 @@ public sealed record MenuKeys(int LeftFlipper, int RightFlipper, int LeftMagna, 
         vk == RightFlipper ? MenuCommand.Down :
         vk == LeftMagna ? MenuCommand.Decrease :
         vk == RightMagna ? MenuCommand.Increase :
-        vk == Start ? MenuCommand.Save :
+        vk == Start ? MenuCommand.Close :
         null;
 
     public bool ShouldHoldBack(int vk) => ToCommand(vk) is not null;

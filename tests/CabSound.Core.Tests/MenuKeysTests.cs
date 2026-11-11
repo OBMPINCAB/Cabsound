@@ -26,7 +26,7 @@ public class MenuKeysTests
     [InlineData(0xA1, MenuCommand.Down)]
     [InlineData(0xA2, MenuCommand.Decrease)]
     [InlineData(0xA3, MenuCommand.Increase)]
-    [InlineData(0x78, MenuCommand.Save)]
+    [InlineData(0x78, MenuCommand.Close)]
     public void ToCommand_MapsCabinetButtons(int vk, MenuCommand expected)
     {
         Assert.Equal(expected, Real().ToCommand(vk));

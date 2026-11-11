@@ -5,117 +5,171 @@ namespace CabSound.Core.Tests;
 
 public class OverlayMenuTests
 {
-    private static readonly TableLevel Start = new("VP.Fish Tales", 50, 71, -10, 10, 10, SubDb: 0);
+    private static OverlayMenu Open() => new(nowMs: 0);
 
-    private static OverlayMenu Open() => new(Start, nightMode: false, ssfLimitDb: 10, nowMs: 0);
-
-    [Fact]
-    public void Opens_OnTableVolume()
+    private static OverlayMenu OnDisplayPage()
     {
-        Assert.Equal(MenuItem.Table, Open().Selected);
+        var m = Open();
+        m.Handle(MenuCommand.Up, 1);        // wraps to Display
+        m.Handle(MenuCommand.Increase, 2);  // opens Display page
+        return m;
+    }
+
+    private static void Select(OverlayMenu m, MenuRow row, ref long now)
+    {
+        while (m.Selected != row) m.Handle(MenuCommand.Down, now++);
     }
 
     [Fact]
-    public void Flippers_MoveAndWrapAround()
+    public void Opens_OnTableVolume_MainPage()
     {
         var m = Open();
 
-        m.Handle(MenuCommand.Down, 10);
-        Assert.Equal(MenuItem.Backglass, m.Selected);
-
-        m.Handle(MenuCommand.Up, 20);
-        m.Handle(MenuCommand.Up, 30);
-        Assert.Equal(MenuItem.NightMode, m.Selected);
+        Assert.Equal(MenuPage.Main, m.Page);
+        Assert.Equal(MenuRow.TableVolume, m.Selected);
+        Assert.Equal(OverlayKind.Popup, m.EditingWindow);
+        Assert.False(m.IsClosed);
     }
 
     [Fact]
-    public void MagnaSaves_ChangeSelectedItemLive()
+    public void Rows_ListEachPageInOrder()
     {
-        var m = Open();
-
-        m.Handle(MenuCommand.Increase, 10);
-        Assert.Equal(52, m.Level.Volume);
-
-        m.Handle(MenuCommand.Down, 20);       // Backbox
-        m.Handle(MenuCommand.Decrease, 30);
-        Assert.Equal(-10, m.Level.BackglassDb); // already at limit
-
-        m.Handle(MenuCommand.Down, 40);       // Front
-        m.Handle(MenuCommand.Decrease, 50);
-        Assert.Equal(9, m.Level.FrontDb);
+        Assert.Equal(
+            [MenuRow.TableVolume, MenuRow.Backbox, MenuRow.FrontExciters, MenuRow.RearExciters,
+             MenuRow.GlobalVolume, MenuRow.NightMode, MenuRow.Reset, MenuRow.Display],
+            OverlayMenu.Rows(MenuPage.Main));
+        Assert.Equal(
+            [MenuRow.Window, MenuRow.Rotation, MenuRow.Position, MenuRow.NudgeAlong, MenuRow.NudgeToward,
+             MenuRow.Size, MenuRow.Opacity, MenuRow.Monitor, MenuRow.Back],
+            OverlayMenu.Rows(MenuPage.Display));
     }
 
     [Fact]
-    public void Rear_And_Sub_AreAdjustable()
+    public void Flippers_MoveAndWrap()
     {
         var m = Open();
-        m.Handle(MenuCommand.Down, 1); m.Handle(MenuCommand.Down, 2); m.Handle(MenuCommand.Down, 3); // Rear
-        m.Handle(MenuCommand.Decrease, 4);
-        m.Handle(MenuCommand.Down, 5);                                                               // Sub
-        m.Handle(MenuCommand.Increase, 6);
 
-        Assert.Equal(9, m.Level.RearDb);
-        Assert.Equal(1, m.Level.SubDb);
+        m.Handle(MenuCommand.Up, 1);
+        Assert.Equal(MenuRow.Display, m.Selected);
+
+        m.Handle(MenuCommand.Down, 2);
+        Assert.Equal(MenuRow.TableVolume, m.Selected);
+
+        m.Handle(MenuCommand.Down, 3);
+        Assert.Equal(MenuRow.Backbox, m.Selected);
     }
 
     [Fact]
-    public void NightMode_TogglesWithEitherMagna()
+    public void Magnas_GiveEffects()
     {
         var m = Open();
-        m.Handle(MenuCommand.Up, 1); // wrap to Night mode
 
-        m.Handle(MenuCommand.Increase, 2);
-        Assert.True(m.NightMode);
-        m.Handle(MenuCommand.Decrease, 3);
-        Assert.False(m.NightMode);
+        Assert.Equal(new MenuEffect(MenuRow.TableVolume, +1, OverlayKind.Popup), m.Handle(MenuCommand.Increase, 1));
+        Assert.Equal(new MenuEffect(MenuRow.TableVolume, -1, OverlayKind.Popup), m.Handle(MenuCommand.Decrease, 2));
     }
 
     [Fact]
-    public void Start_SavesAndCloses()
+    public void DisplayRow_OpensDisplayPage_BackReturns()
     {
         var m = Open();
-        m.Handle(MenuCommand.Increase, 10);
+        m.Handle(MenuCommand.Up, 1);
 
-        m.Handle(MenuCommand.Save, 20);
+        Assert.Null(m.Handle(MenuCommand.Decrease, 2));
+        Assert.Equal(MenuPage.Display, m.Page);
+        Assert.Equal(MenuRow.Window, m.Selected);
 
-        Assert.Equal(MenuState.Saved, m.State);
-        Assert.Equal(52, m.Level.Volume);
+        m.Handle(MenuCommand.Up, 3);
+        Assert.Equal(MenuRow.Back, m.Selected);
+        Assert.Null(m.Handle(MenuCommand.Increase, 4));
+        Assert.Equal(MenuPage.Main, m.Page);
+        Assert.Equal(MenuRow.Display, m.Selected);
     }
 
     [Fact]
-    public void Cancel_RestoresOriginal()
+    public void WindowRow_TogglesEditingWindow_EffectsCarryIt()
     {
-        var m = Open();
-        m.Handle(MenuCommand.Increase, 10);
+        var m = OnDisplayPage();
+        long now = 10;
 
-        m.Handle(MenuCommand.Cancel, 20);
+        Assert.Null(m.Handle(MenuCommand.Increase, now++));
+        Assert.Equal(OverlayKind.Menu, m.EditingWindow);
 
-        Assert.Equal(MenuState.Cancelled, m.State);
-        Assert.Equal(Start, m.Level);
+        Select(m, MenuRow.Rotation, ref now);
+        Assert.Equal(new MenuEffect(MenuRow.Rotation, +1, OverlayKind.Menu), m.Handle(MenuCommand.Increase, now++));
+
+        Select(m, MenuRow.Window, ref now);
+        m.Handle(MenuCommand.Decrease, now);
+        Assert.Equal(OverlayKind.Popup, m.EditingWindow);
     }
 
     [Fact]
-    public void NoInputFor15Seconds_CancelsAndRestores()
+    public void Reset_NeedsTwoPresses_Within3s()
     {
         var m = Open();
+        long now = 0;
+        Select(m, MenuRow.Reset, ref now);
+
+        Assert.Null(m.Handle(MenuCommand.Increase, 1000));
+        Assert.True(m.ResetArmed);
+        Assert.Equal(new MenuEffect(MenuRow.Reset, +1, OverlayKind.Popup), m.Handle(MenuCommand.Decrease, 3000));
+        Assert.False(m.ResetArmed);
+    }
+
+    [Fact]
+    public void Reset_Disarms_AfterMoveOrTimeout()
+    {
+        var m = Open();
+        long now = 0;
+        Select(m, MenuRow.Reset, ref now);
+
         m.Handle(MenuCommand.Increase, 1000);
+        m.Handle(MenuCommand.Down, 1100);
+        Assert.False(m.ResetArmed);
 
-        m.Tick(15_999);
-        Assert.Equal(MenuState.Open, m.State);
+        m.Handle(MenuCommand.Up, 1200);
+        m.Handle(MenuCommand.Increase, 1300);
+        Assert.True(m.ResetArmed);
+        m.Tick(4301);
+        Assert.False(m.ResetArmed);
 
-        m.Tick(16_000);
-        Assert.Equal(MenuState.Cancelled, m.State);
-        Assert.Equal(Start, m.Level);
+        m.Handle(MenuCommand.Increase, 4302);
+        Assert.True(m.ResetArmed);
+        // Pressing after more than 3 s only arms again; it does not reset.
+        Assert.Null(m.Handle(MenuCommand.Increase, 7303));
+        Assert.True(m.ResetArmed);
     }
 
     [Fact]
-    public void AfterClosing_InputIsIgnored()
+    public void Close_ClosesAndIgnoresLaterInput()
     {
         var m = Open();
-        m.Handle(MenuCommand.Save, 10);
 
-        m.Handle(MenuCommand.Increase, 20);
+        Assert.Null(m.Handle(MenuCommand.Close, 1));
+        Assert.True(m.IsClosed);
+        Assert.Null(m.Handle(MenuCommand.Increase, 2));
+        Assert.Equal(MenuRow.TableVolume, m.Selected);
+    }
 
-        Assert.Equal(50, m.Level.Volume);
+    [Fact]
+    public void Idle15s_Closes()
+    {
+        var m = Open();
+
+        m.Tick(14_999);
+        Assert.False(m.IsClosed);
+        m.Tick(15_000);
+        Assert.True(m.IsClosed);
+    }
+
+    [Fact]
+    public void Input_RestartsIdleTimer_AndLateInputCloses()
+    {
+        var m = Open();
+        m.Handle(MenuCommand.Down, 10_000);
+        m.Tick(24_999);
+        Assert.False(m.IsClosed);
+
+        Assert.Null(m.Handle(MenuCommand.Increase, 40_000));
+        Assert.True(m.IsClosed);
     }
 }
