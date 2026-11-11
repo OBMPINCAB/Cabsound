@@ -26,6 +26,7 @@ public sealed class CabSoundApp
     {
         _pinVolExe = pinVolExe;
         _popup = new Popup(data.Overlays!.Popup);
+        _popup.ShowHint(data.Overlays.ShowHint);
         _menuWindow = new MenuWindow(data.Overlays.Menu);
         _previewTimer.Tick += (_, _) => EndPreview();
         _engine = new CabSoundEngine(data, new EngineOutput(data.DeviceId, data.DeviceName, _popup, Warn));
@@ -55,6 +56,7 @@ public sealed class CabSoundApp
         {
             _state = s;
             _popup.Place(s.Overlays.Popup);
+            _popup.ShowHint(s.Overlays.ShowHint);
             _menuWindow.Place(s.Overlays.Menu);
             if (_menu is not null) _menuWindow.Show(_menu, s);
             SyncSample();

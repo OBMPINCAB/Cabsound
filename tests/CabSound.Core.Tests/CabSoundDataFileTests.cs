@@ -197,4 +197,27 @@ public sealed class CabSoundDataFileTests : IDisposable
         Assert.Equal(sound, loaded.Sound);
         Assert.Equal(table, Assert.Single(loaded.Tables));
     }
+
+    [Fact]
+    public void Load_OverlaysSavedBeforeTheHintSetting_HintIsOn()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var placement = """{"Monitor":null,"Rotation":270,"Position":"LockdownBar","Along":0,"Toward":0,"Width":400,"Height":120}""";
+        File.WriteAllText(path,
+            """{"Calibration":{"Backglass":0,"Rear":0,"Front":0,"Sub":0},"SubConnected":false,"SsfLimitDb":10,"Tables":[],"Overlays":{"Popup":"""
+            + placement + ""","Menu":""" + placement + "}}");
+
+        Assert.True(CabSoundDataFile.Load(path).Overlays!.ShowHint);
+    }
+
+    [Fact]
+    public void SaveLoad_KeepsTheHintSwitchedOff()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var p = new OverlayPlacement(null, 0, OverlayPosition.Middle, 0, 0, 400, 120);
+
+        CabSoundDataFile.Save(path, Sample() with { Overlays = new OverlaySettings(p, p, ShowHint: false) });
+
+        Assert.False(CabSoundDataFile.Load(path).Overlays!.ShowHint);
+    }
 }

@@ -494,4 +494,49 @@ public class CabSoundEngineWindowTests
         Assert.Equal(new SoundSettings(), engine.State.Sound);
         Assert.DoesNotContain("Copy:", output.Includes[^1]);
     }
+
+    // --- Shortcut hint on the pop-up ---
+
+    [Fact]
+    public void ShowHint_IsOnByDefault()
+    {
+        var (engine, _) = OnTableA();
+
+        Assert.True(engine.State.Overlays.ShowHint);
+    }
+
+    [Fact]
+    public void SetShowHint_Off_SavesAndShowsInState_WithoutRewritingTheSoundFile()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetShowHint(false, 0);
+        engine.Tick(2000);
+
+        Assert.False(engine.State.Overlays.ShowHint);
+        Assert.False(Assert.Single(output.Saves).Overlays!.ShowHint);
+        Assert.Empty(output.Includes);
+    }
+
+    [Fact]
+    public void SetShowHint_Same_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetShowHint(true, 0);
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
+
+    [Fact]
+    public void SetOverlay_KeepsTheHintSetting()
+    {
+        var (engine, _) = OnTableA();
+        engine.SetShowHint(false, 0);
+
+        engine.SetOverlay(OverlayKind.Popup, engine.State.Overlays.Popup with { Along = 30 }, 0);
+
+        Assert.False(engine.State.Overlays.ShowHint);
+    }
 }

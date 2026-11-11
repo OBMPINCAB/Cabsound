@@ -23,7 +23,7 @@ public sealed class MenuWindow : Window
         OverlayWindow.Prepare(this);
 
         var footer = Text(20);
-        footer.Text = "Flippers: move · Magna: change · Start: close";
+        footer.Text = "Flippers: move · Magna: change · Start or Vol Up: close";
         footer.Foreground = Brushes.LightGray;
         footer.HorizontalAlignment = HorizontalAlignment.Center;
         _header.HorizontalAlignment = HorizontalAlignment.Center;

@@ -20,8 +20,11 @@ public enum OverlayKind { Popup, Menu }
 /// </summary>
 public sealed record OverlayPlacement(string? Monitor, int Rotation, OverlayPosition Position, int Along, int Toward, int Width, int Height, int SizePercent = 100, int OpacityPercent = 80);
 
-/// <summary>Placement of both overlays, saved in CabSound.json.</summary>
-public sealed record OverlaySettings(OverlayPlacement Popup, OverlayPlacement Menu)
+/// <summary>
+/// Placement of both overlays, saved in CabSound.json. ShowHint = the pop-up's small line that says
+/// how to open the full menu (on unless switched off; files saved before it existed load as on).
+/// </summary>
+public sealed record OverlaySettings(OverlayPlacement Popup, OverlayPlacement Menu, bool ShowHint = true)
 {
     public OverlayPlacement Get(OverlayKind k) => k == OverlayKind.Popup ? Popup : Menu;
 

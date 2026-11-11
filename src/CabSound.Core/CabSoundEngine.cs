@@ -185,6 +185,15 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _writes.DataChanged(nowMs);
     }
 
+    /// <summary>The pop-up's shortcut hint line on or off; nothing happens when it is unchanged.</summary>
+    public void SetShowHint(bool show, long nowMs)
+    {
+        var current = data.Overlays ?? OverlayLayout.Defaults([]);
+        if (current.ShowHint == show) return;
+        data = data with { Overlays = current with { ShowHint = show } };
+        _writes.DataChanged(nowMs);
+    }
+
     public EngineState State
     {
         get

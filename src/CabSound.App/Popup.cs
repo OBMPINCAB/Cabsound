@@ -16,7 +16,10 @@ public sealed class Popup : Window
 {
     private OverlayPlacement _placement;
     private readonly Border _box;
-    private readonly TextBlock _table = Text(16), _group = Text(22), _value = Text(44);
+    private readonly TextBlock _table = Text(16), _group = Text(22), _value = Text(44), _hint = Text(13);
+
+    /// <summary>The pop-up's shortcut line: how to get from the quick levels to everything else.</summary>
+    public const string MenuHint = "Magna + Vol Up: full menu";
     private readonly DispatcherTimer _hide = new() { Interval = TimeSpan.FromSeconds(2) };
     private const double BarWidth = 260;
     private readonly ScaleTransform _barScale = new(0, 1);
@@ -46,6 +49,10 @@ public sealed class Popup : Window
                 _bar,
             },
         });
+        _hint.Text = MenuHint;
+        _hint.Foreground = Brushes.LightGray;
+        _hint.Margin = new Thickness(0, 6, 0, 0);
+        panel.Children.Add(_hint);
         // Content is laid out at the base box size (100 %); the Viewbox scales it to the window
         _box = new Border
         {
@@ -98,6 +105,9 @@ public sealed class Popup : Window
         _barScale.ScaleX = 0.5;
         OverlayWindow.ShowAt(this, _placement);
     }
+
+    /// <summary>Shows or removes the shortcut hint line (Display tab setting). UI thread.</summary>
+    public void ShowHint(bool show) => _hint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>New placement (rotation, size, opacity, position); a visible pop-up moves at once. UI thread.</summary>
     public void Place(OverlayPlacement p)

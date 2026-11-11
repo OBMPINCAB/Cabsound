@@ -24,6 +24,7 @@ public sealed class DisplayView : StackPanel
     private readonly ComboBox _position = Combo(PositionNames);
     private readonly Slider _along = Track(-1000, 1000), _toward = Track(-1000, 1000), _size = Track(50, 200), _opacity = Track(30, 100);
     private readonly Dictionary<Slider, TextBlock> _values = [];
+    private readonly CheckBox _hint = new() { Content = $"Show the shortcut hint on the pop-up (\"{Popup.MenuHint}\")", Margin = new Thickness(0, 16, 0, 0) };
     private IReadOnlyList<MonitorInfo> _monitors = [];
     private OverlayPlacement? _current;   // what the engine has, plus edits not yet echoed back
     private bool _showing;
@@ -51,6 +52,13 @@ public sealed class DisplayView : StackPanel
         var preview5s = new Button { Content = "Preview", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(16, 4, 16, 4), Margin = new Thickness(0, 12, 0, 0) };
         preview5s.Click += (_, _) => _preview(Kind);
         Children.Add(preview5s);
+        _hint.Click += (_, _) =>
+        {
+            if (_showing) return;
+            var on = _hint.IsChecked == true;
+            _workers.Run((e, now) => e.SetShowHint(on, now));
+        };
+        Children.Add(_hint);
 
         _window.SelectedIndex = 0; // Pop-up; set before the handler is wired, so nothing is sent
         _window.SelectionChanged += (_, _) => { if (!_showing) { _current = null; Refresh(); } };
@@ -98,6 +106,7 @@ public sealed class DisplayView : StackPanel
             Show(_toward, p.Toward);
             Show(_size, p.SizePercent);
             Show(_opacity, p.OpacityPercent);
+            _hint.IsChecked = _state.Overlays.ShowHint;
         }
         finally { _showing = false; }
     }
