@@ -1,14 +1,15 @@
 namespace CabSound.Core;
 
 /// <summary>
-/// Groups rapid changes into one write: the include file is due a short delay after the last
+/// Groups rapid changes into one write: the include file is due a short delay after the first pending
 /// change (Equalizer APO reloads it while it changes), the data file a longer delay after.
 /// </summary>
 public sealed class WriteScheduler(int includeDelayMs = 300, int dataDelayMs = 2000)
 {
     private long? _includeDue, _dataDue;
 
-    public void IncludeChanged(long nowMs) => _includeDue = nowMs + includeDelayMs;
+    /// <summary>Due a short delay after the first pending change, so a held key keeps writing.</summary>
+    public void IncludeChanged(long nowMs) => _includeDue ??= nowMs + includeDelayMs;
 
     public void DataChanged(long nowMs) => _dataDue = nowMs + dataDelayMs;
 

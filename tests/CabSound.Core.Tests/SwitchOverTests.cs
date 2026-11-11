@@ -62,4 +62,16 @@ public sealed class SwitchOverTests : IDisposable
 
         Assert.Equal(EqApoConfigSwitcher.UsePinVol(cabText), File.ReadAllText(Config));
     }
+
+    [Fact]
+    public void RollBack_KeepsEditsMadeWhileCabSoundWasActive()
+    {
+        // 2026-11-10: the jack-swap line added after take-over was lost when the old backup was restored
+        var data = SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults());
+        File.AppendAllText(Config, "Copy: SL=RL SR=RR RL=SL RR=SR\r\n");
+
+        SwitchOver.RollBack(Config, data);
+
+        Assert.Equal(RealConfig + "Copy: SL=RL SR=RR RL=SL RR=SR\r\n", File.ReadAllText(Config));
+    }
 }

@@ -109,6 +109,12 @@
 - **J. Tune with Claude** report export. EQ presets if still wanted.
 
 ## Decisions
+- **Owner 2026-11-11 (review follow-up), build order:** config.txt fixes (done) → CabSound owns its Equalizer APO files → phone-meter calibration wizard → profiles/presets → per-table preset button.
+  - Levels = calibration (measured) + profile (taste) + table offset − headroom.
+  - "Forward / balance" is **adjustable per table** (Backbox ↔ Playfield, Front ↔ Rear), not only a cabinet-wide choice.
+  - Per table: preset + small offsets, **and the crossover (low cut) may differ per table**. So the per-table file CabSound writes must hold the low-cut filters as well as the levels (not a fixed cabinet-only filter file).
+  - Meter app runs on an **Android** phone; readings are typed in.
+  - Flipper sounds spread over front and rear exciters: not solved, parked; owner may try VPX 10.8.1 after the app is built.
 - CabSound keeps its data (tables, settings, backups, test results) **next to the `.exe`**, PinVol style. So it must be installed in a writable folder (e.g. `C:\vPinball\CabSound`), not Program Files.
 
 ## Verification

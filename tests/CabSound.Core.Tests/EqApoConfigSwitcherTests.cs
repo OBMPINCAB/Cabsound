@@ -55,6 +55,40 @@ public class EqApoConfigSwitcherTests
         Assert.EndsWith("Channel: all\r\nInclude: CabSoundSSF.txt\r\n", result);
     }
 
+    // The level file names logical channels (SL SR = front exciters), so a Side/Rear jack swap must come after it
+    private const string Swap = "Copy: L_TMP=SL R_TMP=SR SL=RL SR=RR RL=L_TMP RR=R_TMP";
+    private const string SwapAbove = "Channel: all\r\nPreamp: -2 dB\r\n" + Swap +
+        "\r\nChannel: SL SR RL RR\r\nFilter: ON HP Fc 90 Hz\r\nChannel: all\r\nInclude: PinVolSSF.txt";
+
+    [Fact]
+    public void UseCabSound_MovesAJackSwapFromAboveTheIncludeToBelowIt()
+    {
+        var result = EqApoConfigSwitcher.UseCabSound(SwapAbove);
+
+        var active = result.Split("\r\n").Where(l => !l.StartsWith('#')).ToList();
+        Assert.Single(active, l => l == Swap);
+        Assert.True(active.IndexOf(Swap) > active.IndexOf("Include: CabSoundSSF.txt"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\r\n")]
+    public void UsePinVol_PutsAMovedJackSwapBackExactly(string ending)
+    {
+        var cab = EqApoConfigSwitcher.UseCabSound(SwapAbove + ending);
+
+        Assert.Equal(SwapAbove + ending, EqApoConfigSwitcher.UsePinVol(cab));
+        Assert.Equal(cab, EqApoConfigSwitcher.UseCabSound(cab));
+    }
+
+    [Fact]
+    public void UseCabSound_LeavesAJackSwapBelowTheIncludeAndOtherCopyLinesAlone()
+    {
+        var config = "Copy: SUB=0.5*L+0.5*R\r\nInclude: PinVolSSF.txt\r\nCopy: SL=RL SR=RR RL=SL RR=SR\r\n";
+
+        Assert.Equal(config.Replace("PinVolSSF", "CabSoundSSF"), EqApoConfigSwitcher.UseCabSound(config));
+    }
+
     [Theory]
     [InlineData("Include: PinVolSSF.txt", "PinVol")]
     [InlineData("Include: CabSoundSSF.txt", "CabSound")]

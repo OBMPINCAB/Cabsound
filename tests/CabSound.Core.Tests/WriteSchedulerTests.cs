@@ -6,15 +6,30 @@ namespace CabSound.Core.Tests;
 public class WriteSchedulerTests
 {
     [Fact]
-    public void Include_DueAfterDelayFromLastChange()
+    public void Include_RapidChangesAreOneWrite_DueAfterDelayFromTheFirst()
     {
         var s = new WriteScheduler();
         s.IncludeChanged(0);
         s.IncludeChanged(200);
 
-        Assert.False(s.Due(400).Include);
-        Assert.True(s.Due(500).Include);
+        Assert.False(s.Due(299).Include);
+        Assert.True(s.Due(300).Include);
         Assert.False(s.Due(600).Include);
+    }
+
+    [Fact]
+    public void Include_KeepsWritingWhileAKeyIsHeld()
+    {
+        // Hold-to-repeat changes the level every 100 ms: the sound must follow, not wait for the release
+        var s = new WriteScheduler();
+        var writes = 0;
+        for (var now = 0; now <= 1000; now += 20)
+        {
+            if (now % 100 == 0) s.IncludeChanged(now);
+            if (s.Due(now).Include) writes++;
+        }
+
+        Assert.True(writes >= 2, $"only {writes} writes in 1 s"); // was 0 until the key was released
     }
 
     [Fact]
