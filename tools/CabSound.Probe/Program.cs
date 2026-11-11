@@ -5,16 +5,19 @@ using Binding = CabSound.Core.Binding;
 // CabSound Probe: checks everything step 3 touches. Changes nothing.
 // "tone ..." runs the bass routing test tone instead (see ToneTest.cs).
 if (args is ["tone", ..] or ["clicks", ..] or ["voice", ..]) return ToneTest.Run(args);
-if (args is ["device"])
+// "device [name]" / "eqapo [name]": name = part of the card's name (default "USB"; a driver can rename the card)
+if (args is ["device", ..])
 {
-    var d = AudioDevice.Find(null, "USB Sound Device");
-    Console.WriteLine(d is null ? "USB Sound Device: NOT FOUND" : $"Found: {d.FriendlyName}\nID: {d.ID}");
+    var hint = args.Length > 1 ? args[1] : "USB";
+    var d = AudioDevice.Find(null, hint);
+    Console.WriteLine(d is null ? $"Sound card '{hint}': NOT FOUND" : $"Found: {d.FriendlyName}\nID: {d.ID}\nDriver: {AudioDevice.Driver(d) ?? "unknown"}");
     return d is null ? 1 : 0;
 }
-if (args is ["eqapo"])
+if (args is ["eqapo", ..])
 {
-    var d = AudioDevice.Find(null, "USB Sound Device");
-    Console.WriteLine(d is null ? "USB Sound Device: NOT FOUND" : $"Equalizer APO on {d.FriendlyName}: {EqApoCheck.Status(d.ID)}");
+    var hint = args.Length > 1 ? args[1] : "USB";
+    var d = AudioDevice.Find(null, hint);
+    Console.WriteLine(d is null ? $"Sound card '{hint}': NOT FOUND" : $"Equalizer APO on {d.FriendlyName}: {EqApoCheck.Status(d.ID)}");
     return 0;
 }
 

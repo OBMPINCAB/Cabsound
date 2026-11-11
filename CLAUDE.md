@@ -14,7 +14,7 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 371 passed, 0 failed.
+  Last result: 385 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
@@ -44,7 +44,11 @@ for where the last session stopped.
   App\backups\config.txt.20261110-182640-before-swap.bak). If a future update undoes the
   driver change, remove that line. Owner confirmed with the voice check. **From the 2026-11-11 build on,
   the swap is the "Side and Rear jacks swapped" setting on the Sound tab (CabSound writes the Copy line
-  last in CabSound.txt); "Back to PinVol" is gone, the pre-take-over config.txt is kept in App\backups.** Tones/chimes by ear were unreliable (the
+  last in CabSound.txt); "Back to PinVol" is gone, the pre-take-over config.txt is kept in App\backups.**
+  **2026-11-11 08:22: C-Media vendor driver (`USBMULCD` 10.0.8.2167, panel `Cm106eye.exe`) replaced usbaudio.sys.**
+  Card is now "Speakers (USB Multi-Channel Audio Device)", new endpoint ID; Equalizer APO active on it. Panel must stay:
+  8 CH, 7.1 Speakers, 48 kHz, no DSP effect (Virtual Speaker Shifter / Xear off). Whether the jack swap is still
+  needed with this driver is NOT confirmed (voice check pending; see HANDOFF.md). Tones/chimes by ear were unreliable (the
   playfield rings); use the Probe `voice` check for channel tests.
 - PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
   Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,

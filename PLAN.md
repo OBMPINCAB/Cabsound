@@ -12,6 +12,15 @@
 - Next: build order step D below.
 - **2026-11-11:** "CabSound owns its Equalizer APO files" built on `step-f/menu` (358 tests), awaiting cabinet checks (HANDOFF.md). Spec/plan: `docs/superpowers/*/2026-11-11-own-eqapo-files*`.
 
+- **2026-11-11 (later): sound-card driver changed** (C-Media vendor driver; card renamed, new ID). Built: start-up
+  asks for the card when the saved one is gone; driver remembered, "run the voice check" message when it changes
+  (385 tests). Plan changes from this:
+  - **Moved up, before the calibration wizard:** voice channel check inside the app (Sound tab, next to the jack-swap
+    box) and a sound-card picker on the Sound tab. Was part of step I.
+  - **Calibration wizard waits** until the driver is settled (vendor driver may have other output levels / its own mixer).
+  - **No front end for the C-Media panel.** Its correct settings are recorded in CLAUDE.md; the "Tune with Claude"
+    report includes the driver name and version.
+
 ## Tech
 - .NET 10, **WPF with built-in Fluent theme** (dark by default, no extra packages).
 - Core logic in `CabSound.Core` (TDD, tests first). Windows-only pieces in `CabSound.Platform`. UI in `CabSound.App`.

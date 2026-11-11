@@ -7,8 +7,8 @@ using Forms = System.Windows.Forms;
 namespace CabSound.App;
 
 /// <summary>
-/// Start-up: load data → close PinVol (asked) → first-run import → find the USB card →
-/// check Equalizer APO → take over config.txt (with a preview) → start running. Returns null when CabSound should exit.
+/// Start-up: load data → close PinVol (asked) → first-run import → find the USB card (or ask) →
+/// warn if its driver changed → check Equalizer APO → take over config.txt (with a preview) → start running. Returns null when CabSound should exit.
 /// </summary>
 public static class StartupFlow
 {
@@ -68,10 +68,36 @@ public static class StartupFlow
             Log.Write("Overlay placement saved (migrated from PinVol's pop-up box)");
         }
 
-        // 4. The USB card (by ID, or by name if Windows renumbered it)
+        // 4. The USB card (by ID, or by name if Windows renumbered it; the owner picks it if both fail,
+        //    e.g. after a new driver renamed it)
+        var savedId = data.DeviceId;
         var device = AudioDevice.Find(data.DeviceId, data.DeviceName);
-        if (device is not null && device.ID != data.DeviceId) data = data with { DeviceId = device.ID };
+        if (device is null && SoundCardDialog.Pick(data.DeviceName, AudioDevice.Outputs()) is { } picked)
+        {
+            Log.Write($"Sound card '{data.DeviceName}' not found; owner picked '{picked.Name}'");
+            data = data with { DeviceId = picked.Id, DeviceName = SoundCardChoice.NameHint(picked.Name) };
+            device = AudioDevice.Find(data.DeviceId, data.DeviceName);
+        }
         Log.Write(device is null ? $"Sound card '{data.DeviceName}' not found" : $"Sound card: {device.FriendlyName}");
+
+        // 4b. A new driver or another output can move the Side and Rear jacks: tell the owner to check
+        if (device is not null)
+        {
+            var driver = AudioDevice.Driver(device);
+            Log.Write($"Sound card driver: {driver ?? "unknown"}");
+            var advice = ChannelCheckAdvice.For(data.DeviceDriver, driver, cardChanged: savedId is not null && savedId != device.ID);
+            var seen = data with { DeviceId = device.ID, DeviceDriver = driver ?? data.DeviceDriver };
+            if (seen != data)
+            {
+                data = seen;
+                CabSoundDataFile.Save(Paths.DataFile, data);
+            }
+            if (advice is not null)
+            {
+                Log.Write("Channel check advised (driver or sound card changed)");
+                Message(advice, Forms.MessageBoxIcon.Warning);
+            }
+        }
 
         // 5. Equalizer APO installed / on the card? (can't check the card if it wasn't found)
         EqApoStatus? apo = device is null

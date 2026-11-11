@@ -12,6 +12,7 @@ public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Ro
 /// <summary>
 /// Everything CabSound remembers: cabinet calibration, settings and per-table offsets.
 /// DeviceId/DeviceName pick the USB card (ID first, name if the ID changed).
+/// DeviceDriver = the card's driver at the last start (null until first seen); a change means "check the channels".
 /// SwitchOverBackup = config.txt as it was before CabSound took over (kept; going back is done by hand).
 /// VolumeStep = table volume change per press (1 precise ... 5 fast).
 /// SsfLimitDb = how far a table can cut a group; SsfBoostLimitDb = how far it can boost one
@@ -35,7 +36,8 @@ public sealed record CabSoundData(
     int GlobalVolume = 100,
     int NightVolume = 100,
     OverlaySettings? Overlays = null,
-    SoundSettings? Sound = null)
+    SoundSettings? Sound = null,
+    string? DeviceDriver = null)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 

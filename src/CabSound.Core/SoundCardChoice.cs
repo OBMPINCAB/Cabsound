@@ -15,4 +15,19 @@ public static class SoundCardChoice
         var speakers = matches.Where(d => d.Name.StartsWith("Speakers", StringComparison.OrdinalIgnoreCase)).Select(d => d.Id);
         return speakers.FirstOrDefault() ?? matches.Select(d => d.Id).FirstOrDefault();
     }
+
+    /// <summary>
+    /// The name to remember for an output the owner picked: the card's name without the output
+    /// ("Speakers (...)") and without Windows' port number ("3- "), so it still matches after a renumber.
+    /// </summary>
+    public static string NameHint(string friendlyName)
+    {
+        int open = friendlyName.IndexOf('('), close = friendlyName.LastIndexOf(')');
+        var card = open >= 0 && close > open ? friendlyName[(open + 1)..close] : friendlyName;
+        card = card.Trim();
+
+        var dash = card.IndexOf('-');
+        var numbered = dash > 0 && card[..dash].All(char.IsDigit);
+        return numbered ? card[(dash + 1)..].Trim() : card;
+    }
 }
