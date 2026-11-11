@@ -24,6 +24,16 @@ public class ButtonPressesTests
     }
 
     [Fact]
+    public void OpenMenu_DoesNotRepeat()
+    {
+        var p = Presses();
+
+        p.Down(Ctrl, 0);
+        Assert.Equal([CabAction.OpenMenu], p.Down(InputId.Key(0xAF), 10));
+        Assert.Empty(p.Tick(1000));
+    }
+
+    [Fact]
     public void KeyboardAutoRepeat_DoesNotFireExtraActions()
     {
         var p = Presses();

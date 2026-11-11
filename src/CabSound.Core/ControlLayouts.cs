@@ -28,6 +28,7 @@ public static class ControlLayouts
         .. Ctrl(CabAction.GlobalUp, VkF9),
         .. Ctrl(CabAction.GlobalDown, VkF8),
         .. Ctrl(CabAction.NightMode, VkEnter),
+        .. Ctrl(CabAction.OpenMenu, VkVolumeUp),
     ];
 
     /// <summary>Keys CabSound keeps from Windows, so Windows doesn't change the volume as well.</summary>

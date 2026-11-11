@@ -15,7 +15,7 @@ public sealed class ButtonPresses(IEnumerable<Binding> bindings, int holdMs, Rep
     public IReadOnlyList<CabAction> Down(InputId input, long nowMs)
     {
         var fired = _gestures.Down(input, nowMs);
-        foreach (var a in fired) StartRepeat(input, a, nowMs);
+        foreach (var a in fired.Where(a => a != CabAction.OpenMenu)) StartRepeat(input, a, nowMs);
         return fired;
     }
 
@@ -32,6 +32,7 @@ public sealed class ButtonPresses(IEnumerable<Binding> bindings, int holdMs, Rep
         foreach (var a in _gestures.Tick(nowMs))
         {
             fired.Add(a);
+            if (a == CabAction.OpenMenu) continue;
             foreach (var input in _bindings.First(b => b.Hold && b.Action == a).Inputs) StartRepeat(input, a, nowMs);
         }
         return fired;

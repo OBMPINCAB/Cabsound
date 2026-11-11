@@ -44,18 +44,37 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     {
         switch (action)
         {
-            case CabAction.TableUp: ChangeVolume(+1, nowMs); break;
-            case CabAction.TableDown: ChangeVolume(-1, nowMs); break;
-            case CabAction.BackglassUp: ChangeSsf(SsfGroup.Backglass, +1, nowMs); break;
-            case CabAction.BackglassDown: ChangeSsf(SsfGroup.Backglass, -1, nowMs); break;
+            case CabAction.TableUp: ChangeVolume(+1, nowMs, true); break;
+            case CabAction.TableDown: ChangeVolume(-1, nowMs, true); break;
+            case CabAction.BackglassUp: ChangeSsf(SsfGroup.Backglass, +1, nowMs, true); break;
+            case CabAction.BackglassDown: ChangeSsf(SsfGroup.Backglass, -1, nowMs, true); break;
             // Front exciters (near the player) are SL SR, confirmed by the voice check on the cabinet
-            case CabAction.FrontUp: ChangeSsf(SsfGroup.Front, +1, nowMs); break;
-            case CabAction.FrontDown: ChangeSsf(SsfGroup.Front, -1, nowMs); break;
-            case CabAction.RearUp: ChangeSsf(SsfGroup.Rear, +1, nowMs); break;
-            case CabAction.RearDown: ChangeSsf(SsfGroup.Rear, -1, nowMs); break;
-            case CabAction.GlobalUp: ChangeGlobal(+1, nowMs); break;
-            case CabAction.GlobalDown: ChangeGlobal(-1, nowMs); break;
+            case CabAction.FrontUp: ChangeSsf(SsfGroup.Front, +1, nowMs, true); break;
+            case CabAction.FrontDown: ChangeSsf(SsfGroup.Front, -1, nowMs, true); break;
+            case CabAction.RearUp: ChangeSsf(SsfGroup.Rear, +1, nowMs, true); break;
+            case CabAction.RearDown: ChangeSsf(SsfGroup.Rear, -1, nowMs, true); break;
+            case CabAction.GlobalUp: ChangeGlobal(+1, nowMs, true); break;
+            case CabAction.GlobalDown: ChangeGlobal(-1, nowMs, true); break;
             case CabAction.NightMode: ToggleNightMode(); break;
+        }
+    }
+
+    /// <summary>One on-screen menu change: same as the buttons, but no pop-up (the menu shows the value itself).</summary>
+    public void ApplyMenu(MenuEffect e, IReadOnlyList<MonitorInfo> monitors, long nowMs)
+    {
+        switch (e.Row)
+        {
+            case MenuRow.TableVolume: ChangeVolume(e.Direction, nowMs, false); break;
+            case MenuRow.Backbox: ChangeSsf(SsfGroup.Backglass, e.Direction, nowMs, false); break;
+            case MenuRow.FrontExciters: ChangeSsf(SsfGroup.Front, e.Direction, nowMs, false); break;
+            case MenuRow.RearExciters: ChangeSsf(SsfGroup.Rear, e.Direction, nowMs, false); break;
+            case MenuRow.GlobalVolume: ChangeGlobal(e.Direction, nowMs, false); break;
+            case MenuRow.NightMode: SetNightMode(e.Direction > 0); break;
+            case MenuRow.Reset: Reset(CurrentTable, nowMs); break;
+            default:
+                var overlays = data.Overlays ?? OverlayLayout.Defaults([]);
+                SetOverlay(e.Window, OverlayEditor.Step(overlays.Get(e.Window), e.Row, e.Direction, monitors), nowMs);
+                break;
         }
     }
 
@@ -219,21 +238,21 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _writes.DataChanged(nowMs);
     }
 
-    private void ChangeVolume(int direction, long nowMs)
+    private void ChangeVolume(int direction, long nowMs, bool popup)
     {
         var t = _book.ChangeVolume(CurrentTable, direction * data.VolumeStep);
         ApplyVolume();
-        output.ShowPopup(new PopupInfo(CurrentTable, "Table volume", $"{t.Volume}", false, t.Volume / 100.0));
+        if (popup) output.ShowPopup(new PopupInfo(CurrentTable, "Table volume", $"{t.Volume}", false, t.Volume / 100.0));
         _writes.DataChanged(nowMs);
     }
 
     /// <summary>Global keys change whichever level is active: Night in night mode, else Global.</summary>
-    private void ChangeGlobal(int direction, long nowMs)
+    private void ChangeGlobal(int direction, long nowMs, bool popup)
     {
         var level = Math.Clamp(ActiveGlobal + direction * data.VolumeStep, 0, 100);
         data = NightMode ? data with { NightVolume = level } : data with { GlobalVolume = level };
         ApplyVolume();
-        output.ShowPopup(new PopupInfo(CurrentTable, NightMode ? "Night volume" : "Global volume", $"{level}", false, level / 100.0));
+        if (popup) output.ShowPopup(new PopupInfo(CurrentTable, NightMode ? "Night volume" : "Global volume", $"{level}", false, level / 100.0));
         _writes.DataChanged(nowMs);
     }
 
@@ -250,7 +269,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     private void ApplyVolume() =>
         output.SetVolume((int)Math.Round(_book.Get(CurrentTable).Volume * ActiveGlobal / 100.0, MidpointRounding.AwayFromZero));
 
-    private void ChangeSsf(SsfGroup group, int delta, long nowMs)
+    private void ChangeSsf(SsfGroup group, int delta, long nowMs, bool popup)
     {
         var t = _book.ChangeSsf(CurrentTable, group, delta);
         var (name, value) = group switch
@@ -262,7 +281,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         var (cut, boost) = (data.SsfLimitDb, data.SsfBoostLimitDb);
         var level = Math.Clamp((value + cut) / (double)(cut + boost), 0, 1);
         var atLimit = value <= -cut || value >= boost;
-        output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", atLimit, level));
+        if (popup) output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", atLimit, level));
         _writes.IncludeChanged(nowMs);
         _writes.DataChanged(nowMs);
     }

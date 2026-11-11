@@ -109,6 +109,26 @@ public class ControlLayoutsTests
         }
     }
 
+    [Fact]
+    public void CtrlVolumeUp_OpensMenu()
+    {
+        foreach (var ctrl in new[] { LCtrl, RCtrl })
+        {
+            var d = new GestureDetector(ControlLayouts.PinVolKeys(), 2000);
+            d.Down(ctrl, 0);
+
+            Assert.Equal([CabAction.OpenMenu], d.Down(InputId.Key(0xAF), 10));
+        }
+    }
+
+    [Fact]
+    public void VolumeUpAlone_StillTableUp()
+    {
+        var d = new GestureDetector(ControlLayouts.PinVolKeys(), 2000);
+
+        Assert.Equal([CabAction.TableUp], d.Down(InputId.Key(0xAF), 0));
+    }
+
     [Theory]
     [InlineData(0x49)] // I
     [InlineData(0x47)] // G
