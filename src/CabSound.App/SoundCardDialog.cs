@@ -26,7 +26,8 @@ public sealed class SoundCardDialog : Window
         panel.Children.Add(new TextBlock
         {
             Text = $"CabSound can't find the sound card \"{missingName}\" (a new driver can rename it). " +
-                   "Pick the output the cabinet's amp is connected to. Cancel: CabSound starts, but table volume won't change.",
+                   "Pick the output the cabinet's amp is connected to: normally the one that starts with \"Speakers\", " +
+                   "not \"Digital Output\". Cancel: CabSound starts, but table volume won't change.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12),
         });
         foreach (var (_, name) in outputs) _list.Items.Add(name);
