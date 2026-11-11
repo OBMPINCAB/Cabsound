@@ -23,7 +23,9 @@ public sealed class TablesView : DockPanel
     private readonly LevelSlider _backbox = new("Backbox", decibels: true);
     private readonly LevelSlider _front = new("Front exciters", decibels: true);
     private readonly LevelSlider _rear = new("Rear exciters", decibels: true);
-    private readonly StackPanel _editor = new() { Width = 520, Margin = new Thickness(16, 0, 0, 0), Visibility = Visibility.Hidden };
+    private readonly LowCutPicker _backboxCut = new("Backbox low cut");
+    private readonly LowCutPicker _exciterCut = new("Exciter low cut");
+    private readonly StackPanel _editor =new() { Width = 520, Margin = new Thickness(16, 0, 0, 0), Visibility = Visibility.Hidden };
     private readonly Button _copy = new() { Content = "Copy levels to…" };
     private readonly Button _reset = new() { Content = "Reset selected", Margin = new Thickness(8, 0, 0, 0) };
     private EngineState? _state;
@@ -45,7 +47,7 @@ public sealed class TablesView : DockPanel
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
         buttons.Children.Add(_copy);
         buttons.Children.Add(_reset);
-        foreach (UIElement e in new UIElement[] { _selectedName, _volume, _backbox, _front, _rear }) _editor.Children.Add(e);
+        foreach (UIElement e in new UIElement[] { _selectedName, _volume, _backbox, _front, _rear, _backboxCut, _exciterCut }) _editor.Children.Add(e);
         var right = new StackPanel();
         right.Children.Add(_editor);
         right.Children.Add(buttons);
@@ -68,6 +70,8 @@ public sealed class TablesView : DockPanel
         Edit(_backbox, LevelField.Backglass);
         Edit(_front, LevelField.Front);
         Edit(_rear, LevelField.Rear);
+        _backboxCut.Changed += v => { if (Selected is [var row] && _state is { } s) LowCutPicker.Apply(_workers, s, row.Name, LowCutGroup.Backbox, v); };
+        _exciterCut.Changed += v => { if (Selected is [var row] && _state is { } s) LowCutPicker.Apply(_workers, s, row.Name, LowCutGroup.Exciters, v); };
         _copy.Click += (_, _) => CopyLevels();
         _reset.Click += (_, _) => ResetSelected();
     }
@@ -125,6 +129,8 @@ public sealed class TablesView : DockPanel
         _backbox.Show(t.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, "");
         _front.Show(t.FrontDb, -s.CutLimitDb, s.BoostLimitDb, "");
         _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, "");
+        _backboxCut.Show(t.BackboxLowCut);
+        _exciterCut.Show(t.ExciterLowCut);
     }
 
     /// <summary>Slider edits change one value of the selected table, as it is on the engine thread.</summary>
@@ -148,7 +154,7 @@ public sealed class TablesView : DockPanel
     {
         var names = Selected.Select(r => r.Name).ToList();
         if (names.Count == 0) return;
-        var answer = MessageBox.Show($"Reset {names.Count} tables to System volume and 0 dB?", "CabSound", MessageBoxButton.YesNo);
+        var answer = MessageBox.Show($"Reset {names.Count} tables to System volume, 0 dB and the cabinet low cut?", "CabSound", MessageBoxButton.YesNo);
         if (answer != MessageBoxResult.Yes) return;
         _workers.Run((e, now) => { e.SaveUndoPoint(names); foreach (var n in names) e.Reset(n, now); });
     }

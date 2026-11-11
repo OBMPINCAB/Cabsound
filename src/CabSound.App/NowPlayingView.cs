@@ -15,7 +15,9 @@ public sealed class NowPlayingView : StackPanel
     private readonly LevelSlider _backbox = new("Backbox", decibels: true);
     private readonly LevelSlider _front = new("Front exciters", decibels: true);
     private readonly LevelSlider _rear = new("Rear exciters", decibels: true);
-    private readonly CheckBox _night = new() { Content = "Night mode", Margin = new Thickness(0, 16, 0, 4) };
+    private readonly LowCutPicker _backboxCut = new("Backbox low cut");
+    private readonly LowCutPicker _exciterCut = new("Exciter low cut");
+    private readonly CheckBox _night =new() { Content = "Night mode", Margin = new Thickness(0, 16, 0, 4) };
     private readonly LevelSlider _global = new("Global volume", decibels: false);
     private readonly LevelSlider _nightVolume = new("Night volume", decibels: false);
     private readonly Button _undo = new() { Content = "Undo", Margin = new Thickness(8, 0, 0, 0) };
@@ -30,13 +32,15 @@ public sealed class NowPlayingView : StackPanel
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
         buttons.Children.Add(reset);
         buttons.Children.Add(_undo);
-        foreach (UIElement e in new UIElement[] { _name, _source, _volume, _backbox, _front, _rear, _night, _global, _nightVolume, buttons })
+        foreach (UIElement e in new UIElement[] { _name, _source, _volume, _backbox, _front, _rear, _backboxCut, _exciterCut, _night, _global, _nightVolume, buttons })
             Children.Add(e);
 
         Edit(_volume, LevelField.Volume);
         Edit(_backbox, LevelField.Backglass);
         Edit(_front, LevelField.Front);
         Edit(_rear, LevelField.Rear);
+        _backboxCut.Changed += v => { if (_state is { } s) LowCutPicker.Apply(_workers, s, s.Table, LowCutGroup.Backbox, v); };
+        _exciterCut.Changed += v => { if (_state is { } s) LowCutPicker.Apply(_workers, s, s.Table, LowCutGroup.Exciters, v); };
         Setting(_global, (e, v, now) => e.SetGlobal(v, now));
         Setting(_nightVolume, (e, v, now) => e.SetNight(v, now));
         _night.Click += (_, _) => { if (!_showing) { var on = _night.IsChecked == true; _workers.Run((e, _) => e.SetNightMode(on)); } };
@@ -72,6 +76,8 @@ public sealed class NowPlayingView : StackPanel
         _backbox.Show(s.Levels.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Backglass} dB");
         _front.Show(s.Levels.FrontDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Front} dB");
         _rear.Show(s.Levels.RearDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Rear} dB");
+        _backboxCut.Show(s.Levels.BackboxLowCut);
+        _exciterCut.Show(s.Levels.ExciterLowCut);
         _night.IsChecked = s.NightMode;
         _global.Show(s.GlobalVolume, 0, 100, s.NightMode ? "" : "active");
         _nightVolume.Show(s.NightVolume, 0, 100, s.NightMode ? "active" : "");

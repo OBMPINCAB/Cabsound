@@ -80,6 +80,8 @@ public sealed class MenuWindow : Window
         MenuRow.Backbox => "Backbox",
         MenuRow.FrontExciters => "Front exciters",
         MenuRow.RearExciters => "Rear exciters",
+        MenuRow.BackboxLowCut => "Backbox low cut",
+        MenuRow.ExciterLowCut => "Exciter low cut",
         MenuRow.GlobalVolume => s.NightMode ? "Night volume" : "Global volume",
         MenuRow.NightMode => "Night mode",
         MenuRow.Reset => "Reset table",
@@ -108,6 +110,10 @@ public sealed class MenuWindow : Window
             MenuRow.Backbox => Db(t.BackglassDb),
             MenuRow.FrontExciters => Db(t.FrontDb),
             MenuRow.RearExciters => Db(t.RearDb),
+            MenuRow.BackboxLowCut => (LowCutChoices.Label(t.BackboxLowCut), false),
+            MenuRow.ExciterLowCut => LowCutChoices.IsRisky(LowCutGroup.Exciters, t.ExciterLowCut)
+                ? (LowCutChoices.Label(t.ExciterLowCut) + " (listen for rattle)", true)
+                : (LowCutChoices.Label(t.ExciterLowCut), false),
             MenuRow.GlobalVolume => ($"{(s.NightMode ? s.NightVolume : s.GlobalVolume)}", false),
             MenuRow.NightMode => (s.NightMode ? "On" : "Off", false),
             MenuRow.Reset => menu.ResetArmed ? ("Press again to reset", true) : ("System volume, 0 dB", false),
