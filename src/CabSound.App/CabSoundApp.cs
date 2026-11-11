@@ -50,7 +50,7 @@ public sealed class CabSoundApp
             _startWithWindows.Checked = StartupPlan.IsEnabled(StartupFolder.Files(StartupFolder.Path));
         };
 
-        _tray = new Forms.NotifyIcon { Icon = SystemIcons.Application, Text = "CabSound", ContextMenuStrip = menu, Visible = true };
+        _tray = new Forms.NotifyIcon { Icon = TrayIcon(), Text = "CabSound", ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => OpenWindow();
         _workers.StateChanged += s => Application.Current.Dispatcher.BeginInvoke(() =>
         {
@@ -121,6 +121,13 @@ public sealed class CabSoundApp
     private OverlayMenu? _menu;    // open on-screen menu, null = closed (UI thread)
 
     /// <summary>Shows the CabSound window (created once; closing only hides it) and asks the engine for its state.</summary>
+    /// <summary>The embedded "CS" icon at the tray size; the stock app icon if it is missing.</summary>
+    private static Icon TrayIcon()
+    {
+        using var stream = typeof(CabSoundApp).Assembly.GetManifestResourceStream("CabSound.ico");
+        return stream is null ? SystemIcons.Application : new Icon(stream, Forms.SystemInformation.SmallIconSize);
+    }
+
     private void OpenWindow()
     {
         _window ??= new MainWindow(_workers, Preview);
