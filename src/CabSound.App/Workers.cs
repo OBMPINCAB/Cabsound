@@ -122,11 +122,18 @@ public sealed class Workers(CabSoundEngine engine)
     /// <summary>Changes the volume step on the engine thread (from the tray menu).</summary>
     public void SetVolumeStep(int step) => _queue.Add(() => engine.SetVolumeStep(step, Now));
 
+    /// <summary>Runs window work on the engine thread (the only thread that touches the engine); gets the time.</summary>
+    public void Run(Action<CabSoundEngine, long> work) => _queue.Add(() => work(engine, Now));
+
+    /// <summary>Raised on the engine thread after every change (the window marshals it to the UI thread).</summary>
+    public event Action<EngineState>? StateChanged;
+
     private void UpdateStatus()
     {
         var t = engine.Current;
         Status = $"{t.Name}: volume {t.Volume}, backbox {t.BackglassDb:+0;-0;0} dB, " +
                  $"front exciters {t.FrontDb:+0;-0;0} dB, rear exciters {t.RearDb:+0;-0;0} dB";
+        StateChanged?.Invoke(engine.State);
     }
 
     private static void Guard(string name, Action loop)

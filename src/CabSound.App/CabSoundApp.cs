@@ -29,6 +29,7 @@ public sealed class CabSoundApp
         _workers = new Workers(_engine);
 
         var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Open CabSound", null, (_, _) => OpenWindow());
         menu.Items.Add(_status);
         menu.Items.Add(new Forms.ToolStripSeparator());
         if (apo is EqApoStatus.NotOnDevice)
@@ -47,6 +48,8 @@ public sealed class CabSoundApp
         };
 
         _tray = new Forms.NotifyIcon { Icon = SystemIcons.Application, Text = "CabSound", ContextMenuStrip = menu, Visible = true };
+        _tray.DoubleClick += (_, _) => OpenWindow();
+        _workers.StateChanged += s => Application.Current.Dispatcher.BeginInvoke(() => _window?.ShowState(s));
 
         if (!deviceFound) Warn($"Sound card '{data.DeviceName}' not found. Table volume won't change.");
         if (apo == EqApoStatus.NotInstalled)
@@ -56,6 +59,18 @@ public sealed class CabSoundApp
 
         _workers.Start();
         Log.Write("Running");
+    }
+
+    private MainWindow? _window;
+
+    /// <summary>Shows the CabSound window (created once; closing only hides it) and asks the engine for its state.</summary>
+    private void OpenWindow()
+    {
+        _window ??= new MainWindow(_workers);
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+        _workers.Run((_, _) => { }); // any work item publishes the state
     }
 
     /// <summary>Tray balloon; at most one a minute so a failing write can't flood the screen.</summary>
@@ -136,6 +151,7 @@ public sealed class CabSoundApp
         if (_stopped) return;
         _stopped = true;
         _workers.Stop();
+        _window?.CloseForGood();
         _tray.Visible = false;
         _tray.Dispose();
     }
