@@ -76,7 +76,7 @@ joystick.Button += (id, button, down) =>
     if (down) Say($"PRESS  joystick {id} button {button,2}  -> {Clash(InputId.Joy(button))}");
 };
 
-keyboard.Key += (vk, down) =>
+keyboard.Key += (vk, down, _) =>
 {
     if (down) Say($"PRESS  key 0x{vk:X2} {KeyName(vk),-12} -> {Clash(InputId.Key(vk))}");
 };

@@ -55,9 +55,9 @@ public sealed class Workers(CabSoundEngine engine)
         using var keyboard = new KeyboardWatcher
         {
             // Volume keys are CabSound's: otherwise Windows changes the volume as well
-            HoldBack = ControlLayouts.IsVolumeKey,
+            HoldBack = (vk, _) => ControlLayouts.IsVolumeKey(vk),
         };
-        keyboard.Key += (vk, down) => keys.Enqueue((vk, down));
+        keyboard.Key += (vk, down, _) => keys.Enqueue((vk, down));
         keyboard.Start();
         Log.Write("Listening to PinVol's keys");
 

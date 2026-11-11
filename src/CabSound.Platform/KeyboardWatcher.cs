@@ -8,13 +8,13 @@ namespace CabSound.Platform;
 /// </summary>
 public sealed class KeyboardWatcher : IDisposable
 {
-    public event Action<int, bool>? Key; // virtual-key code, pressed
+    public event Action<int, bool, bool>? Key; // virtual-key code, pressed, held back from other programs
 
     /// <summary>
-    /// When set and it returns true for a key, that key is held back from other programs
-    /// (used only while the on-screen menu is open). Keys CabSound sends itself always pass.
+    /// When set and it returns true for a key (virtual-key code, pressed), that key is held back
+    /// from other programs (used only while the on-screen menu is open). Keys CabSound sends itself always pass.
     /// </summary>
-    public Func<int, bool>? HoldBack { get; set; }
+    public Func<int, bool, bool>? HoldBack { get; set; }
 
     private readonly HookProc _proc; // kept alive so the GC can't collect the callback
     private Thread? _thread;
@@ -41,10 +41,12 @@ public sealed class KeyboardWatcher : IDisposable
             var vk = Marshal.ReadInt32(lParam);
             var injected = (Marshal.ReadInt32(lParam, 8) & 0x10) != 0; // LLKHF_INJECTED
             var msg = (int)wParam;
-            if (msg is 0x100 or 0x104) Key?.Invoke(vk, true);        // WM_KEYDOWN, WM_SYSKEYDOWN
-            else if (msg is 0x101 or 0x105) Key?.Invoke(vk, false);  // WM_KEYUP, WM_SYSKEYUP
+            var down = msg is 0x100 or 0x104;  // WM_KEYDOWN, WM_SYSKEYDOWN
+            var up = msg is 0x101 or 0x105;    // WM_KEYUP, WM_SYSKEYUP
+            var heldBack = !injected && (down || up) && HoldBack?.Invoke(vk, down) == true;
 
-            if (!injected && HoldBack?.Invoke(vk) == true) return 1;
+            if (down || up) Key?.Invoke(vk, down, heldBack);
+            if (heldBack) return 1;
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
