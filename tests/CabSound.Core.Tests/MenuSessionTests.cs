@@ -140,4 +140,71 @@ public class MenuSessionTests
 
         Assert.Empty(s.Tick(1000));
     }
+
+    // --- Missed key-ups (owner 2026-11-11: the menu sometimes scrolled by itself) ---
+    // Both flippers are Shift keys; Windows can drop the key-up of one Shift while the other is down.
+
+    private const int RShift = 0xA1;
+
+    private static MenuSession Opened()
+    {
+        var s = New();
+        s.Open(pauseTable: false, 0);
+        return s;
+    }
+
+    [Fact]
+    public void MissedKeyUp_OfTheFirstFlipper_DoesNotScrollForever()
+    {
+        var s = Opened();
+        s.Key(LShift, true, 0);
+        s.Key(RShift, true, 100);
+        // LShift released here, but its key-up never arrives
+        s.Key(RShift, false, 200);
+
+        Assert.Empty(s.Tick(5000));
+    }
+
+    [Fact]
+    public void MissedKeyUp_OfTheSecondFlipper_StopsWhenTheOtherIsReleased()
+    {
+        var s = Opened();
+        s.Key(LShift, true, 0);
+        s.Key(RShift, true, 100);
+        // RShift released here, but its key-up never arrives
+        s.Key(LShift, false, 200);
+
+        Assert.Empty(s.Tick(5000));
+    }
+
+    [Fact]
+    public void OnlyTheLatestPressRepeats()
+    {
+        var s = Opened();
+        s.Key(LShift, true, 0);
+        s.Key(RShift, true, 100);
+
+        Assert.Equal([Cmd(MenuCommand.Down)], s.Tick(1000));
+    }
+
+    [Fact]
+    public void PressAfterAMissedKeyUp_StillCounts()
+    {
+        var s = Opened();
+        s.Key(LShift, true, 0);
+        s.Key(RShift, true, 100);
+        s.Key(RShift, false, 200); // LShift's key-up was lost
+
+        Assert.Equal([Cmd(MenuCommand.Up)], s.Key(LShift, true, 300));
+    }
+
+    [Fact]
+    public void WindowsKeyRepeat_OfAHeldKey_IsStillIgnored()
+    {
+        var s = Opened();
+        s.Key(LShift, true, 0);
+
+        Assert.Empty(s.Key(LShift, true, 500));
+        Assert.Empty(s.Key(LShift, true, 530));
+    }
 }

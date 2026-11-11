@@ -6,7 +6,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - **PinVol is in charge of the cabinet again** (owner used Back to PinVol 2026-11-10 19:54, then rewrote config.txt
   at 20:35: `Preamp: -2 dB`, jack swap above `Include: PinVolSSF.txt`). CabSound is not running. `App\CabSound.exe`
   is the old step-F build; nothing from 2026-11-11 is published.
-- Branch `step-f/menu` now also holds **"CabSound owns its Equalizer APO files"** (spec + plan of 2026-11-11, 358 tests, whole-branch review done):
+- Branch `step-f/menu` now also holds **"CabSound owns its Equalizer APO files"** (spec + plan of 2026-11-11, 365 tests, whole-branch review done):
   - `config.txt` becomes one Include line; CabSound writes `CabSound.txt` (low cuts + 250 Hz dip → levels → jack swap).
   - Start-up shows a **take-over preview** (carried over / dropped / not understood); Cancel changes nothing.
     The old config.txt is backed up to `App\backups`.
@@ -32,6 +32,11 @@ Publish with `publish-app.bat`, then start `App\CabSound.exe`.
    Listen for a click when a level changes (filters are rewritten with the levels); if it clicks, tell Claude.
 6. Sound tab → Gentle: more sub/shaker; listen for exciter rattle.
 7. The on-screen menu now has 10 rows on the main page: check it still fits its box.
+8. Menu auto-scroll (owner report 2026-11-11: rows sometimes kept scrolling as if a flipper was held). Likely cause: both
+   flippers are Shift keys and Windows can drop one Shift's key-up while the other is down. Fixed in code (only the latest
+   press repeats, any menu key released stops it, a press after a lost key-up still counts; 365 tests) but NOT confirmed
+   on the cabinet: move with both flippers quickly, overlapping them, and check it never scrolls on its own, and that the
+   first flipper press in the game after closing the menu works.
 - Next after the checks: phone-meter calibration wizard, then profiles/presets (PLAN.md "Decisions").
 
 ## Older notes (2026-11-10; "config.txt uses CabSoundSSF.txt" and "Back to PinVol" below are history)

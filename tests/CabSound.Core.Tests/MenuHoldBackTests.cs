@@ -65,4 +65,33 @@ public class MenuHoldBackTests
         Assert.True(h.Decide(Start, false));
         Assert.False(h.Decide(Start, true));
     }
+
+    [Fact]
+    public void PressAfterAMissedKeyUp_IsNotHeldBackOnceTheMenuIsClosed()
+    {
+        // The flipper's key-up was lost while the menu was open; its next press in the game must reach VPX
+        const int LShift = 0xA0, RShift = 0xA1;
+        var hold = new MenuHoldBack(new MenuKeys(LShift, RShift, 0xA2, 0xA3, 0x78, 0x50));
+        hold.SetActive(true);
+        Assert.True(hold.Decide(LShift, true));
+        Assert.True(hold.Decide(RShift, true));
+        Assert.True(hold.Decide(RShift, false)); // LShift's key-up never arrives
+        hold.SetActive(false);
+
+        Assert.False(hold.Decide(LShift, true));
+        Assert.False(hold.Decide(LShift, false));
+    }
+
+    [Fact]
+    public void WindowsKeyRepeat_KeepsTheFirstDecision()
+    {
+        const int LShift = 0xA0;
+        var hold = new MenuHoldBack(new MenuKeys(LShift, 0xA1, 0xA2, 0xA3, 0x78, 0x50));
+        hold.SetActive(true);
+        Assert.True(hold.Decide(LShift, true));
+        hold.SetActive(false);
+
+        Assert.True(hold.Decide(LShift, true)); // same press repeating: VPX never saw its down
+        Assert.True(hold.Decide(LShift, false));
+    }
 }

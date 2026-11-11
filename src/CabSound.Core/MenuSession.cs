@@ -17,6 +17,8 @@ public sealed class MenuSession(MenuKeys keys, RepeatTimer<MenuCommand>? repeat 
 
     private readonly RepeatTimer<MenuCommand> _repeat = repeat ?? new RepeatTimer<MenuCommand>();
     private readonly HashSet<int> _down = [];
+    private int _lastDown;        // the key pressed last: the only one Windows auto-repeats
+    private readonly HashSet<int> _heldAtOpen = []; // the opening keys: ignored until released
     private bool _pausePending;   // wanted a pause but Ctrl is still down
     private bool _pauseTapped;    // a pause was sent, so closing must resume
 
@@ -25,6 +27,8 @@ public sealed class MenuSession(MenuKeys keys, RepeatTimer<MenuCommand>? repeat 
     public IReadOnlyList<MenuSignal> Open(bool pauseTable, long nowMs)
     {
         IsOpen = true;
+        _heldAtOpen.Clear();
+        _heldAtOpen.UnionWith(_down);
         _pauseTapped = false;
         _pausePending = pauseTable;
         return TryPause();
@@ -35,17 +39,30 @@ public sealed class MenuSession(MenuKeys keys, RepeatTimer<MenuCommand>? repeat 
         if (!down)
         {
             _down.Remove(vk);
-            if (keys.ToCommand(vk) is { } released) _repeat.Stop(released);
+            _heldAtOpen.Remove(vk);
+            // Any menu key released ends the repeat: a lost key-up of another key can't keep it scrolling
+            if (keys.ToCommand(vk) is not null) StopRepeats();
             return IsOpen ? TryPause() : [];
         }
 
-        if (!_down.Add(vk) || !IsOpen) return [];   // held-over or repeated press
+        // Windows only auto-repeats the key pressed last. A "down" for a key that is still marked down
+        // after another key was pressed is a new press whose earlier key-up was lost (both flippers are
+        // Shift keys, and Windows can drop one Shift's key-up while the other is down).
+        var autoRepeat = !_down.Add(vk) && (vk == _lastDown || _heldAtOpen.Contains(vk));
+        _lastDown = vk;
+        if (autoRepeat || !IsOpen) return [];
 
         if (vk == VolumeUp || keys.ToCommand(vk) == MenuCommand.Close) return CloseNow([CloseSignal], true);
         if (keys.ToCommand(vk) is not { } command) return [];
 
+        StopRepeats(); // only the latest press repeats
         _repeat.Start(command, nowMs);
         return [new MenuSignal(MenuSignalKind.Command, command)];
+    }
+
+    private void StopRepeats()
+    {
+        foreach (var command in Enum.GetValues<MenuCommand>()) _repeat.Stop(command);
     }
 
     public IReadOnlyList<MenuSignal> Tick(long nowMs) =>
@@ -70,7 +87,7 @@ public sealed class MenuSession(MenuKeys keys, RepeatTimer<MenuCommand>? repeat 
         IsOpen = false;
         _pausePending = false;
         _pauseTapped = false;
-        foreach (var command in Enum.GetValues<MenuCommand>()) _repeat.Stop(command);
+        StopRepeats();
         return signals;
     }
 }
