@@ -11,20 +11,25 @@ public static class SwitchOver
         File.Exists(configPath) && !ManagedConfig.IsOurs(File.ReadAllText(configPath));
 
     /// <summary>
-    /// Backs up config.txt, writes CabSound.txt next to it (the "System" levels, with the sound settings
-    /// found in the old file), then the managed config.txt: in that order, so the Include never points
-    /// at a missing file. Returns the data with those sound settings and the backup's path.
+    /// Backs up config.txt, saves the settings (the sound settings found in the old file, or the saved
+    /// ones if the old file was already CabSound's, plus the backup's path), writes CabSound.txt next to
+    /// config.txt (the "System" levels), then the managed config.txt. In that order: the Include never
+    /// points at a missing file, and a managed config.txt never exists without its saved settings.
     /// </summary>
-    public static CabSoundData TakeOver(string configPath, string backupDir, DateTime now, CabSoundData data, FoundConfig found)
+    public static CabSoundData TakeOver(string configPath, string backupDir, DateTime now, CabSoundData data,
+        FoundConfig found, Action<CabSoundData> save)
     {
-        var sound = found.Sound with { RattleWarned = data.SoundOrDefault.RattleWarned };
+        var sound = found.KeepSavedSound
+            ? data.SoundOrDefault
+            : found.Sound with { RattleWarned = data.SoundOrDefault.RattleWarned };
         var system = data.Tables.FirstOrDefault(t => t.Name == PinVolImport.SystemRow)
             ?? new TableLevel(PinVolImport.SystemRow, 100, 100, 0, 0, 0);
-        var backup = SafeFileWriter.Backup(configPath, backupDir, now);
+        data = data with { Sound = sound, SwitchOverBackup = SafeFileWriter.Backup(configPath, backupDir, now) };
+        save(data);
 
         SafeFileWriter.Write(Path.Combine(Path.GetDirectoryName(configPath)!, EqApoFile.FileName),
             EqApoFile.Build(system, data.Calibration, sound, data.SubConnected, data.SsfBoostLimitDb));
         SafeFileWriter.Write(configPath, ManagedConfig.Text);
-        return data with { Sound = sound, SwitchOverBackup = backup };
+        return data;
     }
 }

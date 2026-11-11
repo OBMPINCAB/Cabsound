@@ -19,6 +19,8 @@ public sealed class TakeOverDialog : Window
         Width = 760;
         Height = 680;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Topmost = true; // at a cabinet boot it must not open behind Popper
+        Loaded += (_, _) => Activate();
 
         var panel = new StackPanel { Margin = new Thickness(16) };
         panel.Children.Add(Wrapped("CabSound will replace config.txt with one line that includes its own file (CabSound.txt). " +

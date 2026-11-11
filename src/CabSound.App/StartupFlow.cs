@@ -83,21 +83,36 @@ public static class StartupFlow
         //    (also when something else rewrote config.txt since the last run)
         if (apo != EqApoStatus.NotInstalled && SwitchOver.NeedsTakeOver(Paths.EqApoConfig))
         {
-            var text = File.ReadAllText(Paths.EqApoConfig);
-            var found = ConfigReader.Read(text);
-            if (!TakeOverDialog.Confirm(text, found, Paths.Backups))
+            try
             {
-                Log.Write("Take-over cancelled; exit");
-                if (pinVolExe is not null) PinVolProcess.Start(pinVolExe); // it was closed above: leave things as they were
-                return null;
+                var text = File.ReadAllText(Paths.EqApoConfig);
+                var found = ConfigReader.Read(text);
+                if (!TakeOverDialog.Confirm(text, found, Paths.Backups))
+                {
+                    Log.Write("Take-over cancelled; exit");
+                    RestartPinVol(pinVolExe);
+                    return null;
+                }
+                data = SwitchOver.TakeOver(Paths.EqApoConfig, Paths.Backups, DateTime.Now, data, found,
+                    d => CabSoundDataFile.Save(Paths.DataFile, d));
+                Log.Write($"config.txt now includes CabSound.txt (backup: {data.SwitchOverBackup})");
+                foreach (var line in found.NotUnderstood) Log.Write($"Take-over lost line: {line}");
             }
-            data = SwitchOver.TakeOver(Paths.EqApoConfig, Paths.Backups, DateTime.Now, data, found);
-            CabSoundDataFile.Save(Paths.DataFile, data);
-            Log.Write($"config.txt now includes CabSound.txt (backup: {data.SwitchOverBackup})");
-            foreach (var line in found.NotUnderstood) Log.Write($"Take-over lost line: {line}");
+            catch
+            {
+                RestartPinVol(pinVolExe); // don't leave the cabinet without a volume program
+                throw;
+            }
         }
 
         return new CabSoundApp(data, pinVolExe, apo, deviceFound: device is not null);
+    }
+
+    /// <summary>Start-up closed PinVol but CabSound isn't taking over after all: leave things as they were.</summary>
+    private static void RestartPinVol(string? pinVolExe)
+    {
+        try { if (pinVolExe is not null) PinVolProcess.Start(pinVolExe); }
+        catch (Exception e) { Log.Write($"Restarting PinVol failed: {e.Message}"); }
     }
 
     private static CabSoundData Import(string pinVolDir, CabSoundData data)

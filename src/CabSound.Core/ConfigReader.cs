@@ -17,14 +17,16 @@ public static class ManagedConfig
 /// <summary>
 /// What a config.txt found at take-over means for CabSound. Carried = what CabSound keeps doing, in
 /// plain words. Dropped = lines CabSound replaces or that did nothing. NotUnderstood = lines that will
-/// be lost. Notes = things the owner must know before saying OK.
+/// be lost. Notes = things the owner must know before saying OK. KeepSavedSound = the file already
+/// included CabSound.txt (something else changed it), so the sound settings CabSound saved stay as they are.
 /// </summary>
 public sealed record FoundConfig(
     SoundSettings Sound,
     IReadOnlyList<string> Carried,
     IReadOnlyList<string> Dropped,
     IReadOnlyList<string> NotUnderstood,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes,
+    bool KeepSavedSound = false);
 
 /// <summary>
 /// Reads a config.txt that isn't CabSound's (PinVol's or hand-written) at take-over: finds the low
@@ -48,6 +50,9 @@ public static partial class ConfigReader
         var cutLines = new List<string>();
         var dips = new Dictionary<Part, string>();
         var swapped = false;
+        var swapAboveLevels = false;   // levels applied after the swap landed on the other exciter pair
+        var includesCabSound = false;
+        string? swapLine = null;
         var part = Part.All;
 
         foreach (var raw in config.Replace("\r", "").Split('\n'))
@@ -65,10 +70,14 @@ public static partial class ConfigReader
                 case "channel": part = PartOf(value); break;
                 case "stage" when value == "post-mix": break;
                 case "device" when value == "all": dropped.Add(line); break;
-                case "include" when value is "pinvolssf.txt" or "cabsoundssf.txt" or "cabsound.txt": dropped.Add(line); break;
+                case "include" when value is "pinvolssf.txt" or "cabsoundssf.txt" or "cabsound.txt":
+                    dropped.Add(line);
+                    if (value == "cabsound.txt") includesCabSound = true;
+                    else if (swapped) swapAboveLevels = true;
+                    break;
                 case "preamp" when part is Part.All or Part.Sub: dropped.Add(line); break;
                 case "filter" when part == Part.Sub: dropped.Add(line); break;
-                case "copy" when SideRearSwap().IsMatch(value): swapped = true; break;
+                case "copy" when SideRearSwap().IsMatch(value): swapped = true; swapLine = line; break;
                 case "filter" when wired && HighPass().Match(value) is { Success: true } hp:
                     foreach (var p in Split(part)) cuts[p].Add(int.Parse(hp.Groups[1].Value));
                     cutLines.Add(line);
@@ -78,6 +87,17 @@ public static partial class ConfigReader
                     break;
                 default: notUnderstood.Add(line); break;
             }
+        }
+
+        if (includesCabSound)
+        {
+            // CabSound's own config.txt, changed by something else: its filters live in CabSound.txt,
+            // so whatever is found here is extra and the saved settings stay
+            notUnderstood.AddRange(cutLines);
+            notUnderstood.AddRange(dips.Values.Distinct());
+            if (swapLine is not null) notUnderstood.Add(swapLine);
+            return new FoundConfig(new SoundSettings(), ["Your saved CabSound sound settings (config.txt already used CabSound.txt)"],
+                dropped, notUnderstood, [], KeepSavedSound: true);
         }
 
         var carried = new List<string>();
@@ -104,6 +124,9 @@ public static partial class ConfigReader
         if (dip) carried.Add("250 Hz dip (-2 dB) on backbox and exciters");
         else notUnderstood.AddRange(dips.Values.Distinct());
         if (swapped) carried.Add("Side/Rear jack swap");
+        if (swapAboveLevels)
+            notes.Add("The jack swap was above the level file, so the front and rear exciter levels acted on each other's speakers. " +
+                      "CabSound applies levels before the swap: on tables where front and rear differ, the balance will be the other way round than in the last session.");
 
         return new FoundConfig(new SoundSettings(mode, dip, swapped), carried, dropped, notUnderstood, notes);
     }

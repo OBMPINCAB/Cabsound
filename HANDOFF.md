@@ -6,7 +6,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - **PinVol is in charge of the cabinet again** (owner used Back to PinVol 2026-11-10 19:54, then rewrote config.txt
   at 20:35: `Preamp: -2 dB`, jack swap above `Include: PinVolSSF.txt`). CabSound is not running. `App\CabSound.exe`
   is the old step-F build; nothing from 2026-11-11 is published.
-- Branch `step-f/menu` now also holds **"CabSound owns its Equalizer APO files"** (spec + plan of 2026-11-11, 353 tests):
+- Branch `step-f/menu` now also holds **"CabSound owns its Equalizer APO files"** (spec + plan of 2026-11-11, 358 tests, whole-branch review done):
   - `config.txt` becomes one Include line; CabSound writes `CabSound.txt` (low cuts + 250 Hz dip → levels → jack swap).
   - Start-up shows a **take-over preview** (carried over / dropped / not understood); Cancel changes nothing.
     The old config.txt is backed up to `App\backups`.
@@ -89,3 +89,12 @@ Publish with `publish-app.bat`, then start `App\CabSound.exe`.
   - Other: `RepeatTimer` param still named `action`, summary says "button actions"; Probe `TestOverlay.cs` unused and Probe still prints menu-keys status; elevated VPX/Popper would block injected keys (run CabSound at the same level).
 - Rules that still apply: TDD in Core; engine thread is the only writer (`Workers.Run`); pop-up/menu windows never
   take focus; never change VPX/Popper settings without backup + OK.
+
+## Deferred minors from the 2026-11-11 review (not fixed)
+- A `Copy:` line with only part of a Side/Rear swap (or extra assignments) is read as the full swap; extras aren't listed.
+- "No low cuts found" note also shows when low cuts exist in a form CabSound can't read (`Filter 1:`, with `Q`, under `Channel: all`).
+- Setting the one-time rattle-warning flag rewrites CabSound.txt once (same content).
+- Tables tab: low-cut pickers stay clickable with several tables selected (the pick is ignored).
+- Take-over preview shows the backup folder, not the backup file name (the file name is in CabSound.log).
+- config.txt is CabSound's but CabSound.json was deleted/restored from an old copy: sound settings fall back to defaults (jack swap off) without a warning.
+- Test gaps: LF/lower-case test compares only part of the result; Undo of a low cut doesn't check the file rewrite.

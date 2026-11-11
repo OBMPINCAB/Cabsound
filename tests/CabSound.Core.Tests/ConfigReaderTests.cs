@@ -14,7 +14,7 @@ public class ConfigReaderTests
 
         Assert.Equal(new SoundSettings(LowCutMode.Original, Dip250: true, JacksSwapped: true), f.Sound);
         Assert.Empty(f.NotUnderstood);
-        Assert.Empty(f.Notes);
+        Assert.Single(f.Notes); // the swap sat above the level file
         Assert.Contains(f.Dropped, l => l.Contains("Preamp: -2 dB"));
         Assert.Contains(f.Dropped, l => l.Contains("Include: PinVolSSF.txt"));
         Assert.Contains(f.Dropped, l => l.Contains("LP Fc 120 Hz")); // dead SUB block
@@ -107,5 +107,38 @@ public class ConfigReaderTests
         Assert.False(ManagedConfig.IsOurs(ManagedConfig.Text + "Preamp: 1 dB\r\n"));
         Assert.False(ManagedConfig.IsOurs(Data("config-20261110-2035.txt")));
         Assert.Equal("# Managed by CabSound -- do not edit (change sound settings in CabSound)\r\nInclude: CabSound.txt\r\n", ManagedConfig.Text);
+    }
+
+    [Fact]
+    public void Read_CabSoundsOwnConfigWithExtraLines_KeepsTheSavedSound_AndListsTheExtras()
+    {
+        // Something else (e.g. the Equalizer APO editor) changed the managed config.txt: the saved
+        // jack swap, dip and low cut must not be reset just because config.txt has no filters
+        var f = ConfigReader.Read(ManagedConfig.Text + "Preamp: -3 dB\r\nChannel: L R\r\nFilter: ON HP Fc 90 Hz\r\n");
+
+        Assert.True(f.KeepSavedSound);
+        Assert.Equal(["Filter: ON HP Fc 90 Hz"], f.NotUnderstood);
+        Assert.Contains(f.Dropped, l => l == "Preamp: -3 dB");
+        Assert.Single(f.Carried);
+        Assert.Empty(f.Notes);
+    }
+
+    [Fact]
+    public void Read_PinVolConfig_DoesNotKeepSavedSound()
+    {
+        Assert.False(ConfigReader.Read(Data("config-20261110-2035.txt")).KeepSavedSound);
+    }
+
+    [Fact]
+    public void Read_SwapAboveTheLevelFile_NotesThatFrontRearBalanceMayDiffer()
+    {
+        // Levels applied after the swap landed on the other exciter pair; CabSound applies them before it
+        var above = ConfigReader.Read("Copy: SL=RL SR=RR RL=SL RR=SR\r\nInclude: PinVolSSF.txt\r\n");
+        var below = ConfigReader.Read("Include: PinVolSSF.txt\r\nCopy: SL=RL SR=RR RL=SL RR=SR\r\n");
+
+        Assert.Contains(above.Notes, n => n.Contains("front and rear"));
+        Assert.DoesNotContain(below.Notes, n => n.Contains("front and rear"));
+        Assert.DoesNotContain(ConfigReader.Read(Data("config-pinvol-original.txt")).Notes, n => n.Contains("front and rear"));
+        Assert.Contains(ConfigReader.Read(Data("config-20261110-2035.txt")).Notes, n => n.Contains("front and rear"));
     }
 }

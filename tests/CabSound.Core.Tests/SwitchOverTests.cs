@@ -22,7 +22,7 @@ public sealed class SwitchOverTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     private CabSoundData TakeOver(CabSoundData? data = null) =>
-        SwitchOver.TakeOver(Config, Backups, Now, data ?? CabSoundData.Defaults(), ConfigReader.Read(RealConfig));
+        SwitchOver.TakeOver(Config, Backups, Now, data ?? CabSoundData.Defaults(), ConfigReader.Read(RealConfig), _ => { });
 
     [Fact]
     public void NeedsTakeOver_TrueForPinVolConfig_FalseForManaged_FalseWhenMissing()
@@ -83,5 +83,38 @@ public sealed class SwitchOverTests : IDisposable
         Assert.ThrowsAny<Exception>(() => TakeOver());
 
         Assert.Equal(RealConfig, File.ReadAllText(Config));
+    }
+
+    [Fact]
+    public void TakeOver_SavesTheSettingsBeforeAnyFileIsWritten()
+    {
+        // If CabSound dies mid take-over, the jack swap must already be saved: a managed config.txt
+        // with unsaved settings would silently fall back to "not swapped"
+        CabSoundData? saved = null;
+        var filesAtSave = "";
+
+        SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults(), ConfigReader.Read(RealConfig), d =>
+        {
+            saved = d;
+            filesAtSave = $"{File.ReadAllText(Config) == RealConfig} {File.Exists(CabSoundTxt)}";
+        });
+
+        Assert.True(saved!.Sound!.JacksSwapped);
+        Assert.NotNull(saved.SwitchOverBackup);
+        Assert.Equal("True False", filesAtSave);
+    }
+
+    [Fact]
+    public void TakeOver_OfAChangedManagedConfig_KeepsTheSavedSound()
+    {
+        var sound = new SoundSettings(LowCutMode.Gentle, Dip250: true, JacksSwapped: true);
+        var changed = ManagedConfig.Text + "Preamp: -3 dB\r\n";
+        File.WriteAllText(Config, changed);
+
+        var data = SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults() with { Sound = sound }, ConfigReader.Read(changed), _ => { });
+
+        Assert.Equal(sound, data.Sound);
+        Assert.Contains("Copy: SL=RL SR=RR RL=SL RR=SR", File.ReadAllText(CabSoundTxt));
+        Assert.Equal(ManagedConfig.Text, File.ReadAllText(Config));
     }
 }

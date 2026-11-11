@@ -10,7 +10,7 @@
 - `src/CabSound.Core`: PinVol import, table keys, `VolumeBook`, `CabSoundIncludeFile` (headroom), `EqApoConfigSwitcher`, bindings/gestures, conflict checker, `ButtonTwins`, control layouts, overlay menu state, menu keys.
 - `src/CabSound.Platform`: `TableWatcher`, `JoystickReader`, `KeyboardWatcher`, `SystemVolume`, `KeySender`, `PopperControls`.
 - Next: build order step D below.
-- **2026-11-11:** "CabSound owns its Equalizer APO files" built on `step-f/menu` (353 tests), awaiting cabinet checks (HANDOFF.md). Spec/plan: `docs/superpowers/*/2026-11-11-own-eqapo-files*`.
+- **2026-11-11:** "CabSound owns its Equalizer APO files" built on `step-f/menu` (358 tests), awaiting cabinet checks (HANDOFF.md). Spec/plan: `docs/superpowers/*/2026-11-11-own-eqapo-files*`.
 
 ## Tech
 - .NET 10, **WPF with built-in Fluent theme** (dark by default, no extra packages).
