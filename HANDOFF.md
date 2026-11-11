@@ -1,9 +1,9 @@
 # CabSound — handoff (2026-11-10)
 
-Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/2026-11-10-step-{d,e}-*`.
+Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/2026-11-10-step-{d,e,f}-*`.
 
 ## Where things stand
-- Branch `step-e/screens` (cut from `step-d/tray-app`; neither merged to main yet). 257 tests pass.
+- Steps D and E merged to `main`. 257 tests pass. **Step F work is on branch `step-f/menu`** (cut from `main`).
 - **CabSound is running on the cabinet** from `App\CabSound.exe` (publish with `publish-app.bat`, run it by full path).
   PinVol is closed; config.txt uses `CabSoundSSF.txt` (original in `App\backups\config.txt.20261110-072121.bak`).
 - Step D cabinet checks OK: take-over, import, keys + pop-up, rotation, level bar, volume step 1/2/5, restart
@@ -13,7 +13,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   Deferred minors: window centers on the cursor's monitor; state rebuilt while hidden; editing System doesn't
   re-apply volume for a running table not yet saved; slider value text can flicker mid-drag; +6 → +3 needs +2 first;
   edits queued after Exit are dropped; running table not yet saved can't be a copy target.
-- Next: step F (on-screen menu + display settings) — see "Step F handoff" below.
+- Next: **implement step F** from the approved spec + plan — see "Step F" below.
 
 ## Exciter levels (fixed 2026-11-10, confirmed on the cabinet)
 - Channel mapping resolved: voice check SL SR = front, RL RR = rear; rear L/R wiring fixed by owner; VPX `Sound3D = 5`.
@@ -32,26 +32,21 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 ## Remaining cabinet checks (plan task 9)
 - Loudness after amp-up (~5 dB), Back to PinVol (config.txt hash must match the backup), Start with Windows + reboot.
 
-## Step F handoff: on-screen menu + display settings (not started)
-Goal (PLAN.md "Controls", "Quick pop-up", "On-screen display settings"): a cabinet menu on the playfield, run with
-cabinet buttons while a table is paused, plus display settings for the pop-up/menu.
-- Menu (PLAN line ~53): open from the cabinet; flippers move, magna saves change the value, Start saves,
-  timeout/cancel restores; table paused (VPX pause key P via `KeySender`), menu keys held back from VPX.
-- Display settings (PLAN "On-screen display settings"): rotation 0/90/180/270, position presets (near lockdown bar /
-  middle / near backbox, follows rotation) + nudge, size, monitor, semi-transparent; live preview; adjustable from
-  the cabinet menu and from the window (step E window can get a "Display" tab).
-- Already built (Core, tested; Probe proved it on the cabinet): `OverlayMenu` (menu state: items Table/Backglass/
-  Front/Rear/Sub/NightMode, commands, 15 s timeout), `MenuKeys` (reads flipper/magna/Start/Pause keys from VPX's
-  ini; `ShouldHoldBack`), `KeyboardWatcher.HoldBack`, `KeySender.Tap`. Probe's `TestOverlay` = working reference.
-  `Popup.cs` (App) = no-focus window pattern + rotation; `DisplaySettings` in `CabSoundData` (imported from PinVol).
-- **Open questions for the owner (brainstorm first):**
-  1. Menu trigger. PLAN says "hold Vol Up 1 s", but Vol Up now acts on press with hold-to-repeat (PinVol keys).
-     A hold binding would make Vol Up act on release and lose repeat. Options: a Ctrl(magna) combo
-     (e.g. magna + Vol Up), button 24 (free), or hold Vol Up and accept release-action.
-  2. Inside the menu, magna = Ctrl: the Ctrl combos (rear, global, night) must be paused while the menu is open,
-     and Ctrl/flippers/Start held back (combine with the existing Vol-key HoldBack in `Workers`).
-  3. Menu items: add Global/Night volume (built in step D/E)? Sub stays hidden (jack not connected).
-  4. Should the menu use the engine directly (new `CabSoundEngine` methods, engine thread only) instead of
-     `OverlayMenu`'s own copy of the levels? `OverlayMenu` still clamps ±SsfLimitDb — needs -cut/+boost.
+## Step F: on-screen menu + display settings (spec + plan done, not implemented)
+- Branch `step-f/menu`. Spec (owner-approved 2026-11-10): `docs/superpowers/specs/2026-11-10-step-f-menu-design.md`.
+  Plan (12 tasks): `docs/superpowers/plans/2026-11-10-step-f-menu.md` — owner has NOT yet OK'd it or picked how to run it.
+- **First thing in the new chat:** ask the owner to OK the plan and pick execution: subagent-driven (recommended:
+  tasks depend on each other's interfaces; key-handling bugs could reach VPX) or native. Then use
+  superpowers:subagent-driven-development or superpowers:executing-plans.
+- Owner decisions (details in the spec): open = **Magna + Vol Up** (Ctrl+VolumeUp combo; Vol Up alone stays on-press);
+  in the menu only flippers (move) / magnas (change) / Start (close) / Vol Up (close) count, all PinVol keys ignored;
+  15 s idle closes; **changes always kept** (no restore), so the menu drives the engine directly; items Table,
+  Backbox, Front, Rear, Global/Night, Night mode, Reset (press twice), Display page; per-window placement
+  (pop-up, menu): monitor, rotation, position preset + nudge, size %, opacity; Display tab in the window.
+- Facts found: playfield = DISPLAY3 3840x2160 (primary). Live pop-up = (3610, 50, 180x2035, rotation 270) -> backbox
+  is the LEFT edge and the pop-up sits at the lockdown bar; plan task 3 migrates it to the exact same pixels.
+- Pause: tap VPX Pause only after the magna is released (avoid Ctrl+P). Hold-back pairs key-down/up so VPX never
+  gets a stuck magna or a stray Start key-up (plan "Review Focus").
+- Owner cabinet checks: after plan tasks 5, 10, 11.
 - Rules that still apply: TDD in Core; engine thread is the only writer (`Workers.Run`); pop-up/menu windows never
   take focus; never change VPX/Popper settings without backup + OK.
