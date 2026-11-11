@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using CabSound.Core;
@@ -47,15 +48,36 @@ public sealed class Workers(CabSoundEngine engine)
 
     private static long Now => Environment.TickCount64;
 
+    /// <summary>Raised on the input thread when the on-screen menu opens or changes; null = closed.</summary>
+    public event Action<OverlayMenu?>? MenuChanged;
+
+    /// <summary>Latest running table key from the table thread (read by the input thread).</summary>
+    private volatile string _tableKey = "System";
+
+    // On-screen menu; input thread only. Keys/hold-back/session are null when VPX's keys weren't found.
+    private MenuKeys? _menuKeys;
+    private MenuHoldBack? _holdBack;
+    private MenuSession? _session;
+    private OverlayMenu? _menu;
+    private string _menuTable = "";
+    private bool _menuKeysMissingLogged;
+
     private void InputLoop()
     {
         // PinVol's keys (PinOne sends them for its buttons). The hook only queues; this thread decides.
         var presses = new ButtonPresses(ControlLayouts.PinVolKeys(), 2000);
         var keys = new ConcurrentQueue<(int Vk, bool Down)>();
+        _menuKeys = ReadMenuKeys();
+        if (_menuKeys is not null)
+        {
+            _holdBack = new MenuHoldBack(_menuKeys);
+            _session = new MenuSession(_menuKeys);
+        }
         using var keyboard = new KeyboardWatcher
         {
-            // Volume keys are CabSound's: otherwise Windows changes the volume as well
-            HoldBack = (vk, _) => ControlLayouts.IsVolumeKey(vk),
+            // Volume keys are CabSound's: otherwise Windows changes the volume as well.
+            // Menu keys: Decide sees every down/up (menu open or not) so each press stays paired.
+            HoldBack = (vk, down) => ControlLayouts.IsVolumeKey(vk) || _holdBack?.Decide(vk, down) == true,
         };
         keyboard.Key += (vk, down, _) => keys.Enqueue((vk, down));
         keyboard.Start();
@@ -67,14 +89,115 @@ public sealed class Workers(CabSoundEngine engine)
             {
                 while (keys.TryDequeue(out var k))
                 {
+                    var now = Now;
+                    var menuWasOpen = _menu is not null;
+                    // Every key, before any OpenMenu, so the opening keys are already known as down
+                    if (_session is not null) MenuSignals(_session.Key(k.Vk, k.Down, now), now);
+
                     var input = InputId.Key(k.Vk);
-                    foreach (var a in k.Down ? presses.Down(input, Now) : presses.Up(input, Now)) Queue(a);
+                    if (menuWasOpen)
+                    {
+                        // Menu presses aren't PinVol presses; releases still go in so nothing stays "down"
+                        if (!k.Down) presses.Up(input, now);
+                        continue;
+                    }
+                    foreach (var a in k.Down ? presses.Down(input, now) : presses.Up(input, now)) Fire(a, now);
                 }
-                foreach (var a in presses.Tick(Now)) Queue(a);
+
+                var tick = Now;
+                var repeats = presses.Tick(tick);
+                if (_menu is null) foreach (var a in repeats) Fire(a, tick);
+                else MenuTick(tick);
             }
             catch (Exception e) { Log.Write($"Input: {e.Message}"); }
             Thread.Sleep(20);
         }
+    }
+
+    /// <summary>VPX's flipper/magna/Start/Pause keys from VPinballX.ini (read-only, once); null if not found.</summary>
+    private static MenuKeys? ReadMenuKeys()
+    {
+        try
+        {
+            var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VPinballX", "VPinballX.ini");
+            return File.Exists(ini) ? MenuKeys.FromVpx(ConflictChecker.FromVpxIni(File.ReadAllText(ini))) : null;
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Reading VPX keys: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>A PinVol key action: OpenMenu opens the menu here, the rest go to the engine.</summary>
+    private void Fire(CabAction action, long now)
+    {
+        if (action == CabAction.OpenMenu) OpenMenu(now);
+        else Queue(action);
+    }
+
+    private void OpenMenu(long now)
+    {
+        if (_session is null)
+        {
+            if (!_menuKeysMissingLogged) Log.Write("VPX menu keys not found");
+            _menuKeysMissingLogged = true;
+            return;
+        }
+        if (_session.IsOpen) return;
+
+        _menu = new OverlayMenu(now);
+        _menuTable = _tableKey;
+        _holdBack!.SetActive(true);
+        Log.Write("Menu opened");
+        MenuChanged?.Invoke(_menu);
+        MenuSignals(_session.Open(_menuTable.StartsWith("VP."), now), now);
+    }
+
+    /// <summary>Held flippers/magnas repeat; idle timeout, reset-confirm expiry and table change.</summary>
+    private void MenuTick(long now)
+    {
+        MenuSignals(_session!.Tick(now), now);
+        if (_menu is not { } menu) return;
+
+        var armed = menu.ResetArmed;
+        menu.Tick(now);
+        if (menu.IsClosed) CloseMenu();
+        else if (_tableKey != _menuTable) CloseMenu(tableStillRunning: false);
+        else if (menu.ResetArmed != armed) MenuChanged?.Invoke(menu);
+    }
+
+    /// <summary>Acts on the session's signals; ends the menu when the session or the menu has closed.</summary>
+    private void MenuSignals(IReadOnlyList<MenuSignal> signals, long now)
+    {
+        foreach (var s in signals)
+        {
+            if (s.Kind == MenuSignalKind.TapPause) KeySender.Tap(_menuKeys!.Pause);
+            else if (s.Kind == MenuSignalKind.Command && _menu?.Handle(s.Command, now) is { } effect)
+            {
+                var monitors = Monitors.All();
+                Run((e, t) => e.ApplyMenu(effect, monitors, t));
+            }
+        }
+
+        if (_menu is null || signals.Count == 0) return;
+        if (!_session!.IsOpen || _menu.IsClosed) CloseMenu();
+        else MenuChanged?.Invoke(_menu);
+    }
+
+    /// <summary>
+    /// Closes the session (resumes the table if it paused it; a Close signal already did), stops holding
+    /// keys back and hides the menu. Hold-back goes off first, so an error can't leave keys held back.
+    /// </summary>
+    private void CloseMenu(bool tableStillRunning = true)
+    {
+        var resume = _session!.Close(tableStillRunning);
+        _menu = null;
+        _holdBack!.SetActive(false);
+        Log.Write("Menu closed");
+        foreach (var s in resume)
+            if (s.Kind == MenuSignalKind.TapPause) KeySender.Tap(_menuKeys!.Pause);
+        MenuChanged?.Invoke(null);
     }
 
     private void TableLoop()
@@ -88,6 +211,7 @@ public sealed class Workers(CabSoundEngine engine)
                 if (key != last)
                 {
                     last = key;
+                    _tableKey = key;
                     _queue.Add(() => { engine.TableChanged(key, Now); Log.Write($"Table: {key}"); });
                 }
             }

@@ -1,8 +1,6 @@
 using System;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -23,7 +21,6 @@ public sealed class Popup : Window
     private const double BarWidth = 260;
     private readonly ScaleTransform _barScale = new(0, 1);
     private readonly Border _bar;
-    private IntPtr _hwnd;
 
     public Popup(OverlayPlacement placement)
     {
@@ -33,14 +30,7 @@ public sealed class Popup : Window
             Background = Brushes.DeepSkyBlue, CornerRadius = new CornerRadius(7),
             RenderTransform = _barScale, RenderTransformOrigin = new Point(0, 0.5),
         };
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.NoResize;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
-        Topmost = true;
-        ShowInTaskbar = false;
-        ShowActivated = false;
-        Focusable = false;
+        OverlayWindow.Prepare(this);
 
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         panel.Children.Add(_table);
@@ -66,12 +56,6 @@ public sealed class Popup : Window
         ApplyLook();
 
         _hide.Tick += (_, _) => { _hide.Stop(); Hide(); };
-        SourceInitialized += (_, _) =>
-        {
-            _hwnd = new WindowInteropHelper(this).Handle;
-            var ex = GetWindowLong(_hwnd, GWL_EXSTYLE);
-            SetWindowLong(_hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_TOPMOST);
-        };
     }
 
     public void ShowInfo(PopupInfo info)
@@ -85,12 +69,7 @@ public sealed class Popup : Window
         _barScale.BeginAnimation(ScaleTransform.ScaleXProperty,
             new DoubleAnimation(info.Level, TimeSpan.FromMilliseconds(150)) { EasingFunction = new QuadraticEase() });
 
-        // First show: invisible until moved, so it never flashes at WPF's default size over the game
-        if (!IsVisible) { Opacity = 0; Show(); }
-        // Pixels, not WPF units, so it lands exactly where PinVol's pop-up did on a scaled 4K screen
-        var r = OverlayLayout.Place(_placement, Monitors.All());
-        SetWindowPos(_hwnd, HWND_TOPMOST, r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        Opacity = 1;
+        OverlayWindow.ShowAt(this, _placement);
         _hide.Stop();
         _hide.Start();
     }
@@ -108,7 +87,7 @@ public sealed class Popup : Window
         _box.Width = _placement.Width;
         _box.Height = _placement.Height;
         _box.LayoutTransform = new RotateTransform(_placement.Rotation);
-        _box.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(_placement.OpacityPercent * 255 / 100.0), 0x10, 0x10, 0x14));
+        _box.Background = OverlayWindow.Backdrop(_placement.OpacityPercent);
     }
 
     private static TextBlock Text(double size) => new()
@@ -116,13 +95,4 @@ public sealed class Popup : Window
         FontSize = size, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
-
-    private const int GWL_EXSTYLE = -20;
-    private const int WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
-    private const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
-    private static readonly IntPtr HWND_TOPMOST = new(-1);
-
-    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-    [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 }

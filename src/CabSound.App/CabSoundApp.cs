@@ -25,6 +25,7 @@ public sealed class CabSoundApp
     {
         _pinVolExe = pinVolExe;
         var popup = new Popup(data.Overlays!.Popup);
+        var menuWindow = new MenuWindow(data.Overlays.Menu);
         _engine = new CabSoundEngine(data, new EngineOutput(data.DeviceId, data.DeviceName, popup, Warn));
         _workers = new Workers(_engine);
 
@@ -49,7 +50,21 @@ public sealed class CabSoundApp
 
         _tray = new Forms.NotifyIcon { Icon = SystemIcons.Application, Text = "CabSound", ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => OpenWindow();
-        _workers.StateChanged += s => Application.Current.Dispatcher.BeginInvoke(() => { popup.Place(s.Overlays.Popup); _window?.ShowState(s); });
+        _workers.StateChanged += s => Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            _state = s;
+            popup.Place(s.Overlays.Popup);
+            menuWindow.Place(s.Overlays.Menu);
+            if (_menu is not null) menuWindow.Show(_menu, s);
+            _window?.ShowState(s);
+        });
+        _workers.MenuChanged += m => Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            _menu = m;
+            if (m is null) menuWindow.HideMenu();
+            else if (_state is { } s) menuWindow.Show(m, s);
+            else _workers.Run((_, _) => { }); // no values yet: any work item publishes the state
+        });
 
         if (!deviceFound) Warn($"Sound card '{data.DeviceName}' not found. Table volume won't change.");
         if (apo == EqApoStatus.NotInstalled)
@@ -62,6 +77,8 @@ public sealed class CabSoundApp
     }
 
     private MainWindow? _window;
+    private EngineState? _state;   // latest engine state (UI thread)
+    private OverlayMenu? _menu;    // open on-screen menu, null = closed (UI thread)
 
     /// <summary>Shows the CabSound window (created once; closing only hides it) and asks the engine for its state.</summary>
     private void OpenWindow()
