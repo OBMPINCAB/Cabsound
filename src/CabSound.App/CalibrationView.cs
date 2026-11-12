@@ -19,8 +19,10 @@ public sealed class CalibrationView : StackPanel
     private readonly TextBlock _headroom = new() { FontSize = 16, Margin = new Thickness(0, 12, 0, 4) };
     private readonly TextBlock _written = new() { Opacity = 0.7 };
     private readonly TextBlock _calibrated = new() { Opacity = 0.7, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TextBlock _limit = new() { Opacity = 0.7 };
     private EngineState? _state;
     private CalibrationSession? _session;
+    private bool _limitCheckNext;   // the wizard closed through "Find the exciter limit…": open it once the calibration is applied
 
     public CalibrationView(Workers workers)
     {
@@ -31,8 +33,12 @@ public sealed class CalibrationView : StackPanel
         wizard.Click += (_, _) => OpenWizard();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         buttons.Children.Add(wizard);
+        var limit = new Button { Content = "Find the exciter limit…" };
+        limit.Click += (_, _) => OpenLimitCheck();
+        buttons.Children.Add(limit);
         Children.Add(buttons);
         Children.Add(_calibrated);
+        Children.Add(_limit);
 
         Children.Add(new TextBlock
         {
@@ -67,13 +73,36 @@ public sealed class CalibrationView : StackPanel
         _calibrated.Text = s.CalibratedOn is null
             ? "Not calibrated with a meter yet"
             : $"Calibrated with a phone meter on {s.CalibratedOn}{(s.CalibrationChangedByHand ? " (changed by hand since)" : "")}";
+        _limit.Text = s.ExciterLimit is { } limit
+            ? $"Lowest clean exciter cut: {LowCutChoices.CabinetLabel(limit.Cut)} ({limit.MeasuredOn})"
+            : "Exciter limit not measured yet";
+
+        // After the wizard's "Find the exciter limit…": this state is the first one outside calibration mode,
+        // so it holds the calibration just applied
+        if (_limitCheckNext && !s.Calibrating)
+        {
+            _limitCheckNext = false;
+            OpenLimitCheck();
+        }
+    }
+
+    private void OpenLimitCheck()
+    {
+        if (StartSession() is not { } started) return;
+        var window = new ExciterLimitWindow(started.Session, started.State) { Owner = Window.GetWindow(this) };
+        window.Closed += (_, _) => EndSession(started.Session);
+        window.Show();
     }
 
     private void OpenWizard()
     {
         if (StartSession() is not { } started) return;
         var window = new CalibrationWizardWindow(started.Session, started.State) { Owner = Window.GetWindow(this) };
-        window.Closed += (_, _) => EndSession(started.Session);
+        window.Closed += (_, _) =>
+        {
+            EndSession(started.Session);
+            _limitCheckNext = window.OpenLimitCheck;
+        };
         window.Show();
     }
 

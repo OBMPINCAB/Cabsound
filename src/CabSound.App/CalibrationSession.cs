@@ -95,6 +95,12 @@ public sealed class CalibrationSession(Workers workers, EngineState state) : IDi
         workers.Run((e, now) => e.EndCalibration(apply, Today, now));
     }
 
+    /// <summary>Stores the limit check's result (only the rattle warning uses it).</summary>
+    public void SaveExciterLimit(int? cut)
+    {
+        if (Active) workers.Run((e, now) => e.SaveExciterLimit(cut, Today, now));
+    }
+
     /// <summary>Every engine state, from the Calibration tab: calibration mode ended by the engine = a table started.</summary>
     public void OnState(EngineState s)
     {

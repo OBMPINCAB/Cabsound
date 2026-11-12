@@ -31,7 +31,7 @@ public sealed class CalibrationWizardWindow : Window
     private readonly Button _next = new() { Content = "Next", Width = 90, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _apply = new() { Content = "Apply", Width = 90, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _limit = new() { Content = "Find the exciter limit…", Margin = new Thickness(0, 0, 8, 0) };
-    private readonly Button _cancel = new() { Content = "Cancel", Width = 90, IsCancel = true };
+    private readonly Button _cancel = new() { Content = "Cancel", Width = 90 };   // not IsCancel: a stray Esc must not throw the readings away
     private bool _finished;   // closing after Apply or after the session stopped: no Cancel needed
 
     /// <summary>Set when the window closed through "Find the exciter limit…": the limit check should open next.</summary>
@@ -91,12 +91,14 @@ public sealed class CalibrationWizardWindow : Window
 
     private void Apply(bool thenLimitCheck)
     {
+        // The readings are logged also when the old values are kept: they tell why the check failed
+        foreach (var line in _wizard.LogLines) Log.Write($"Calibration wizard: {line}");
         if (_wizard.ToApply is { } values)
         {
-            foreach (var line in _wizard.LogLines) Log.Write($"Calibration wizard: {line}");
             Log.Write($"Calibration wizard: wizard volume {_volume.Value}; applied backbox {values.Backglass}, front {values.Front}, rear {values.Rear}");
             OpenLimitCheck = thenLimitCheck;
         }
+        else Log.Write($"Calibration wizard: wizard volume {_volume.Value}; nothing applied");
         _finished = true;
         _session.End(_wizard.ToApply);
         Close();
