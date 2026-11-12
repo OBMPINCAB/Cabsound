@@ -110,10 +110,10 @@ public sealed class MenuWindow : Window
             MenuRow.Backbox => Db(t.BackglassDb),
             MenuRow.FrontExciters => Db(t.FrontDb),
             MenuRow.RearExciters => Db(t.RearDb),
-            MenuRow.BackboxLowCut => (LowCutChoices.Label(t.BackboxLowCut), false),
-            MenuRow.ExciterLowCut => LowCutChoices.IsRisky(LowCutGroup.Exciters, t.ExciterLowCut)
-                ? (LowCutChoices.Label(t.ExciterLowCut) + " (listen for rattle)", true)
-                : (LowCutChoices.Label(t.ExciterLowCut), false),
+            MenuRow.BackboxLowCut => (LowCutChoices.TableLabel(s.Sound, LowCutGroup.Backbox, t.BackboxLowCut), false),
+            MenuRow.ExciterLowCut => LowCutChoices.IsRisky(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut)
+                ? (LowCutChoices.TableLabel(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut) + " (listen for rattle)", true)
+                : (LowCutChoices.TableLabel(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut), false),
             MenuRow.GlobalVolume => ($"{(s.NightMode ? s.NightVolume : s.GlobalVolume)}", false),
             MenuRow.NightMode => (s.NightMode ? "On" : "Off", false),
             MenuRow.Reset => menu.ResetArmed ? ("Press again to reset", true) : ("System volume, 0 dB", false),

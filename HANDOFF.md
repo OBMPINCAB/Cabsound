@@ -2,6 +2,38 @@
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
+## Sound system audit (2026-11-11 evening, read-only, nothing changed)
+- Owner: "higher fidelity now". Found: (1) C-Media driver output is 8 ch / 48 kHz / **24-bit** (Microsoft's driver: 16-bit);
+  (2) since 14:12 the owner set per-table low cuts on 17 of 171 tables, mostly **Exciter low cut Off + Backbox one 90 Hz**
+  (full-range exciters, amp gets bass for sub + shaker); the other 154 tables still use the cabinet default 2× 90 Hz;
+  (3) Calibration backbox -10 → -12.
+- OK as is: Equalizer APO Active (config.txt = one Include), Windows speaker setup 7.1 with Center/Sub unticked,
+  enhancements off, driver DSP off (`EnableXear3D`, `BassManagement`, `SideRearXchg`, `FrontRearXchg` all 0),
+  VPX `Sound3D = 5` (VPX itself saved 5 at 19:44), VPinMAME 48000 Hz on all ROMs, PuP volumes 100.
+- **Changed with the owner's OK (evening):** `PinUpPlayer.ini` `SoundDeviceIndex64` 5 → 4. 5 meant "4 - LG TV SSCR2" in
+  PuP's own list (`pupSoundIndex.txt`); the USB card is 4 (2 = Windows default, also the USB card). Likely shifted by
+  the driver change. Backup: `App\backups\PinUpPlayer.ini.*.bak`. Not heard yet: owner checks a PuP-pack table. If a
+  driver change reorders the list again, re-check `pupSoundIndex.txt`.
+- **DONE 19:59 (published to `App`, NOT committed, 405 tests): cabinet low cut per group.** Sound tab: the Original /
+  Gentle radio buttons are replaced by two lists, "Backbox (sub)" and "Exciters (shaker)": Two 90 Hz cuts (original) /
+  120 / 90 / 60 / 40 Hz / Off (`SoundSettings.BackboxCut` / `ExciterCut`, `LowCutChoices.SetCabinet`). Table pickers
+  and the menu rows show "Cabinet default (…)" with the current default; a table on the default with a risky cabinet
+  exciter cut shows "(listen for rattle)". Backups `App\backups\*.20261111-195933.bak`. The cabinet default itself is
+  unchanged (still 2× 90 Hz): the owner picks it. **Owner checks:** Sound tab shows the two lists; picking one changes
+  the sound on a table without its own cut and is kept after a restart; first exciter pick under 60 Hz warns once.
+  Not seen on screen by Claude. Unused so far: `LowCutChoices.LevelSum`, the `System.Speech` package in Platform.
+- **20:09 (published, not committed, 406 tests):** two more cabinet low cuts to experiment with, **150 Hz** and
+  **50 Hz** (`LowCutChoices.CabinetChoices`; cabinet lists only, a table's own list is unchanged).
+- **20:03, owner asked: all tables reset** (edited `CabSound.json` with CabSound closed): Backbox / Front / Rear / Sub
+  = 0 and both low cuts = Cabinet default on all 168 table rows (150 changed). Kept: every table's Volume / Volume2,
+  the rows System, Visual Pinball, PinUP Popper, calibration, all settings. Undo = copy
+  `App\backups\CabSound.json.20261111-200300-before-reset.bak` over `App\CabSound.json` with CabSound closed.
+- **Owner wants next (design not started, needs a spec):** up to 6 presets that cover all tables + "set all to default",
+  then fine tuning per table; and a robust calibration. Proposal given 2026-11-11: level = calibration + preset +
+  small table offset; preset = Backbox / Front / Rear dB + both low cuts; calibration with band-limited noise,
+  repeated readings, spread check, amp-knob advice when a group needs a big cut.
+- Backbox runs at -22 dB digital (16-bit DAC chip): better to lower it on the amp and raise the calibration.
+
 ## Where things stand (2026-11-11, afternoon)
 - **CabSound owns config.txt** (took over 2026-11-11 07:22; `config.txt` = one Include of `CabSound.txt`). It ran
   07:22–08:22, then Windows shut down. Not running now.
@@ -98,7 +130,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   (`EqApoFile.Build`, `TestTone.ChannelsFor`; 388 tests). No data change needed: the saved Front/Rear numbers were
   always tuned on the same physical exciters (PinVol era and swap-ON era both put "Front" on the exciters near the
   player). `CabSound.txt` now has `Channel: RL RR` (front) before `Channel: SL SR` (rear); backup of the old file and
-  exe: `App\backups\*.20261111-141238.bak`. Owner check: Front exciters up/down on a table changes the pair near him.
+  exe: `App\backups\*.20261111-141238.bak`. **Owner confirmed 2026-11-11: "Front exciters down" quietens the pair near him.**
   Voice check for this layout: front voices on ch 4 5, rear on ch 6 7. Still uncommitted as well: Probe `listen` mode
   (`tools/CabSound.Probe/ListenTest.cs`), CLAUDE.md and this file.
 

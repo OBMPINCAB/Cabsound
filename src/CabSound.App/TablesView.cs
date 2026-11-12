@@ -23,8 +23,8 @@ public sealed class TablesView : DockPanel
     private readonly LevelSlider _backbox = new("Backbox", decibels: true);
     private readonly LevelSlider _front = new("Front exciters", decibels: true);
     private readonly LevelSlider _rear = new("Rear exciters", decibels: true);
-    private readonly LowCutPicker _backboxCut = new("Backbox low cut");
-    private readonly LowCutPicker _exciterCut = new("Exciter low cut");
+    private readonly LowCutPicker _backboxCut = new("Backbox low cut", LowCutGroup.Backbox);
+    private readonly LowCutPicker _exciterCut = new("Exciter low cut", LowCutGroup.Exciters);
     private readonly StackPanel _editor =new() { Width = 520, Margin = new Thickness(16, 0, 0, 0), Visibility = Visibility.Hidden };
     private readonly Button _copy = new() { Content = "Copy levels to…" };
     private readonly Button _reset = new() { Content = "Reset selected", Margin = new Thickness(8, 0, 0, 0) };
@@ -129,8 +129,8 @@ public sealed class TablesView : DockPanel
         _backbox.Show(t.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, "");
         _front.Show(t.FrontDb, -s.CutLimitDb, s.BoostLimitDb, "");
         _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, "");
-        _backboxCut.Show(t.BackboxLowCut);
-        _exciterCut.Show(t.ExciterLowCut);
+        _backboxCut.Show(t.BackboxLowCut, s.Sound);
+        _exciterCut.Show(t.ExciterLowCut, s.Sound);
     }
 
     /// <summary>Slider edits change one value of the selected table, as it is on the engine thread.</summary>

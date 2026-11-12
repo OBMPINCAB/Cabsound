@@ -87,6 +87,12 @@
 ## Sound Setup
 - **Bass routing test + analysis (done early, step B):** backs up config.txt, temporarily removes the high-pass, plays a 40 Hz tone per input (Backbox, Front, Back); owner answers Yes / A little / No. Bass sweep per group for rattles. Analysis in plain words + recommended settings (which groups keep the cut, gentler cut where the amp needs bass, amp knob positions). One-click apply with backup; config restored automatically after the test; results saved.
 - Channel test, pink-noise level matching with phone meter (sets the cabinet calibration), crossovers, exciter buzz finder.
+- **Troubleshooting screen (owner asked 2026-11-11; not built, comes with the calibration wizard):** the Probe's
+  checks inside CabSound, in plain words. (1) "Where does each channel play?" = the voice check, one speaker at a time.
+  (2) "What does this table send?" = live level per channel (Probe `listen`), e.g. flippers must show on Front
+  exciters. (3) Guided "flippers heard front and rear": checks VPX `Sound3D = 5`, jack swap, driver DSP off, then
+  the single-exciter clack test; if routing is right it says so (the low part of a flipper travels through the
+  cabinet) and offers the remedies: exciter low cut 120 / 150 Hz, Rear exciters down, amp shaker knob. (4) Buzz finder.
 - **Bass routing result (decide with owner before step I):** sub is fed only by L R, shaker only by the exciter channels. Any cut in Equalizer APO reaches the amp's sub/shaker too, so it trades exciter/backbox protection for sub/shaker bass. Open questions: does the amp already filter bass out of its backbox/exciter outputs (then the APO cuts can be lowered or removed)? Candidate: L R single gentle cut ~40 Hz (or none); exciters one cut ~50–60 Hz instead of two at 90 Hz. Check by ear/for rattles with the bass sweep.
 - **Keep exciter protection:** the existing low cut on exciters stays whatever the table level (adjusted by the bass routing result).
 

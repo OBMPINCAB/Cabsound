@@ -48,7 +48,7 @@ public static class EqApoFile
         void Group(string channels, LowCutGroup group, int? tableCut, int levelDb)
         {
             text.Append($"Channel: {channels}\r\n");
-            foreach (var hz in LowCuts(sound.LowCut, group, tableCut)) text.Append($"Filter: ON HP Fc {hz} Hz\r\n");
+            foreach (var hz in LowCuts(sound, group, tableCut)) text.Append($"Filter: ON HP Fc {hz} Hz\r\n");
             if (sound.Dip250) text.Append(DipLine + "\r\n");
             text.Append($"Preamp: {levelDb} dB\r\n");
         }
@@ -62,11 +62,11 @@ public static class EqApoFile
     }
 
     /// <summary>The low-cut frequencies written for a group, one filter line each: the table's choice, else the cabinet's.</summary>
-    public static int[] LowCuts(LowCutMode mode, LowCutGroup group, int? tableCut) => tableCut switch
-    {
-        0 => [],
-        { } hz => [hz],
-        null when mode == LowCutMode.Original => [90, 90],
-        null => group == LowCutGroup.Backbox ? [40] : [60],
-    };
+    public static int[] LowCuts(SoundSettings sound, LowCutGroup group, int? tableCut) =>
+        (tableCut ?? LowCutChoices.Cabinet(sound, group)) switch
+        {
+            0 => [],
+            { } hz => [hz],
+            null => [90, 90],
+        };
 }
