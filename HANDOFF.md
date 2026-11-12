@@ -2,6 +2,24 @@
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
+## 2026-11-12: levels did nothing = Windows "audio enhancements" off (fixed by the owner)
+- Owner 05:00: level keys / low cuts changed nothing; table volume and master volume worked. `CabSound.txt` was
+  written correctly. Cause: the card's `FxProperties` value `{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5` = 1
+  ("disable all enhancements"): Windows then loads no effect, Equalizer APO is bypassed. Owner set Audio enhancements
+  to on (Windows Settings → System → Sound → the card); levels work again. The owner had switched it off himself while chasing the flipper spread (2026-11-11, between about
+  18:00 and 20:00), not knowing Equalizer APO needs it (the audit below listed "enhancements off" as OK: that was wrong, and
+  "higher fidelity now" may have been the bypass). Anything judged by ear after that moment was heard without
+  Equalizer APO (possibly the 17 per-table low cuts, the 20:09 cabinet low-cut tries, calibration backbox −12).
+- **Built (473 tests, NOT published, NOT committed):** new status `EqApoStatus.EnhancementsOff`. The decision and the
+  warning texts moved to Core (`EqApoHealth.Status` / `Warning`, tests `EqApoHealthTests`); the Platform's `EqApoCheck`
+  only reads the registry. Start-up logs "Equalizer APO: EnhancementsOff" and shows the tray warning; Probe `eqapo`
+  prints it too (now "Active" on the cabinet).
+- Limits: checked at start-up only (switched off while CabSound runs = not noticed until the next start); the warning
+  is a tray balloon (easy to miss at boot); the EnhancementsOff path was not seen on the real cabinet (unit tests only).
+- Presets cabinet check 1: owner 2026-11-12, with Equalizer APO back on: "the sound is fine now", level keys work.
+  Owner also confirmed: **all 11 menu rows fit the box** (part of check 4).
+  **Owner's plan: start fresh and readjust all tables when the app is complete**, so per-table listening checks wait.
+
 ## Sound system audit (2026-11-11 evening, read-only, nothing changed)
 - Owner: "higher fidelity now". Found: (1) C-Media driver output is 8 ch / 48 kHz / **24-bit** (Microsoft's driver: 16-bit);
   (2) since 14:12 the owner set per-table low cuts on 17 of 171 tables, mostly **Exciter low cut Off + Backbox one 90 Hz**

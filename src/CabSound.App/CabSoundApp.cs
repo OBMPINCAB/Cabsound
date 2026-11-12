@@ -72,10 +72,7 @@ public sealed class CabSoundApp
         });
 
         if (!deviceFound) Warn($"Sound card '{data.DeviceName}' not found. Table volume won't change.");
-        if (apo == EqApoStatus.NotInstalled)
-            Warn("Equalizer APO isn't installed. Levels won't apply until it is (then restart CabSound).");
-        else if (apo == EqApoStatus.NotOnDevice)
-            Warn("Equalizer APO isn't active on the sound card. Levels won't apply. Right-click → Fix Equalizer APO.");
+        if (apo is { } status && EqApoHealth.Warning(status) is { } warning) Warn(warning);
 
         _workers.Start();
         Log.Write("Running");

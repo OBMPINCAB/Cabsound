@@ -14,7 +14,7 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 460 passed, 0 failed.
+  Last result: 473 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
@@ -62,6 +62,9 @@ for where the last session stopped.
   tests: clacks clearly front vs rear, thumps not). That part is physical, not routing.
   Tones/chimes by ear were unreliable (the playfield rings); use the Probe `voice` check for channel tests and
   `listen` (per-channel loopback levels after Equalizer APO) to see what a program sends.
+  **Windows "Audio enhancements" must stay ON for the card** (Settings → System → Sound → the card). Off = Equalizer
+  APO bypassed: levels and low cuts do nothing, table volume still works (found 2026-11-12; registry
+  `...\MMDevices\Audio\Render\{endpoint}\FxProperties`, value `{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5` = 1 means off).
 - PinOne = joystick 0; every button sends key + joystick button (e.g. L flipper = LShift + btn 4).
   Popper JoyCodes are 0-based. PinVol-only buttons: btn 20/21 VolUp/Down, 19/16 F4/F5,
   17/18 Ctrl+I/Ctrl+G. btn 24 unknown/free.
