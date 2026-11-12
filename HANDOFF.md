@@ -20,6 +20,12 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   Owner also confirmed: **all 11 menu rows fit the box** (part of check 4).
   **Owner's plan: start fresh and readjust all tables when the app is complete**, so per-table listening checks wait.
 
+- **Calibration wizard spec written 2026-11-12, awaiting the owner's review:**
+  `docs/superpowers/specs/2026-11-12-calibration-wizard-design.md` (equal loudness with a phone meter: amp knobs
+  first, typed fine trim, verify; plus the optional exciter limit check). No plan, no code yet. After approval:
+  writing-plans. Later specs, in order: in-app voice check, troubleshooting screen.
+- Enhancements check committed (948c13e), still not published to `App`.
+
 ## Sound system audit (2026-11-11 evening, read-only, nothing changed)
 - Owner: "higher fidelity now". Found: (1) C-Media driver output is 8 ch / 48 kHz / **24-bit** (Microsoft's driver: 16-bit);
   (2) since 14:12 the owner set per-table low cuts on 17 of 171 tables, mostly **Exciter low cut Off + Backbox one 90 Hz**
