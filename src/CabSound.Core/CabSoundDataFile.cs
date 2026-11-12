@@ -9,6 +9,9 @@ namespace CabSound.Core;
 /// </summary>
 public sealed record ExciterLimit(int? Cut, string MeasuredOn);
 
+/// <summary>The last finished speaker check: its one-line verdict and the date ("yyyy-MM-dd").</summary>
+public sealed record SpeakerCheckResult(string Summary, string CheckedOn);
+
 /// <summary>Pop-up position/size in screen pixels, and rotation (0/90/180/270) for a rotated cabinet screen.</summary>
 public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Rotation)
 {
@@ -32,6 +35,7 @@ public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Ro
 /// CalibratedOn = date ("yyyy-MM-dd") of the last applied calibration wizard run; CalibratedValues = the
 /// calibration it applied (a hand change since then shows as "changed by hand"). ExciterLimit = the lowest
 /// clean exciter low cut found by the limit check. All three are missing until the owner has run them.
+/// SpeakerCheck = the last finished speaker check (null until one was run).
 /// </summary>
 public sealed record CabSoundData(
     GroupLevels Calibration,
@@ -52,7 +56,8 @@ public sealed record CabSoundData(
     List<Preset>? Presets = null,
     string? CalibratedOn = null,
     GroupLevels? CalibratedValues = null,
-    ExciterLimit? ExciterLimit = null)
+    ExciterLimit? ExciterLimit = null,
+    SpeakerCheckResult? SpeakerCheck = null)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 

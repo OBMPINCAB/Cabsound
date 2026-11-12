@@ -6,6 +6,7 @@ namespace CabSound.Core;
 /// Calibrating = a calibration window is open (trial levels are written, keys do nothing).
 /// CalibratedOn = date of the last applied wizard run (null = never); CalibrationChangedByHand = a slider
 /// changed the calibration since. ExciterLimit = the measured rattle limit (null = not measured).
+/// SpeakerCheck = the last finished speaker check (null = never run).
 /// </summary>
 public sealed record EngineState(
     string Table,
@@ -28,7 +29,8 @@ public sealed record EngineState(
     string? CalibratedOn,
     bool CalibrationChangedByHand,
     ExciterLimit? ExciterLimit,
-    string SoundCardName)
+    string SoundCardName,
+    SpeakerCheckResult? SpeakerCheck = null)
 {
     /// <summary>The preset the running table is on.</summary>
     public Preset CurrentPreset => PresetOf(Levels);

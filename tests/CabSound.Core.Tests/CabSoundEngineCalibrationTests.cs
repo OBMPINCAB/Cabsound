@@ -406,6 +406,47 @@ public class CabSoundEngineCalibrationTests
         Assert.Equal(new ExciterLimit(cut, "2026-11-12"), output.Saves[^1].ExciterLimit);
     }
 
+    // --- Speaker check: the jack swap fix while the check is open, and its saved result ---
+
+    [Fact]
+    public void SetSound_WhileCalibrating_RewritesTheCheckFileWithTheJackSwap()
+    {
+        var (engine, output) = Calibrating();
+        var swapped = Sound with { JacksSwapped = true };
+
+        engine.SetSound(swapped, 0);
+        engine.Tick(10_000);
+
+        Assert.Equal(EqApoFile.BuildCalibration(Flat, null, swapped), output.Includes[^1]);
+        Assert.Contains("Copy: SL=RL SR=RR RL=SL RR=SR", output.Includes[^1]);
+    }
+
+    [Fact]
+    public void EndCalibration_AfterSetSound_NormalFileHasTheJackSwap()
+    {
+        var (engine, output) = Calibrating();
+        engine.SetSound(Sound with { JacksSwapped = true }, 0);
+
+        engine.EndCalibration(null, Today, 0);
+        engine.Tick(10_000);
+
+        Assert.Equal(Normal("System", Data() with { Sound = Sound with { JacksSwapped = true } }).Include, output.Includes[^1]);
+        Assert.True(output.Saves[^1].Sound!.JacksSwapped);
+    }
+
+    [Fact]
+    public void SaveSpeakerCheck_StoresSummaryAndDate()
+    {
+        var (engine, output) = Engine();
+        Assert.Null(engine.State.SpeakerCheck);
+
+        engine.SaveSpeakerCheck("all correct", Today, 0);
+
+        Assert.Equal(new SpeakerCheckResult("all correct", "2026-11-12"), engine.State.SpeakerCheck);
+        engine.Tick(2000);
+        Assert.Equal(new SpeakerCheckResult("all correct", "2026-11-12"), output.Saves[^1].SpeakerCheck);
+    }
+
     [Fact]
     public void State_Calibrating_IsTrueBetweenBeginAndEnd()
     {

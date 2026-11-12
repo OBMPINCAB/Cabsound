@@ -3,7 +3,7 @@ namespace CabSound.Core;
 /// <summary>
 /// A new sound-card driver (or a different card) can move the Side and Rear jacks: on 2026-11-10 a
 /// Windows update swapped them, on 2026-11-11 the C-Media driver replaced Microsoft's. CabSound can't
-/// hear which jack is which, so at start-up it tells the owner to run the voice check.
+/// hear which jack is which, so at start-up it tells the owner to run the speaker check (Sound tab).
 /// </summary>
 public static class ChannelCheckAdvice
 {
@@ -16,7 +16,7 @@ public static class ChannelCheckAdvice
         var what = driverChanged
             ? $"The sound card's driver changed:\n\n  was: {savedDriver}\n  now: {currentDriver}"
             : "CabSound is using a different sound card output than last time.";
-        return what + "\n\nThe Side and Rear jacks may have moved. Run the Probe voice check, then set " +
-               "\"Side and Rear jacks are swapped\" on the Sound tab so each channel comes from the right place.";
+        return what + "\n\nThe Side and Rear jacks may have moved. Open the Sound tab and press " +
+               "\"Check the speakers…\": it tells you if the jack swap must change.";
     }
 }

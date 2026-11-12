@@ -116,6 +116,13 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _writes.DataChanged(nowMs);
     }
 
+    /// <summary>A finished speaker check: its one-line verdict, shown on the Sound tab.</summary>
+    public void SaveSpeakerCheck(string summary, DateOnly today, long nowMs)
+    {
+        data = data with { SpeakerCheck = new SpeakerCheckResult(summary, today.ToString("yyyy-MM-dd")) };
+        _writes.DataChanged(nowMs);
+    }
+
     public void Handle(CabAction action, long nowMs)
     {
         if (Calibrating) return;
@@ -401,7 +408,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
                 data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId, _presets.ToList(),
                 Calibrating, data.CalibratedOn,
-                CalibrationChangedByHand: data.CalibratedOn is not null && data.CalibratedValues != c, data.ExciterLimit, data.DeviceName);
+                CalibrationChangedByHand: data.CalibratedOn is not null && data.CalibratedValues != c, data.ExciterLimit, data.DeviceName,
+                data.SpeakerCheck);
         }
     }
 

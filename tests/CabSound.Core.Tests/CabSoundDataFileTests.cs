@@ -224,6 +224,18 @@ public sealed class CabSoundDataFileTests : IDisposable
         Assert.Null(loaded.CalibratedOn);
         Assert.Null(loaded.CalibratedValues);
         Assert.Null(loaded.ExciterLimit);
+        Assert.Null(loaded.SpeakerCheck);
+    }
+
+    [Fact]
+    public void SpeakerCheck_RoundTrips()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var result = new SpeakerCheckResult("front and rear exciters are exchanged", "2026-11-12");
+
+        CabSoundDataFile.Save(path, Sample() with { SpeakerCheck = result });
+
+        Assert.Equal(result, CabSoundDataFile.Load(path).SpeakerCheck);
     }
 
     [Theory]

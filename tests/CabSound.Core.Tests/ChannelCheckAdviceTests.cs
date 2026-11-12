@@ -27,24 +27,26 @@ public class ChannelCheckAdviceTests
     }
 
     [Fact]
-    public void DriverChanged_NamesBothAndAsksForTheVoiceCheck()
+    public void DriverChanged_NamesBothAndAsksForTheSpeakerCheck()
     {
         var advice = ChannelCheckAdvice.For(Microsoft, CMedia, cardChanged: false);
 
         Assert.NotNull(advice);
         Assert.Contains(Microsoft, advice);
         Assert.Contains(CMedia, advice);
-        Assert.Contains("voice check", advice);
+        Assert.Contains("Check the speakers", advice);
+        Assert.DoesNotContain("Probe", advice);
         Assert.Contains("jacks", advice);
     }
 
     [Fact]
-    public void CardChanged_AsksForTheVoiceCheck_EvenWithoutAKnownDriver()
+    public void CardChanged_AsksForTheSpeakerCheck_EvenWithoutAKnownDriver()
     {
         var advice = ChannelCheckAdvice.For(null, null, cardChanged: true);
 
         Assert.NotNull(advice);
-        Assert.Contains("voice check", advice);
+        Assert.Contains("Check the speakers", advice);
+        Assert.DoesNotContain("Probe", advice);
     }
 
     [Fact]
