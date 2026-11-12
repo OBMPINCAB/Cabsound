@@ -14,7 +14,8 @@ namespace CabSound.App;
 /// Table: asks Windows which table runs every 2 s and queues changes. Engine: the only thread that
 /// touches the engine (actions, ticks, file writes); flushes pending writes when stopping.
 /// </summary>
-public sealed class Workers(CabSoundEngine engine)
+/// <param name="checkPrograms">Called by the engine thread every 2 s (Windows' volume mixer check); null = none.</param>
+public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
 {
     private readonly BlockingCollection<Action> _queue = new();
     private readonly CancellationTokenSource _stop = new();
@@ -255,12 +256,19 @@ public sealed class Workers(CabSoundEngine engine)
 
     private void EngineLoop()
     {
+        long nextProgramCheck = 0;
         while (!_stop.IsCancellationRequested)
         {
             try
             {
                 if (_queue.TryTake(out var work, 50)) { work(); UpdateStatus(); }
                 engine.Tick(Now);
+                // Not queued: queued work publishes the state, and this changes none of it
+                if (checkPrograms is not null && Now >= nextProgramCheck)
+                {
+                    nextProgramCheck = Now + 2000;
+                    checkPrograms();
+                }
             }
             catch (Exception e) { Log.Write($"Engine: {e}"); }
         }

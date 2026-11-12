@@ -14,7 +14,7 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 696 passed, 0 failed.
+  Last result: 715 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
@@ -30,6 +30,9 @@ for where the last session stopped.
   (Now Playing / Tables / Presets / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md). Presets built 2026-11-11. Calibration wizard + exciter limit check built 2026-11-12 (Calibration tab; cabinet checks open: HANDOFF.md "Start here"). Menu "Save / reset" page built 2026-11-12. All published 2026-11-12 12:24. Next: the cabinet checks; then the in-app voice check and troubleshooting screen specs; step G after that.
 
 ## Cabinet facts (verified)
+- **Owner's choice 2026-11-12 (supersedes every "`Sound3D = 5`" line below): VPX `Sound3D = 4`**, "7.1 surround
+  (front is rear, back is side, backbox is front)". Owner: it sounds the best. Do NOT set it back to 5 and do not
+  treat 4 as a fault. Jack swap stays OFF.
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:
   %APPDATA%\VPinballX\VPinballX.ini. Popper DB: C:\vPinball\PinUPSystem\PUPDatabase.db.
 - PinVol: C:\Users\PINBALL\Desktop\PinVol-20251008 (171 table rows; most at BG -10 / +10 / +10).

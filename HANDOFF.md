@@ -12,6 +12,27 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - **Next action: the owner's cabinet checks below.** Not done: a fresh-context code review (only the author's own
   read; see "Calibration wizard" below).
 
+## 2026-11-12 12:38: no table sound = Visual Pinball at 0% in Windows' volume mixer
+- Owner: sound in Popper, none in a table. Cause: Windows' per-program volume for `VPinballX64.exe` on the USB card
+  was about 0% (saved 2026-11-12 08:54:46, during the JAWS session; who set it is unknown, the value was not an
+  exact 0). CabSound's files, levels and the card volume were fine.
+- Fixed with the owner's OK: saved value set to 100% in the registry with VPX closed (`HKCU\Software\Microsoft\
+  Internet Explorer\LowRegistry\Audio\PolicyConfig\PropertyStore\394c0f4f_0`, value `3`, float at byte 8). Backup
+  `App\backups\VPX-mixer-volume.20261112-124310.reg`. **Not heard yet: owner starts a table.**
+- **PUBLISHED 2026-11-12 15:24** (owner's OK; CabSound force-closed, no table running; backups
+  `App\backups\*.20261112-152445.bak`). New build started clean, no "Volume mixer check failed" line. The fix itself
+  has not been seen working: no program was turned down at that moment. Not committed.
+- **Built (715 tests, App + Probe build clean):** every 2 s the engine thread checks
+  the card's volume mixer; a pinball program (process name starts with `VPinballX`, `Future Pinball`, `PinUp`) that
+  is under 100% or muted is set to 100% / unmuted, with a log line and a tray message. Owner chose "fix and log" and
+  "all pinball programs". Core `ProgramVolumes` (+ tests), Platform `ProgramVolumeFix`, `EngineOutput.FixProgramVolumes`,
+  `Workers(engine, checkPrograms)`. Not unit-tested: the Platform part and the wiring. Never run on the cabinet.
+- **Also found:** `Sound.JacksSwapped` was `true` at 12:38 (was `false` in the 10:07 backup). Owner set it back:
+  OFF again at 15:22 (`CabSound.json` and `CabSound.txt` checked).
+- **Owner 2026-11-12 15:25: VPX `Sound3D = 4` is his choice** ("7.1 surround (front is rear, back is side, backbox
+  is front)", saved 14:01): sounds the best. Not a fault any more; the earlier "VPX went back to 4" notes were about
+  mode 5 being wanted then. Not asked yet: where he hears the flippers with 4 + swap OFF.
+
 ## Menu "Save / reset" page (built 2026-11-12 after the wizard, published 12:24; 696 tests)
 Owner asked: go back to the default easily, change the default from the menu, save a preset from the menu, and put
 one good preset on all tables while still adjusting single tables. Owner chose action rows (not check boxes) and

@@ -29,8 +29,9 @@ public sealed class CabSoundApp
         _popup.ShowHint(data.Overlays.ShowHint);
         _menuWindow = new MenuWindow(data.Overlays.Menu);
         _previewTimer.Tick += (_, _) => EndPreview();
-        _engine = new CabSoundEngine(data, new EngineOutput(data.DeviceId, data.DeviceName, _popup, Warn));
-        _workers = new Workers(_engine);
+        var output = new EngineOutput(data.DeviceId, data.DeviceName, _popup, Warn);
+        _engine = new CabSoundEngine(data, output);
+        _workers = new Workers(_engine, output.FixProgramVolumes);
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open CabSound", null, (_, _) => OpenWindow());
