@@ -366,7 +366,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
                 data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId, _presets.ToList(),
                 Calibrating, data.CalibratedOn,
-                CalibrationChangedByHand: data.CalibratedOn is not null && data.CalibratedValues != c, data.ExciterLimit);
+                CalibrationChangedByHand: data.CalibratedOn is not null && data.CalibratedValues != c, data.ExciterLimit, data.DeviceName);
         }
     }
 

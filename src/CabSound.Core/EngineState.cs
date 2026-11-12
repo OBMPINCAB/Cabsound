@@ -27,7 +27,8 @@ public sealed record EngineState(
     bool Calibrating,
     string? CalibratedOn,
     bool CalibrationChangedByHand,
-    ExciterLimit? ExciterLimit)
+    ExciterLimit? ExciterLimit,
+    string SoundCardName)
 {
     /// <summary>The preset the running table is on.</summary>
     public Preset CurrentPreset => PresetOf(Levels);
@@ -36,6 +37,9 @@ public sealed record EngineState(
     public TableLevel Effective => PresetLevels.Effective(Levels, CurrentPreset, CutLimitDb, BoostLimitDb);
 
     public Preset PresetOf(TableLevel table) => Presets[Core.Presets.Index(table.Preset)];
+
+    /// <summary>A table is running (anything other than System or PinUP Popper).</summary>
+    public bool TableRunning => Table is not (PinVolImport.SystemRow or CabSoundEngine.PopperRow);
 }
 
 /// <summary>A table value the window changes.</summary>

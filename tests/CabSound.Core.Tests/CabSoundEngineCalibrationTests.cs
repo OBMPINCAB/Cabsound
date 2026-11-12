@@ -70,6 +70,24 @@ public class CabSoundEngineCalibrationTests
         Assert.True(engine.State.CalibrationChangedByHand);
     }
 
+    [Fact]
+    public void State_TellsWhetherATableRuns_AndTheSoundCardsName()
+    {
+        var (engine, _) = Engine(Data() with { DeviceId = "id-1", DeviceName = "USB Multi-Channel Audio Device" });
+
+        Assert.False(engine.State.TableRunning);
+        Assert.Equal("USB Multi-Channel Audio Device", engine.State.SoundCardName);
+
+        engine.TableChanged("PinUP Popper", 0);
+        Assert.False(engine.State.TableRunning);
+
+        engine.TableChanged(Table, 0);
+        Assert.True(engine.State.TableRunning);
+
+        engine.SetSoundCard("id-2", "Other Card", 0);
+        Assert.Equal("Other Card", engine.State.SoundCardName);
+    }
+
     // --- Calibration mode ---
 
     private static readonly SoundSettings Sound = new();
