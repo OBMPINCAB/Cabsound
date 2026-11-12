@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using CabSound.Core;
 using CabSound.Platform;
 using Forms = System.Windows.Forms;
@@ -68,6 +69,15 @@ public static class StartupFlow
             Log.Write("Overlay placement saved (migrated from PinVol's pop-up box)");
         }
 
+        // 3c. Presets: made once from the cabinet's old low cuts (boost limit goes to 6), repaired on every start.
+        //     The first time, CabSound.json is backed up before anything is saved.
+        var (withPresets, presetsAdded) = PresetMigration.Apply(data);
+        if (presetsAdded && File.Exists(Paths.DataFile))
+            Log.Write($"Presets added; boost limit {PresetMigration.BoostLimitDb} (backup: {SafeFileWriter.Backup(Paths.DataFile, Paths.Backups, DateTime.Now)})");
+        if (withPresets != data && (presetsAdded || !withPresets.Tables.SequenceEqual(data.Tables) || !withPresets.Presets!.SequenceEqual(data.Presets!)))
+            CabSoundDataFile.Save(Paths.DataFile, withPresets);
+        data = withPresets;
+
         // 4. The USB card (by ID, or by name if Windows renumbered it; the owner picks it if both fail,
         //    e.g. after a new driver renamed it)
         var savedId = data.DeviceId;
@@ -131,7 +141,10 @@ public static class StartupFlow
             }
         }
 
-        return new CabSoundApp(data, pinVolExe, apo, deviceFound: device is not null);
+        var app = new CabSoundApp(data, pinVolExe, apo, deviceFound: device is not null);
+        // Everything is 3 dB quieter after the presets update: show the guide once (not modal, the cabinet keeps running)
+        if (presetsAdded && !firstRun) new AmpGuideWindow(data.Calibration, AmpGuide.Offer).Show();
+        return app;
     }
 
     /// <summary>Start-up closed PinVol but CabSound isn't taking over after all: leave things as they were.</summary>

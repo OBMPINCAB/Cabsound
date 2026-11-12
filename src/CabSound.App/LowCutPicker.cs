@@ -7,7 +7,7 @@ using CabSound.Core;
 namespace CabSound.App;
 
 /// <summary>
-/// A labelled drop-down for one table's low cut: Cabinet default (with what that is now) / Off / 40 / 60 / 90 / 120 Hz.
+/// A labelled drop-down for one table's low cut: Preset's cut (with what that is now) / Off / 40 / 60 / 90 / 120 Hz.
 /// </summary>
 public sealed class LowCutPicker : DockPanel
 {
@@ -33,11 +33,11 @@ public sealed class LowCutPicker : DockPanel
         };
     }
 
-    public void Show(int? value, SoundSettings sound)
+    public void Show(int? value, Preset preset)
     {
         _showing = true;
-        var labels = LowCutChoices.All.Select(c => LowCutChoices.TableLabel(sound, _group, c)).ToList();
-        // Only when the cabinet default changed: a new list would close an open drop-down
+        var labels = LowCutChoices.All.Select(c => LowCutChoices.TableLabel(preset, _group, c)).ToList();
+        // Only when the preset's cut changed: a new list would close an open drop-down
         if (_box.ItemsSource is not System.Collections.Generic.List<string> shown || !shown.SequenceEqual(labels)) _box.ItemsSource = labels;
         _box.SelectedIndex = LowCutChoices.All.ToList().IndexOf(value); // -1 (blank) for a value not in the list
         _showing = false;
@@ -49,7 +49,7 @@ public sealed class LowCutPicker : DockPanel
     /// </summary>
     public static void Apply(Workers workers, EngineState state, string table, LowCutGroup group, int? value)
     {
-        if (LowCutChoices.IsRisky(state.Sound, group, value)) WarnOnce(workers, state);
+        if (LowCutChoices.IsRisky(state.PresetOf(state.Tables.FirstOrDefault(t => t.Name == table) ?? state.Levels), group, value)) WarnOnce(workers, state);
         workers.Run((e, now) => { e.SaveUndoPoint([table]); e.SetLowCut(table, group, value, now); });
     }
 

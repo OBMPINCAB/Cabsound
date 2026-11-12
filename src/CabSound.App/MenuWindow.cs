@@ -77,6 +77,7 @@ public sealed class MenuWindow : Window
     private static string Label(MenuRow row, EngineState s) => row switch
     {
         MenuRow.TableVolume => "Table volume",
+        MenuRow.Preset => "Preset",
         MenuRow.Backbox => "Backbox",
         MenuRow.FrontExciters => "Front exciters",
         MenuRow.RearExciters => "Rear exciters",
@@ -102,18 +103,22 @@ public sealed class MenuWindow : Window
     {
         var t = s.Levels;
         var p = s.Overlays.Get(menu.EditingWindow);
-        (string, bool) Db(int db) => ($"{db:+0;-0;0} dB", db <= -s.CutLimitDb || db >= s.BoostLimitDb);
+        var (preset, sum) = (s.CurrentPreset, s.Effective);
+        // Level rows show what the table really gets (preset + own adjustment); orange at a limit
+        (string, bool) Db(int db, SsfGroup group) =>
+            ($"{db:+0;-0;0} dB", PresetLevels.AtLimit(t, preset, group, s.CutLimitDb, s.BoostLimitDb));
 
         return row switch
         {
             MenuRow.TableVolume => ($"{t.Volume}", false),
-            MenuRow.Backbox => Db(t.BackglassDb),
-            MenuRow.FrontExciters => Db(t.FrontDb),
-            MenuRow.RearExciters => Db(t.RearDb),
-            MenuRow.BackboxLowCut => (LowCutChoices.TableLabel(s.Sound, LowCutGroup.Backbox, t.BackboxLowCut), false),
-            MenuRow.ExciterLowCut => LowCutChoices.IsRisky(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut)
-                ? (LowCutChoices.TableLabel(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut) + " (listen for rattle)", true)
-                : (LowCutChoices.TableLabel(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut), false),
+            MenuRow.Preset => (preset.Name, false),
+            MenuRow.Backbox => Db(sum.BackglassDb, SsfGroup.Backglass),
+            MenuRow.FrontExciters => Db(sum.FrontDb, SsfGroup.Front),
+            MenuRow.RearExciters => Db(sum.RearDb, SsfGroup.Rear),
+            MenuRow.BackboxLowCut => (LowCutChoices.TableLabel(preset, LowCutGroup.Backbox, t.BackboxLowCut), false),
+            MenuRow.ExciterLowCut => LowCutChoices.IsRisky(preset, LowCutGroup.Exciters, t.ExciterLowCut)
+                ? (LowCutChoices.TableLabel(preset, LowCutGroup.Exciters, t.ExciterLowCut) + " (listen for rattle)", true)
+                : (LowCutChoices.TableLabel(preset, LowCutGroup.Exciters, t.ExciterLowCut), false),
             MenuRow.GlobalVolume => ($"{(s.NightMode ? s.NightVolume : s.GlobalVolume)}", false),
             MenuRow.NightMode => (s.NightMode ? "On" : "Off", false),
             MenuRow.Reset => menu.ResetArmed ? ("Press again to reset", true) : ("System volume, 0 dB", false),

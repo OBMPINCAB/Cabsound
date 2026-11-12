@@ -7,7 +7,7 @@ namespace CabSound.Core;
 /// </summary>
 public static class AmpGuide
 {
-    public const string Offer = "Everything is 3 dB quieter now, to make room for bigger boosts. Re-balance the amp?";
+    public const string Offer = "Everything is 3 dB quieter now, to make room for bigger boosts. Time to re-balance the amp:";
 
     /// <summary>A group counts as "far below" the others from this many dB under the highest one.</summary>
     public const int FarBelowDb = 6;

@@ -129,8 +129,8 @@ public sealed class TablesView : DockPanel
         _backbox.Show(t.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, "");
         _front.Show(t.FrontDb, -s.CutLimitDb, s.BoostLimitDb, "");
         _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, "");
-        _backboxCut.Show(t.BackboxLowCut, s.Sound);
-        _exciterCut.Show(t.ExciterLowCut, s.Sound);
+        _backboxCut.Show(t.BackboxLowCut, s.PresetOf(t));
+        _exciterCut.Show(t.ExciterLowCut, s.PresetOf(t));
     }
 
     /// <summary>Slider edits change one value of the selected table, as it is on the engine thread.</summary>

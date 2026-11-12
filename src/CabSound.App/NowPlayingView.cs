@@ -76,8 +76,8 @@ public sealed class NowPlayingView : StackPanel
         _backbox.Show(s.Levels.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Backglass} dB");
         _front.Show(s.Levels.FrontDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Front} dB");
         _rear.Show(s.Levels.RearDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Rear} dB");
-        _backboxCut.Show(s.Levels.BackboxLowCut, s.Sound);
-        _exciterCut.Show(s.Levels.ExciterLowCut, s.Sound);
+        _backboxCut.Show(s.Levels.BackboxLowCut, s.CurrentPreset);
+        _exciterCut.Show(s.Levels.ExciterLowCut, s.CurrentPreset);
         _night.IsChecked = s.NightMode;
         _global.Show(s.GlobalVolume, 0, 100, s.NightMode ? "" : "active");
         _nightVolume.Show(s.NightVolume, 0, 100, s.NightMode ? "active" : "");
