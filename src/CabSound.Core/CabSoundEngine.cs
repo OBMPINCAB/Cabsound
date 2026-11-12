@@ -152,6 +152,9 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             case MenuRow.GlobalVolume: ChangeGlobal(e.Direction, nowMs, false); break;
             case MenuRow.NightMode: SetNightMode(e.Direction > 0); break;
             case MenuRow.Reset: Reset(CurrentTable, nowMs); break;
+            case MenuRow.BackToPreset: SaveUndoPoint([CurrentTable]); BackToPreset(CurrentTable, nowMs); break;
+            case MenuRow.SaveToPreset: SaveToPreset(CurrentTable, nowMs); break;
+            case MenuRow.AllOnPreset: PutAllOnPreset(Current.Preset, nowMs); break;
             default:
                 var overlays = data.Overlays ?? OverlayLayout.Defaults([]);
                 SetOverlay(e.Window, OverlayEditor.Step(overlays.Get(e.Window), e.Row, e.Direction, monitors), nowMs);
@@ -209,6 +212,38 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
                 ? t with { BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0, BackboxLowCut = null, ExciterLowCut = null }
                 : t;
         }).ToList(), nowMs);
+    }
+
+    // --- The menu's Save page (each with its own undo point, except BackToPreset: the caller sets it) ---
+
+    /// <summary>The table sounds like its preset again: own adjustments 0, own low cuts gone. Volume and preset kept.</summary>
+    public void BackToPreset(string table, long nowMs) =>
+        Store([_book.Get(table) with { BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0, BackboxLowCut = null, ExciterLowCut = null }], nowMs);
+
+    /// <summary>
+    /// The table's preset takes the levels and low cuts this table gets right now (preset + own adjustment,
+    /// within the limits); the table's own adjustment and low cuts are cleared, so it sounds the same.
+    /// Every other table on that preset follows, keeping its own adjustment on top. Undo restores both.
+    /// </summary>
+    public void SaveToPreset(string table, long nowMs)
+    {
+        var t = _book.Get(table);
+        var (index, gets) = (Presets.Index(t.Preset), Effective(t));
+        _undo = new UndoPoint(new() { [table] = _book.Find(table) }, SettingsNow());
+        ReplacePreset(index, _presets[index] with
+        {
+            BackboxDb = gets.BackglassDb, FrontDb = gets.FrontDb, RearDb = gets.RearDb,
+            BackboxCut = gets.BackboxLowCut, ExciterCut = gets.ExciterLowCut,
+        }, nowMs);
+        Store([t with { BackglassDb = 0, RearDb = 0, FrontDb = 0, BackboxLowCut = null, ExciterLowCut = null }], nowMs);
+    }
+
+    /// <summary>Every table (the System row too, so new tables follow) moves to this preset; own adjustments stay. Undo puts them back.</summary>
+    public void PutAllOnPreset(int index, long nowMs)
+    {
+        var names = _book.All().Select(t => t.Name).ToList();
+        SaveUndoPoint(names);
+        PutOnPreset(names, index, clearOwn: false, nowMs);
     }
 
     /// <summary>One value of a preset from the window. Levels stay within the limits (no value = 0); low cuts as given.</summary>
@@ -382,9 +417,11 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _undo = new UndoPoint(tables.Distinct().ToDictionary(n => n, n => _book.Find(n)), null);
 
     /// <summary>Before a window gesture on calibration / global / night levels / sound settings. Undo restores only those.</summary>
-    public void SaveSettingsUndoPoint() =>
-        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound, _presets.ToList(),
-            data.CalibratedOn, data.CalibratedValues));
+    public void SaveSettingsUndoPoint() => _undo = new UndoPoint(null, SettingsNow());
+
+    private (GroupLevels, int, int, SoundSettings?, List<Preset>, string?, GroupLevels?) SettingsNow() =>
+        (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound, _presets.ToList(),
+            data.CalibratedOn, data.CalibratedValues);
 
     /// <summary>One level; button and tray changes made since, elsewhere, stay.</summary>
     public void Undo(long nowMs)

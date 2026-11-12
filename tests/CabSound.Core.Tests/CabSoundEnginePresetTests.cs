@@ -349,4 +349,116 @@ public class CabSoundEnginePresetTests
         Assert.Equal(new Preset("Default"), engine.State.Presets[0]);
         Assert.Contains("Channel: L R\r\n" + Filters, output.Includes[^1]);
     }
+
+    // --- The menu's Save page ---
+
+    private static readonly MonitorInfo[] NoMonitors = [];
+
+    private static void Menu(CabSoundEngine engine, MenuRow row) =>
+        engine.ApplyMenu(new MenuEffect(row, +1, OverlayKind.Popup), NoMonitors, 0);
+
+    private static (CabSoundEngine Engine, FakeOutput Out) OnTableB()
+    {
+        var output = new FakeOutput();
+        var engine = new CabSoundEngine(Data(), output);
+        engine.SetPreset("VP.B", 1, 0);
+        engine.TableChanged("VP.B", 0);
+        output.Includes.Clear();
+        return (engine, output);
+    }
+
+    [Fact]
+    public void Menu_BackToPreset_ClearsOwnAdjustmentsAndCuts_KeepsVolumeAndPreset()
+    {
+        var (engine, output) = OnTableB();
+
+        Menu(engine, MenuRow.BackToPreset);
+        engine.Tick(300);
+
+        Assert.Equal(new TableLevel("VP.B", 30, 66, 0, 0, 0, Preset: 1), engine.Current);
+        Assert.Contains("Channel: L R\r\n" + Filters + "Preamp: -24 dB", output.Includes[^1]);   // -10 + 2 - 16, two 90 Hz cuts again
+        Assert.True(engine.State.CanUndo);
+
+        engine.Undo(0);
+        Assert.Equal(new TableLevel("VP.B", 30, 66, 1, 1, 1, 0, 120, 60, Preset: 1), engine.Current);
+    }
+
+    [Fact]
+    public void Menu_SaveToPreset_ThePresetTakesWhatTheTableGets_TheTablesOwnGoesToZero()
+    {
+        var (engine, output) = OnTableB();   // preset "Loud" (backbox +2, exciter cut off) + own 1 / 1 / 1, own cuts 120 / 60
+        engine.TableChanged("VP.B", 0);      // writes the file as it is before the save
+        var before = output.Includes[^1];
+
+        Menu(engine, MenuRow.SaveToPreset);
+        engine.Tick(300);
+        Assert.Equal(2, output.Includes.Count);
+
+        Assert.Equal(new Preset("Loud", BackboxDb: 3, FrontDb: 1, RearDb: 1, BackboxCut: 120, ExciterCut: 60), engine.State.Presets[1]);
+        Assert.Equal(new TableLevel("VP.B", 30, 66, 0, 0, 0, Preset: 1), engine.Current);
+        Assert.Equal(before, output.Includes[^1]);   // this table sounds the same
+        Assert.Equal(new Preset("Default"), engine.State.Presets[0]);
+    }
+
+    [Fact]
+    public void Menu_SaveToPreset_OtherTablesOnThePresetFollow_KeepingTheirOwnAdjustment()
+    {
+        var (engine, output) = OnTableA();   // preset "Default" + own backbox 2, front -1
+
+        Menu(engine, MenuRow.SaveToPreset);
+
+        Assert.Equal(new Preset("Default", BackboxDb: 2, FrontDb: -1), engine.State.Presets[0]);
+        engine.TableChanged("VP.B", 0);      // also on Default, own 1 / 1 / 1
+        Assert.Equal((3, 0, 1), (engine.State.Effective.BackglassDb, engine.State.Effective.FrontDb, engine.State.Effective.RearDb));
+    }
+
+    [Fact]
+    public void Menu_SaveToPreset_ASumPastTheLimit_IsSavedAtTheLimit()
+    {
+        var data = Data();
+        data.Tables[1] = new TableLevel("VP.A", 43, 66, 9, 0, 0, Preset: 1);   // Loud +2 and own +9: held at the boost limit 6
+        var (engine, _) = OnTableA(data);
+
+        Menu(engine, MenuRow.SaveToPreset);
+
+        Assert.Equal(6, engine.State.Presets[1].BackboxDb);
+        Assert.Equal(0, engine.Current.BackglassDb);
+    }
+
+    [Fact]
+    public void Menu_SaveToPreset_Undo_BringsThePresetAndTheTableBack()
+    {
+        var (engine, _) = OnTableB();
+
+        Menu(engine, MenuRow.SaveToPreset);
+        engine.Undo(0);
+
+        Assert.Equal(new Preset("Loud", BackboxDb: 2, ExciterCut: 0), engine.State.Presets[1]);
+        Assert.Equal(new TableLevel("VP.B", 30, 66, 1, 1, 1, 0, 120, 60, Preset: 1), engine.Current);
+    }
+
+    [Fact]
+    public void Menu_AllOnPreset_EveryTableMovesToTheRunningTablesPreset_OwnAdjustmentsKept()
+    {
+        var (engine, _) = OnTableB();   // VP.B is on preset 1
+
+        Menu(engine, MenuRow.AllOnPreset);
+
+        Assert.All(engine.State.Tables, t => Assert.Equal(1, t.Preset));
+        Assert.Equal(new TableLevel("VP.A", 43, 66, 2, 0, -1, Preset: 1), engine.State.Tables.Single(t => t.Name == "VP.A"));
+        Assert.Equal(new TableLevel("VP.B", 30, 66, 1, 1, 1, 0, 120, 60, Preset: 1), engine.Current);
+    }
+
+    [Fact]
+    public void Menu_AllOnPreset_Undo_PutsEveryTableBack()
+    {
+        var (engine, _) = OnTableB();
+
+        Menu(engine, MenuRow.AllOnPreset);
+        engine.Undo(0);
+
+        Assert.Equal(0, engine.State.Tables.Single(t => t.Name == "VP.A").Preset);
+        Assert.Equal(0, engine.State.Tables.Single(t => t.Name == "System").Preset);
+        Assert.Equal(1, engine.Current.Preset);
+    }
 }

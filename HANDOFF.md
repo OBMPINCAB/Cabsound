@@ -4,13 +4,32 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 
 ## Start here (session of 2026-11-12, second part, stopped at this point)
 - Branch `step-f/menu`. **Calibration wizard + exciter limit check: BUILT, committed, NOT published, nothing seen or
-  heard on the cabinet.** 681 tests, App and Probe build with 0 warnings. Working tree: only the unused
+  heard on the cabinet.** Then the menu "Save / reset" page (below). 696 tests, App and Probe build with 0 warnings. Working tree: only the unused
   `System.Speech` line in `CabSound.Platform.csproj` is uncommitted (kept for the in-app voice check; leave it).
 - **Next action: ask the owner whether to publish** (`publish-app.bat`; back up exe + json + txt to `App\backups`
   first), then the cabinet checks below. Not done: a fresh-context code review (only the author's own read; see
   "Calibration wizard" below).
 - **Running on the cabinet:** the build of 2026-11-11 20:54 (presets). Not published: the enhancements check
   (commit 948c13e) and the calibration wizard.
+
+## Menu "Save / reset" page (built 2026-11-12 after the wizard, not published; 696 tests)
+Owner asked: go back to the default easily, change the default from the menu, save a preset from the menu, and put
+one good preset on all tables while still adjusting single tables. Owner chose action rows (not check boxes) and
+"keep own adjustments".
+- Main page: the "Reset table" row is replaced by **"Save / reset ›"** (still 11 rows). It opens a page with:
+  - **Back to preset**: this table's own adjustments and own low cuts cleared; volume and preset kept.
+  - **Save sound to preset**: the table's preset takes what the table gets now (levels within the limits, low cuts);
+    the table's own adjustment goes to 0, so it sounds the same. Other tables on that preset follow.
+  - **All tables on preset**: every row (System too, so new tables follow) moves to the running table's preset; own
+    adjustments kept.
+  - **Reset table** (as before: also System volume), **‹ Back**.
+- Each needs two presses within 3 s (orange "Press again…"). The three new ones set an undo point (Undo in the window).
+- Code: `OverlayMenu` (`MenuPage.Save`, `Armed`), engine `BackToPreset` / `SaveToPreset` / `PutAllOnPreset`,
+  `MenuWindow` labels. Volume is not part of a preset.
+- **Cabinet checks (owner):** the page opens and fits its box; each row turns orange on the first press and acts on
+  the second; "Save sound to preset" leaves this table's sound unchanged and the Presets tab shows the new values;
+  "All tables on preset" shows in the Tables tab's Preset column; Undo in the window brings each back.
+- Not built: no "Saved" confirmation text after the second press (the row goes back to showing the preset name).
 
 ## Calibration wizard + exciter limit check (built 2026-11-12, not published)
 Spec `docs/superpowers/specs/2026-11-12-calibration-wizard-design.md`, plan
