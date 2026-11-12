@@ -19,7 +19,7 @@ public sealed class LevelSlider : Grid
         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0),
     };
     private readonly TextBlock _value = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 16 };
-    private readonly TextBlock _written = new() { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 };
+    private readonly TextBlock _written = new() { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, FontSize = 11 };
     private readonly TextBlock _badge = new() { Foreground = Brushes.OrangeRed, FontSize = 11, Visibility = Visibility.Collapsed };
     private readonly bool _decibels;
     private bool _showing, _dragging;

@@ -11,6 +11,7 @@ public sealed class NowPlayingView : StackPanel
     private readonly Workers _workers;
     private readonly TextBlock _name = new() { FontSize = 26, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _source = new() { Opacity = 0.7, Margin = new Thickness(0, 0, 0, 12) };
+    private readonly PresetPicker _preset = new();
     private readonly LevelSlider _volume = new("Table volume", decibels: false);
     private readonly LevelSlider _backbox = new("Backbox", decibels: true);
     private readonly LevelSlider _front = new("Front exciters", decibels: true);
@@ -32,9 +33,10 @@ public sealed class NowPlayingView : StackPanel
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
         buttons.Children.Add(reset);
         buttons.Children.Add(_undo);
-        foreach (UIElement e in new UIElement[] { _name, _source, _volume, _backbox, _front, _rear, _backboxCut, _exciterCut, _night, _global, _nightVolume, buttons })
+        foreach (UIElement e in new UIElement[] { _name, _source, _preset, _volume, _backbox, _front, _rear, _backboxCut, _exciterCut, _night, _global, _nightVolume, buttons })
             Children.Add(e);
 
+        _preset.Changed += index => { if (_state is { } s) _workers.Run((e, now) => { e.SaveUndoPoint([s.Table]); e.SetPreset(s.Table, index, now); }); };
         Edit(_volume, LevelField.Volume);
         Edit(_backbox, LevelField.Backglass);
         Edit(_front, LevelField.Front);
@@ -65,6 +67,10 @@ public sealed class NowPlayingView : StackPanel
         slider.Changed += v => _workers.Run((e, now) => apply(e, v, now));
     }
 
+    /// <summary>How the level adds up, and what ends up in the file after calibration and headroom.</summary>
+    private static string Sum(int presetDb, int tableDb, int writtenDb) =>
+        $"{LowCutChoices.LevelSum(presetDb, tableDb)}; written {writtenDb} dB";
+
     public void ShowState(EngineState s)
     {
         _state = s;
@@ -73,9 +79,11 @@ public sealed class NowPlayingView : StackPanel
         _source.Text = TableSearch.Source(s.Table);
         var active = s.NightMode ? s.NightVolume : s.GlobalVolume;
         _volume.Show(s.Levels.Volume, 0, 100, $"Windows {Math.Round(s.Levels.Volume * active / 100.0, MidpointRounding.AwayFromZero)}");
-        _backbox.Show(s.Levels.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Backglass} dB");
-        _front.Show(s.Levels.FrontDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Front} dB");
-        _rear.Show(s.Levels.RearDb, -s.CutLimitDb, s.BoostLimitDb, $"written {s.Applied.Rear} dB");
+        _preset.Show(s.Levels.Preset, s.Presets);
+        var preset = s.CurrentPreset;
+        _backbox.Show(s.Levels.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, Sum(preset.BackboxDb, s.Levels.BackglassDb, s.Applied.Backglass));
+        _front.Show(s.Levels.FrontDb, -s.CutLimitDb, s.BoostLimitDb, Sum(preset.FrontDb, s.Levels.FrontDb, s.Applied.Front));
+        _rear.Show(s.Levels.RearDb, -s.CutLimitDb, s.BoostLimitDb, Sum(preset.RearDb, s.Levels.RearDb, s.Applied.Rear));
         _backboxCut.Show(s.Levels.BackboxLowCut, s.CurrentPreset);
         _exciterCut.Show(s.Levels.ExciterLowCut, s.CurrentPreset);
         _night.IsChecked = s.NightMode;
