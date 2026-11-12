@@ -414,18 +414,17 @@ public class CabSoundEngineWindowTests
     }
 
     [Fact]
-    public void SetSound_Gentle_RewritesTheFileAndSaves()
+    public void SetSound_DipOff_RewritesTheFileAndSaves()
     {
         var (engine, output) = OnTableA();
 
-        engine.SetSound(new SoundSettings(LowCutMode.Gentle), 0);
+        engine.SetSound(new SoundSettings(Dip250: false), 0);
         engine.Tick(300);
         engine.Tick(2000);
 
-        Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 40 Hz\r\nFilter: ON PK", output.Includes[^1]);
-        Assert.Contains("Channel: SL SR\r\nFilter: ON HP Fc 60 Hz\r\nFilter: ON PK", output.Includes[^1]);
-        Assert.Equal(LowCutMode.Gentle, Assert.Single(output.Saves).Sound!.LowCut);
-        Assert.Equal(LowCutMode.Gentle, engine.State.Sound.LowCut);
+        Assert.DoesNotContain("PK", output.Includes[^1]);
+        Assert.False(Assert.Single(output.Saves).Sound!.Dip250);
+        Assert.False(engine.State.Sound.Dip250);
     }
 
     private static CabSoundData OldCard() =>

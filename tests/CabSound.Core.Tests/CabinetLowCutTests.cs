@@ -45,27 +45,20 @@ public class CabinetLowCutTests
         var s = LowCutChoices.SetCabinet(Original, LowCutGroup.Exciters, 0);
 
         Assert.Equal(0, LowCutChoices.Cabinet(s, LowCutGroup.Exciters));
-        Assert.Empty(EqApoFile.LowCuts(s, LowCutGroup.Exciters, null));
     }
 
     [Fact]
-    public void LowCuts_TableChoiceWins_ThenTheCabinetCut_ThenThePreset()
+    public void LowCuts_NullIsTheTwoOriginalCuts_ZeroIsNone()
     {
-        var s = LowCutChoices.SetCabinet(Original, LowCutGroup.Backbox, 60);
-
-        Assert.Equal([120], EqApoFile.LowCuts(s, LowCutGroup.Backbox, 120));
-        Assert.Empty(EqApoFile.LowCuts(s, LowCutGroup.Backbox, 0));
-        Assert.Equal([60], EqApoFile.LowCuts(s, LowCutGroup.Backbox, null));
-        Assert.Equal([90, 90], EqApoFile.LowCuts(s, LowCutGroup.Exciters, null));
-        Assert.Equal([40], EqApoFile.LowCuts(Gentle, LowCutGroup.Backbox, null));
+        Assert.Equal([90, 90], EqApoFile.LowCuts(null));
+        Assert.Empty(EqApoFile.LowCuts(0));
+        Assert.Equal([150], EqApoFile.LowCuts(150));
     }
 
     [Fact]
-    public void Build_WritesTheCabinetCutsPerGroup()
+    public void Build_WritesTheCutsPerGroup()
     {
-        var s = LowCutChoices.SetCabinet(LowCutChoices.SetCabinet(Original, LowCutGroup.Backbox, 40), LowCutGroup.Exciters, 120);
-
-        var text = EqApoFile.Build(new TableLevel("VP.X", 100, 66, 0, 0, 0), new GroupLevels(0, 0, 0, 0), s, false, 0);
+        var text = EqApoFile.Build(new TableLevel("VP.X", 100, 66, 0, 0, 0, 0, 40, 120), new GroupLevels(0, 0, 0, 0), Original, false, 0);
 
         Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 40 Hz\r\n", text);
         Assert.Contains("Channel: RL RR\r\nFilter: ON HP Fc 120 Hz\r\n", text);
@@ -82,18 +75,6 @@ public class CabinetLowCutTests
     public void CabinetChoices_GoFromLeastToMostBass()
     {
         Assert.Equal([null, 150, 120, 90, 60, 50, 40, 0], LowCutChoices.CabinetChoices);
-    }
-
-    [Fact]
-    public void Build_WritesACabinetCutThatTablesCannotPick()
-    {
-        var s = LowCutChoices.SetCabinet(LowCutChoices.SetCabinet(Original, LowCutGroup.Backbox, 150), LowCutGroup.Exciters, 50);
-
-        var text = EqApoFile.Build(new TableLevel("VP.X", 100, 66, 0, 0, 0), new GroupLevels(0, 0, 0, 0), s, false, 0);
-
-        Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 150 Hz\r\n", text);
-        Assert.Contains("Channel: RL RR\r\nFilter: ON HP Fc 50 Hz\r\n", text);
-        Assert.True(LowCutChoices.IsRisky(s, LowCutGroup.Exciters, null)); // 50 Hz is under 60
     }
 
     [Fact]

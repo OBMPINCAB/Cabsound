@@ -20,7 +20,9 @@ public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Ro
 /// GlobalVolume / NightVolume = PinVol's Global and Night levels (0..100): Windows volume =
 /// table volume x the active one / 100.
 /// Overlays = pop-up and menu placement (null until first saved; old files load as null).
-/// Sound = low cut, 250 Hz dip and jack swap written into CabSound.txt (null in old files = defaults).
+/// Sound = 250 Hz dip and jack swap written into CabSound.txt (null in old files = defaults); its low-cut
+/// fields are only read once, by PresetMigration.
+/// Presets = the six presets tables follow (null in old files: PresetMigration makes them).
 /// </summary>
 public sealed record CabSoundData(
     GroupLevels Calibration,
@@ -37,7 +39,8 @@ public sealed record CabSoundData(
     int NightVolume = 100,
     OverlaySettings? Overlays = null,
     SoundSettings? Sound = null,
-    string? DeviceDriver = null)
+    string? DeviceDriver = null,
+    List<Preset>? Presets = null)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 

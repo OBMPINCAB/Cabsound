@@ -114,6 +114,7 @@ public sealed class SwitchOverTests : IDisposable
         var data = SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults() with { Sound = sound }, ConfigReader.Read(changed), _ => { });
 
         Assert.Equal(sound, data.Sound);
+        Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 40 Hz\r\n", File.ReadAllText(CabSoundTxt)); // the found low cuts are written
         Assert.Contains("Copy: SL=RL SR=RR RL=SL RR=SR", File.ReadAllText(CabSoundTxt));
         Assert.Equal(ManagedConfig.Text, File.ReadAllText(Config));
     }

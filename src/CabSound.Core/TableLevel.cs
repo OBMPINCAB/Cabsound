@@ -6,7 +6,8 @@ namespace CabSound.Core;
 /// SSF levels are in dB: Backglass = backbox, Front = exciters near the player, Rear = exciters near
 /// the backbox. Which channels those are is decided in EqApoFile (Front = RL RR, as VPX sends them).
 /// SubDb is new in CabSound (sub + bass shaker); PinVol has no equivalent, so imports start at 0.
-/// BackboxLowCut / ExciterLowCut: this table's low cut (see LowCutChoices); null = cabinet default.
+/// The three SSF levels are the table's own adjustment on top of its preset (Preset = 0..5, see Presets).
+/// BackboxLowCut / ExciterLowCut: this table's own low cut (see LowCutChoices); null = the preset's cut.
 /// </summary>
 public sealed record TableLevel(
     string Name,
@@ -17,4 +18,5 @@ public sealed record TableLevel(
     int FrontDb,
     int SubDb = 0,
     int? BackboxLowCut = null,
-    int? ExciterLowCut = null);
+    int? ExciterLowCut = null,
+    int Preset = 0);

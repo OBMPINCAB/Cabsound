@@ -155,13 +155,22 @@ public class EqApoFileTests
     }
 
     [Fact]
-    public void Build_Gentle_OneCutPerGroup_40Backbox_60Exciters()
+    public void Build_OneCutPerGroup_AsTheLevelsSay()
     {
-        var text = EqApoFile.Build(T, Cal, new SoundSettings(LowCutMode.Gentle), false, 0);
+        var text = EqApoFile.Build(T with { BackboxLowCut = 40, ExciterLowCut = 60 }, Cal, new SoundSettings(), false, 0);
 
         Assert.Equal(["Filter: ON HP Fc 40 Hz", Dip, "Preamp: -20 dB"], Block(text, "L R"));
         Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, "Preamp: 0 dB"], Block(text, "RL RR"));
         Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, "Preamp: 0 dB", ""], Block(text, "SL SR"));
+    }
+
+    [Fact]
+    public void Build_IgnoresTheOldCabinetLowCutSettings()
+    {
+        var text = EqApoFile.Build(new TableLevel("VP.X", 100, 66, 0, 0, 0), new GroupLevels(0, 0, 0, 0),
+            new SoundSettings(LowCutMode.Gentle, BackboxCut: 40, ExciterCut: 60), false, 6);
+
+        Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\n", text);
     }
 
     [Fact]

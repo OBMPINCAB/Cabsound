@@ -40,33 +40,36 @@ public static class EqApoFile
         return Math.Max(0, Math.Max(possible.Max() + boostLimitDb, written.Max()));
     }
 
+    /// <summary>
+    /// t = what the table really gets (PresetLevels.Effective): levels added up, low cuts filled in.
+    /// From sound only the 250 Hz dip and the jack swap are written.
+    /// </summary>
     public static string Build(TableLevel t, GroupLevels calibration, SoundSettings sound, bool subConnected, int boostLimitDb)
     {
         var a = AppliedLevels(t, calibration, subConnected, boostLimitDb);
         var text = new StringBuilder("# Updated by CabSound Automatically -- do not edit\r\nStage: post-mix\r\n");
 
-        void Group(string channels, LowCutGroup group, int? tableCut, int levelDb)
+        void Group(string channels, int? cut, int levelDb)
         {
             text.Append($"Channel: {channels}\r\n");
-            foreach (var hz in LowCuts(sound, group, tableCut)) text.Append($"Filter: ON HP Fc {hz} Hz\r\n");
+            foreach (var hz in LowCuts(cut)) text.Append($"Filter: ON HP Fc {hz} Hz\r\n");
             if (sound.Dip250) text.Append(DipLine + "\r\n");
             text.Append($"Preamp: {levelDb} dB\r\n");
         }
 
-        Group("L R", LowCutGroup.Backbox, t.BackboxLowCut, a.Backglass);
-        Group("RL RR", LowCutGroup.Exciters, t.ExciterLowCut, a.Front);
-        Group("SL SR", LowCutGroup.Exciters, t.ExciterLowCut, a.Rear);
+        Group("L R", t.BackboxLowCut, a.Backglass);
+        Group("RL RR", t.ExciterLowCut, a.Front);
+        Group("SL SR", t.ExciterLowCut, a.Rear);
         if (subConnected) text.Append($"Channel: SUB\r\nPreamp: {a.Sub} dB\r\n");
         if (sound.JacksSwapped) text.Append("Channel: all\r\n" + JackSwapLine + "\r\n");
         return text.ToString();
     }
 
-    /// <summary>The low-cut frequencies written for a group, one filter line each: the table's choice, else the cabinet's.</summary>
-    public static int[] LowCuts(SoundSettings sound, LowCutGroup group, int? tableCut) =>
-        (tableCut ?? LowCutChoices.Cabinet(sound, group)) switch
-        {
-            0 => [],
-            { } hz => [hz],
-            null => [90, 90],
-        };
+    /// <summary>The low-cut frequencies written for a group, one filter line each: null = the two original 90 Hz cuts, 0 = none.</summary>
+    public static int[] LowCuts(int? cut) => cut switch
+    {
+        0 => [],
+        { } hz => [hz],
+        null => [90, 90],
+    };
 }

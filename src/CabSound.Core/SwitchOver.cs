@@ -28,8 +28,19 @@ public static class SwitchOver
         save(data);
 
         SafeFileWriter.Write(Path.Combine(Path.GetDirectoryName(configPath)!, EqApoFile.FileName),
-            EqApoFile.Build(system, data.Calibration, sound, data.SubConnected, data.SsfBoostLimitDb));
+            EqApoFile.Build(WithFoundCuts(system, sound, data), data.Calibration, sound, data.SubConnected, data.SsfBoostLimitDb));
         SafeFileWriter.Write(configPath, ManagedConfig.Text);
         return data;
+    }
+
+    /// <summary>
+    /// The System row as the engine will write it at its first start: on the saved presets, or (none saved yet)
+    /// on a first preset that carries the low cuts found in the old config.txt.
+    /// </summary>
+    private static TableLevel WithFoundCuts(TableLevel system, SoundSettings sound, CabSoundData data)
+    {
+        var presets = Presets.Normalize(data.Presets,
+            LowCutChoices.Cabinet(sound, LowCutGroup.Backbox), LowCutChoices.Cabinet(sound, LowCutGroup.Exciters));
+        return PresetLevels.Effective(system, presets[Presets.Index(system.Preset)], data.SsfLimitDb, data.SsfBoostLimitDb);
     }
 }
