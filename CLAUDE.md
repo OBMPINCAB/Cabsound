@@ -27,7 +27,7 @@ for where the last session stopped.
   PopperControls (winsqlite3, read-only), NoisePlayer (plays a sample source on the card, WASAPI shared).
 - `tools/CabSound.Probe` — console test tool with a WinForms test overlay (`voice`, `listen`, `tone`, `noise` modes).
 - `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
-  (Now Playing / Tables / Presets / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md). Presets built 2026-11-11. Calibration wizard + exciter limit check built 2026-11-12 (Calibration tab; not published, cabinet checks open: HANDOFF.md "Start here"). Menu "Save / reset" page built 2026-11-12 (not published). Next: owner's OK to publish and the cabinet checks; then the in-app voice check and troubleshooting screen specs; step G after that.
+  (Now Playing / Tables / Presets / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md). Presets built 2026-11-11. Calibration wizard + exciter limit check built 2026-11-12 (Calibration tab; cabinet checks open: HANDOFF.md "Start here"). Menu "Save / reset" page built 2026-11-12. All published 2026-11-12 12:24. Next: the cabinet checks; then the in-app voice check and troubleshooting screen specs; step G after that.
 
 ## Cabinet facts (verified)
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:

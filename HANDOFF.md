@@ -3,16 +3,16 @@
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
 ## Start here (session of 2026-11-12, second part, stopped at this point)
-- Branch `step-f/menu`. **Calibration wizard + exciter limit check: BUILT, committed, NOT published, nothing seen or
+- Branch `step-f/menu`. **Calibration wizard + exciter limit check: BUILT, committed, PUBLISHED 2026-11-12 12:24, nothing seen or
   heard on the cabinet.** Then the menu "Save / reset" page (below). 696 tests, App and Probe build with 0 warnings. Working tree: only the unused
   `System.Speech` line in `CabSound.Platform.csproj` is uncommitted (kept for the in-app voice check; leave it).
-- **Next action: ask the owner whether to publish** (`publish-app.bat`; back up exe + json + txt to `App\backups`
-  first), then the cabinet checks below. Not done: a fresh-context code review (only the author's own read; see
-  "Calibration wizard" below).
-- **Running on the cabinet:** the build of 2026-11-11 20:54 (presets). Not published: the enhancements check
-  (commit 948c13e) and the calibration wizard.
+- **Published 2026-11-12 12:24** (owner's OK): wizard, exciter limit check, menu "Save / reset" page, enhancements check.
+  Backups `Appbackups*.20261112-122410.bak` (exe, json, CabSound.txt). CabSound was force-closed with JAWS open in
+  VPX; the new build started, found the table, and wrote the same CabSound.txt.
+- **Next action: the owner's cabinet checks below.** Not done: a fresh-context code review (only the author's own
+  read; see "Calibration wizard" below).
 
-## Menu "Save / reset" page (built 2026-11-12 after the wizard, not published; 696 tests)
+## Menu "Save / reset" page (built 2026-11-12 after the wizard, published 12:24; 696 tests)
 Owner asked: go back to the default easily, change the default from the menu, save a preset from the menu, and put
 one good preset on all tables while still adjusting single tables. Owner chose action rows (not check boxes) and
 "keep own adjustments".
@@ -31,7 +31,7 @@ one good preset on all tables while still adjusting single tables. Owner chose a
   "All tables on preset" shows in the Tables tab's Preset column; Undo in the window brings each back.
 - Not built: no "Saved" confirmation text after the second press (the row goes back to showing the preset name).
 
-## Calibration wizard + exciter limit check (built 2026-11-12, not published)
+## Calibration wizard + exciter limit check (built 2026-11-12, published 12:24)
 Spec `docs/superpowers/specs/2026-11-12-calibration-wizard-design.md`, plan
 `docs/superpowers/plans/2026-11-12-calibration-wizard.md` (owner said OK 2026-11-12; built in the session).
 - **New for the owner:** Calibration tab: buttons "Calibrate with a phone meter…" and "Find the exciter limit…", and
