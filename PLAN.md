@@ -130,6 +130,9 @@
   `docs/superpowers/plans/2026-11-11-presets.md`): six linked presets (levels + low cuts), table adjustment on top,
   range −10 … +6, "Put on preset…", Preset row in the menu, amp re-balance guide. Awaiting cabinet checks (HANDOFF.md).
   Order after this: calibration wizard (with the troubleshooting screen), each with its own spec.
+- **Calibration wizard, 2026-11-12:** spec approved, plan written (`docs/superpowers/*/2026-11-12-calibration-wizard*`),
+  not built yet. Includes the exciter limit check and a left/right check (report only). Then: in-app voice check,
+  troubleshooting screen.
 - **Owner 2026-11-11 (review follow-up), build order:** config.txt fixes (done) → CabSound owns its Equalizer APO files → phone-meter calibration wizard → profiles/presets → per-table preset button.
   - Levels = calibration (measured) + profile (taste) + table offset − headroom.
   - "Forward / balance" is **adjustable per table** (Backbox ↔ Playfield, Front ↔ Rear), not only a cabinet-wide choice.

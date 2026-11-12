@@ -1,6 +1,29 @@
-# CabSound — handoff (2026-11-11)
+# CabSound — handoff (2026-11-12)
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
+
+## Start here (session of 2026-11-12 stopped at this point)
+- Branch `step-f/menu`, last commit = the calibration wizard plan. 473 tests. Working tree: only the unused
+  `System.Speech` line in `CabSound.Platform.csproj` is uncommitted (kept for the in-app voice check; owner has not
+  decided, leave it).
+- **Next action: build the calibration wizard.** Spec (owner-approved) and plan (owner has NOT yet said OK):
+  `docs/superpowers/specs/2026-11-12-calibration-wizard-design.md`,
+  `docs/superpowers/plans/2026-11-12-calibration-wizard.md` (10 tasks, no code written).
+  Ask the owner first: is the plan OK, and build it in the session (recommended; then superpowers:executing-plans) or
+  with subagents (superpowers:subagent-driven-development)?
+- **Running on the cabinet:** the build of 2026-11-11 20:54 (presets). The enhancements check (commit 948c13e) is
+  NOT published; publish only with the owner's OK (`publish-app.bat`, back up exe + json + txt to `App\backups` first).
+- **Owner's decisions today:** cabinet checks may wait until after the next build; he will start fresh and readjust
+  all tables when the app is complete, so "tune by ear" checks wait until then.
+- **Cabinet checks, state:**
+  - Done: sound fine after the presets migration (with Equalizer APO on), level keys work, 11 menu rows fit.
+  - Quick one still open: a PuP-pack table plays its PuP sound through the cabinet (`SoundDeviceIndex64` 5 → 4).
+  - After the next build: Presets tab edits heard; "Put on preset…" + Undo; menu "Preset" row kept after restart;
+    own low cut kept on preset change; orange at a limit; Step F Part 6 (Display) and Part 7 (restart / reboot);
+    the enhancements warning once published.
+  - At the fresh start: amp re-balance (before the wizard is used), click on level change, rattle, low cuts kept.
+- Later specs, in order: in-app voice check, troubleshooting screen. Left/right correction per speaker only if the
+  wizard's left/right check shows 2 dB or more.
 
 ## 2026-11-12: levels did nothing = Windows "audio enhancements" off (fixed by the owner)
 - Owner 05:00: level keys / low cuts changed nothing; table volume and master volume worked. `CabSound.txt` was
@@ -20,11 +43,9 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   Owner also confirmed: **all 11 menu rows fit the box** (part of check 4).
   **Owner's plan: start fresh and readjust all tables when the app is complete**, so per-table listening checks wait.
 
-- **Calibration wizard spec written 2026-11-12, awaiting the owner's review:**
-  `docs/superpowers/specs/2026-11-12-calibration-wizard-design.md` (equal loudness with a phone meter: amp knobs
-  first, typed fine trim, verify; plus the optional exciter limit check). No plan, no code yet. After approval:
-  writing-plans. Later specs, in order: in-app voice check, troubleshooting screen.
-- Enhancements check committed (948c13e), still not published to `App`.
+- Calibration wizard, decided with the owner 2026-11-12: goal = equal loudness on a phone meter; amp knobs first,
+  then a typed fine trim and a verify round; keyboard and mouse; optional left/right check (report only); optional
+  "Find the exciter limit…" check that only drives the rattle warning. Details: the spec.
 
 ## Sound system audit (2026-11-11 evening, read-only, nothing changed)
 - Owner: "higher fidelity now". Found: (1) C-Media driver output is 8 ch / 48 kHz / **24-bit** (Microsoft's driver: 16-bit);
