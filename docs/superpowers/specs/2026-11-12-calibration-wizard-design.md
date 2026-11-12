@@ -18,7 +18,8 @@ exciter limit check added on request).
 - Exciter limit check: own button, by ear and feel, changes only the "(listen for rattle)" warning.
 
 ## Not in this spec
-Per-speaker (left / right) matching, measuring sub and shaker, operation with cabinet buttons, the in-app voice
+Per-speaker (left / right) correction (this spec only measures and reports the difference; a correction needs
+levels per speaker in `CabSound.txt` and the data, and is decided after the first readings), measuring sub and shaker, operation with cabinet buttons, the in-app voice
 check, the troubleshooting screen (own specs), restoring an earlier calibration from stored readings.
 
 ## Where it lives
@@ -82,7 +83,15 @@ Every step has Back, Next and Cancel. Next is enabled once the step's reading is
    - Pass: highest − lowest ≤ 2 dB.
    - Fail: one correction pass (below) and one more check. Second fail: choice "Keep the new values" or
      "Keep the old values".
-7. **Done.** "Apply" saves. Text: "Set the overall loudness with **Master** on the amp. Presets and table
+7. **Left / right check (optional, "Skip" button).** Check only: nothing is corrected. Level noise on one
+   speaker at a time, with the new numbers as trial: backbox left, backbox right, front-left exciter,
+   front-right, rear-left, rear-right. Input: six readings (type, Enter, next speaker plays).
+   - Shown per pair: `left − right`, one decimal. Under 2 dB: "even". 2 dB or more: "Front exciters: left
+     2.5 dB louder than right", with the advice to check that exciter's mounting and wiring first and to tell
+     Claude (a correction per speaker is not built yet).
+   - A reading less than 10 dB above the room: hint that it is unreliable, raise the slider and repeat the pair.
+   - The six readings and the three differences go to `CabSound.log`. Nothing else is saved.
+8. **Done.** "Apply" saves. Text: "Set the overall loudness with **Master** on the amp. Presets and table
    adjustments were not changed. Sub and shaker are not measured: set them by feel on their knobs."
    Button "Find the exciter limit…" (applies first, then opens the limit check).
 
@@ -131,9 +140,10 @@ What the limit changes:
 
 ## Code
 Core (TDD):
-- `BandNoise`: band-limited pink noise for a channel pair, interleaved float samples like `TestTone.Read`;
+- `BandNoise`: band-limited pink noise for a channel pair or a single channel, interleaved float samples like `TestTone.Read`;
   seeded; independent per channel; fade-in.
-- `CalibrationMath`: reading parser, median, spread, new calibration, check verdict, correction pass.
+- `CalibrationMath`: reading parser, median, spread, new calibration, check verdict, correction pass,
+  left / right difference and its verdict.
 - `CalibrationWizard`: the steps as a state machine: current step, what plays (group, trial values), text
   values (reference, old → new), input validation, Back / Next / choices. No Windows code, no timers.
 - `ExciterLimitCheck`: the limit check's steps as a state machine; the step order of the cuts; result.
@@ -165,9 +175,10 @@ App:
   - `BandNoise`: RMS level, only the target channels play, the two channels differ, fade-in, energy inside
     the band and little outside it, same seed = same samples.
   - `CalibrationMath`: parser (decimal comma, range), median of 3 and of 4, spread, new calibration
-    (quietest = 0, rounding, −30 floor), check pass / fail at exactly 2 dB, correction pass.
+    (quietest = 0, rounding, −30 floor), check pass / fail at exactly 2 dB, correction pass, left / right
+    difference at exactly 2 dB.
   - `CalibrationWizard`: every step's validation, Back, extra round, retry, second check fail choices,
-    nothing to apply after Cancel.
+    left / right step skipped and done, nothing to apply after Cancel.
   - `ExciterLimitCheck`: rattle at the first step, in the middle, never; cabinet limit = more protective.
   - `LowCutChoices.IsRisky`: with and without a limit, every choice.
   - Engine: file content in calibration mode, keys ignored, ends on table start, Apply saves values + date +
@@ -180,7 +191,8 @@ App:
 3. Steps 3 and 4: noise only from the backbox / only from the rear exciters; the amp knobs change the reading.
 4. Step 5: nine readings go smoothly (type, Enter, next group plays); a deliberately wrong reading asks for
    an extra round.
-5. Step 6 passes; Apply; the Calibration tab shows the new numbers and the date; Undo brings the old ones back.
+5. Step 7: each of the six speakers plays alone, in the place its name says; the differences are shown; Skip works.
+   Step 6 passes; Apply; the Calibration tab shows the new numbers and the date; Undo brings the old ones back.
 6. Cancel in the middle: table sound and volume are as before.
 7. A table sounds balanced afterwards; overall loudness set with Master.
 8. Limit check: low noise on front then rear exciters, each step audibly lower; Rattle ends the group; the
