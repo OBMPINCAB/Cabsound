@@ -14,19 +14,19 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 406 passed, 0 failed.
+  Last result: 460 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
 - `src/CabSound.Core` — pure logic, fully unit-tested (PinVol import, table keys, levels,
-  CabSound.txt builder (low cuts, levels with headroom, jack swap), config.txt reader + take-over, bindings/gestures, conflict
+  presets (six, linked: PresetLevels = preset + table adjustment), CabSound.txt builder (low cuts, levels with headroom, jack swap), config.txt reader + take-over, bindings/gestures, conflict
   checker, ButtonTwins, control layouts, overlay menu state, menu keys).
 - `src/CabSound.Platform` — Windows-only: TableWatcher (WMI), JoystickReader (winmm),
   KeyboardWatcher (LL hook, optional HoldBack), SystemVolume (NAudio), KeySender,
   PopperControls (winsqlite3, read-only).
 - `tools/CabSound.Probe` — console test tool with a WinForms test overlay.
 - `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
-  (Now Playing / Tables / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md); next: step G.
+  (Now Playing / Tables / Presets / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md); next: step G.
 
 ## Cabinet facts (verified)
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:

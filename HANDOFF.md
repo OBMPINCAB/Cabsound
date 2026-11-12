@@ -28,10 +28,36 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   = 0 and both low cuts = Cabinet default on all 168 table rows (150 changed). Kept: every table's Volume / Volume2,
   the rows System, Visual Pinball, PinUP Popper, calibration, all settings. Undo = copy
   `App\backups\CabSound.json.20261111-200300-before-reset.bak` over `App\CabSound.json` with CabSound closed.
-- **Presets: spec approved by the owner 2026-11-11** (`docs/superpowers/specs/2026-11-11-presets-design.md`, with the
-  amp's knob names) **and plan written** (`docs/superpowers/plans/2026-11-11-presets.md`, 11 tasks). **Nothing built
-  yet: the owner reviews the plan and picks how to run it.** Order agreed: presets → calibration → troubleshooting
-  screen, one spec each.
+- **PRESETS BUILT AND PUBLISHED 2026-11-11 20:54** (spec `docs/superpowers/specs/2026-11-11-presets-design.md`, plan
+  `docs/superpowers/plans/2026-11-11-presets.md`; 460 tests; committed on `step-f/menu`; whole-change review done,
+  3 Important findings fixed). Migration ran on the cabinet: 6 presets (all "two 90 Hz cuts", levels 0), all 171 rows
+  on Default, boost limit 3 → 6, every written level exactly 3 dB lower (System row: −22/0/0 → −25/−3/−3), table
+  levels unchanged. Backups: `App\backups\*.20261111-205406.bak` (exe, json, txt before the publish) and
+  `CabSound.json.20261111-205413.bak` (made by the migration itself).
+  - What is new for the owner: **Presets tab** (list of six + editor: name, 3 levels, 2 low cuts, Copy values from…,
+    Undo); **Tables tab**: Preset column, preset picker, "Select all", "Put on preset…" (tick box clears the tables'
+    own adjustments); **Now Playing**: preset picker, each level shows "preset +2, table +1 = +3 dB; written …";
+    **menu**: new row "Preset" (second row, 11 rows now); **Sound tab**: low-cut lists gone (they are in the presets),
+    new "Re-balance the amp…" button. The guide window opened once after this update.
+  - Rules: preset + table adjustment is held within −10 … +6; a button press that would go past a limit does nothing;
+    a stored sum beyond a limit (old import, or after switching preset) is pulled in on the first press back.
+  - **Cabinet checks (owner, nothing confirmed yet):**
+    1. Two or three tables: same sound as before, only about 3 dB quieter. Then follow the amp guide (Sound tab).
+    2. Presets tab: rename a preset, change a level and a low cut → heard on a running table that is on that preset.
+    3. Tables tab: Select all → Put on preset… with the tick box → all tables follow; Undo brings everything back.
+    4. Menu in a table: "Preset" row steps through the six names, sound changes at once, **11 rows still fit the box**,
+       kept after a restart.
+    5. A table with its own low cut keeps it when its preset changes.
+    6. Level at a limit shows orange, in the menu and in the window ("= +6 dB (limit)").
+  - **Do not start an older CabSound.exe from `App\backups` on this data:** it saves without presets, and the next
+    start of the new exe would make fresh presets (all preset work lost). Restore the matching CabSound.json with it.
+  - Deferred minors from the review (not fixed): start-up presets step has no test (App layer); `"Presets": []` in a
+    hand-edited file skips the boost-limit change and a null entry stops start-up; no limit colour when only the
+    table's own adjustment is at its own limit; a gesture that changes nothing replaces the undo point; the name box
+    keeps the typed text until it loses focus; "Copy levels to…" also copies the preset (confirm text says "levels");
+    "Re-balance the amp…" opens a new window per click; guide intro always says "3 dB quieter"; settings Undo on the
+    Presets tab also restores calibration / global / night volume taken at the same moment.
+  - Next (each with its own spec): calibration wizard, troubleshooting screen.
 - **Owner wants (history of the request):** up to 6 presets that cover all tables + "set all to default",
   then fine tuning per table; and a robust calibration. Proposal given 2026-11-11: level = calibration + preset +
   small table offset; preset = Backbox / Front / Rear dB + both low cuts; calibration with band-limited noise,
