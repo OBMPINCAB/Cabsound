@@ -7,7 +7,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   heard on the cabinet.** Then the menu "Save / reset" page (below). 696 tests, App and Probe build with 0 warnings. Working tree: only the unused
   `System.Speech` line in `CabSound.Platform.csproj` is uncommitted (kept for the in-app voice check; leave it).
 - **Published 2026-11-12 12:24** (owner's OK): wizard, exciter limit check, menu "Save / reset" page, enhancements check.
-  Backups `Appbackups*.20261112-122410.bak` (exe, json, CabSound.txt). CabSound was force-closed with JAWS open in
+  Backups `App\backups\*.20261112-122410.bak` (exe, json, CabSound.txt). CabSound was force-closed with JAWS open in
   VPX; the new build started, found the table, and wrote the same CabSound.txt.
 - **Next action: the owner's cabinet checks below.** Not done: a fresh-context code review (only the author's own
   read; see "Calibration wizard" below).
