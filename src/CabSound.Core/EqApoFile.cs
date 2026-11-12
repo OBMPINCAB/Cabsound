@@ -47,6 +47,22 @@ public static class EqApoFile
     public static string Build(TableLevel t, GroupLevels calibration, SoundSettings sound, bool subConnected, int boostLimitDb)
     {
         var a = AppliedLevels(t, calibration, subConnected, boostLimitDb);
+        return Write(a, t.BackboxLowCut, t.ExciterLowCut, sound, subConnected);
+    }
+
+    /// <summary>
+    /// The file while a calibration window is open: the levels exactly as given (never above 0 dB), no
+    /// preset or table in it. Backbox with the two original 90 Hz cuts, exciters with exciterCut (the limit
+    /// check steps it). The 250 Hz dip and the jack swap stay as set; never a SUB block.
+    /// </summary>
+    public static string BuildCalibration(GroupLevels written, int? exciterCut, SoundSettings sound)
+    {
+        var levels = new GroupLevels(Math.Min(0, written.Backglass), Math.Min(0, written.Rear), Math.Min(0, written.Front), 0);
+        return Write(levels, null, exciterCut, sound, subConnected: false);
+    }
+
+    private static string Write(GroupLevels a, int? backboxCut, int? exciterCut, SoundSettings sound, bool subConnected)
+    {
         var text = new StringBuilder("# Updated by CabSound Automatically -- do not edit\r\nStage: post-mix\r\n");
 
         void Group(string channels, int? cut, int levelDb)
@@ -57,9 +73,9 @@ public static class EqApoFile
             text.Append($"Preamp: {levelDb} dB\r\n");
         }
 
-        Group("L R", t.BackboxLowCut, a.Backglass);
-        Group("RL RR", t.ExciterLowCut, a.Front);
-        Group("SL SR", t.ExciterLowCut, a.Rear);
+        Group("L R", backboxCut, a.Backglass);
+        Group("RL RR", exciterCut, a.Front);
+        Group("SL SR", exciterCut, a.Rear);
         if (subConnected) text.Append($"Channel: SUB\r\nPreamp: {a.Sub} dB\r\n");
         if (sound.JacksSwapped) text.Append("Channel: all\r\n" + JackSwapLine + "\r\n");
         return text.ToString();

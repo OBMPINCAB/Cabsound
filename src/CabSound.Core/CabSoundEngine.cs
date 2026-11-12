@@ -43,12 +43,82 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     public void TableChanged(string key, long nowMs)
     {
         CurrentTable = key;
+        if (TableRunning) Calibrating = false; // a table starts: it gets its normal levels
         ApplyVolume();
         output.WriteInclude(Include());
     }
 
+    // --- Calibration mode: while a calibration window is open ---
+
+    public const string PopperRow = "PinUP Popper";
+
+    /// <summary>
+    /// A calibration window is open: CabSound.txt holds the trial levels only (no preset, no table), Windows
+    /// volume belongs to the window's slider, and level keys, volume keys and the menu do nothing.
+    /// </summary>
+    public bool Calibrating { get; private set; }
+
+    /// <summary>A table is running (anything other than System or PinUP Popper).</summary>
+    public bool TableRunning => CurrentTable is not (PinVolImport.SystemRow or PopperRow);
+
+    private GroupLevels _trial;
+    private int? _trialExciterCut;
+
+    /// <summary>Starts calibration mode: flat trial, volume 10 %. false (and nothing changes) while a table runs.</summary>
+    public bool BeginCalibration()
+    {
+        if (TableRunning) return false;
+        if (Calibrating) return true;
+        Calibrating = true;
+        (_trial, _trialExciterCut) = (new GroupLevels(0, 0, 0, 0), null);
+        output.SetVolume(10);
+        output.WriteInclude(Include());
+        return true;
+    }
+
+    /// <summary>The levels to try (written lowered by the boost limit, as a table's are) and the exciter low cut; written at once.</summary>
+    public void SetCalibrationTrial(GroupLevels trial, int? exciterCut)
+    {
+        if (!Calibrating) return;
+        (_trial, _trialExciterCut) = (trial, exciterCut);
+        output.WriteInclude(Include());
+    }
+
+    /// <summary>The calibration window's volume slider, 0..100, applied at once.</summary>
+    public void SetCalibrationVolume(int percent)
+    {
+        if (Calibrating) output.SetVolume(Math.Clamp(percent, 0, 100));
+    }
+
+    /// <summary>
+    /// Leaves calibration mode: the normal file and the table's volume are written again. apply = the new
+    /// calibration to keep (Sub stays as it is), with an undo point; null = nothing is saved.
+    /// </summary>
+    public void EndCalibration(GroupLevels? apply, DateOnly today, long nowMs)
+    {
+        if (!Calibrating) return;
+        Calibrating = false;
+        if (apply is { } a)
+        {
+            SaveSettingsUndoPoint();
+            var next = ClampCalibration(a with { Sub = data.Calibration.Sub });
+            data = data with { Calibration = next, CalibratedOn = today.ToString("yyyy-MM-dd"), CalibratedValues = next };
+            _writes.DataChanged(nowMs);
+        }
+        ApplyVolume();
+        output.WriteInclude(Include());
+    }
+
+    /// <summary>The limit check's result (see LowCutChoices.IsRisky); only the rattle warning uses it.</summary>
+    public void SaveExciterLimit(int? cut, DateOnly today, long nowMs)
+    {
+        data = data with { ExciterLimit = new ExciterLimit(cut, today.ToString("yyyy-MM-dd")) };
+        _writes.DataChanged(nowMs);
+    }
+
     public void Handle(CabAction action, long nowMs)
     {
+        if (Calibrating) return;
         switch (action)
         {
             case CabAction.TableUp: ChangeVolume(+1, nowMs, true); break;
@@ -69,6 +139,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     /// <summary>One on-screen menu change: same as the buttons, but no pop-up (the menu shows the value itself).</summary>
     public void ApplyMenu(MenuEffect e, IReadOnlyList<MonitorInfo> monitors, long nowMs)
     {
+        if (Calibrating) return;
         switch (e.Row)
         {
             case MenuRow.TableVolume: ChangeVolume(e.Direction, nowMs, false); break;
@@ -259,8 +330,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     /// <summary>Cabinet calibration, each group -30..+10 dB.</summary>
     public void SetCalibration(GroupLevels c, long nowMs)
     {
-        static int Clamp(int v) => Math.Clamp(v, -30, 10);
-        var next = new GroupLevels(Clamp(c.Backglass), Clamp(c.Rear), Clamp(c.Front), Clamp(c.Sub));
+        var next = ClampCalibration(c);
         if (next == data.Calibration) return;
         data = data with { Calibration = next };
         _writes.IncludeChanged(nowMs);
@@ -295,14 +365,15 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
                 EqApoFile.Headroom(e, c, sub, boost), c, data.SsfLimitDb, boost,
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
                 data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId, _presets.ToList(),
-                Calibrating: false, data.CalibratedOn,
+                Calibrating, data.CalibratedOn,
                 CalibrationChangedByHand: data.CalibratedOn is not null && data.CalibratedValues != c, data.ExciterLimit);
         }
     }
 
     /// <summary>One window gesture's "before": the table rows it touches (null = row didn't exist), or the settings.</summary>
     private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows,
-        (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound, List<Preset> Presets)? Settings);
+        (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound, List<Preset> Presets,
+            string? CalibratedOn, GroupLevels? CalibratedValues)? Settings);
 
     private UndoPoint? _undo;
 
@@ -312,7 +383,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     /// <summary>Before a window gesture on calibration / global / night levels / sound settings. Undo restores only those.</summary>
     public void SaveSettingsUndoPoint() =>
-        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound, _presets.ToList()));
+        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound, _presets.ToList(),
+            data.CalibratedOn, data.CalibratedValues));
 
     /// <summary>One level; button and tray changes made since, elsewhere, stay.</summary>
     public void Undo(long nowMs)
@@ -325,7 +397,11 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         }
         if (u.Settings is { } s)
         {
-            data = data with { Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night, Sound = s.Sound };
+            data = data with
+            {
+                Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night, Sound = s.Sound,
+                CalibratedOn = s.CalibratedOn, CalibratedValues = s.CalibratedValues,
+            };
             _presets = s.Presets;
         }
         ApplyVolume();
@@ -357,9 +433,17 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     public void Tick(long nowMs) => Write(_writes.Due(nowMs));
 
-    /// <summary>On exit: always write both files, so a write that failed earlier is repaired too.</summary>
+    /// <summary>
+    /// On exit: always write both files, so a write that failed earlier is repaired too. An open calibration
+    /// ends first, so the normal file and the table's volume are left behind, never the trial state.
+    /// </summary>
     public void Flush()
     {
+        if (Calibrating)
+        {
+            Calibrating = false;
+            ApplyVolume();
+        }
         _writes.TakeAll();
         Write((true, true));
     }
@@ -401,8 +485,11 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     private int ActiveGlobal => NightMode ? data.NightVolume : data.GlobalVolume;
 
     /// <summary>Windows volume = table volume x active global level (PinVol's model).</summary>
-    private void ApplyVolume() =>
+    private void ApplyVolume()
+    {
+        if (Calibrating) return; // the volume belongs to the calibration window's slider
         output.SetVolume((int)Math.Round(_book.Get(CurrentTable).Volume * ActiveGlobal / 100.0, MidpointRounding.AwayFromZero));
+    }
 
     private void ChangeSsf(SsfGroup group, int delta, long nowMs, bool popup)
     {
@@ -457,6 +544,20 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         if (due.Data) output.SaveData(Snapshot());
     }
 
-    private string Include() =>
-        EqApoFile.Build(Effective(_book.Get(CurrentTable)), data.Calibration, data.SoundOrDefault, data.SubConnected, data.SsfBoostLimitDb);
+    private static GroupLevels ClampCalibration(GroupLevels c)
+    {
+        static int Clamp(int v) => Math.Clamp(v, -30, 10);
+        return new GroupLevels(Clamp(c.Backglass), Clamp(c.Rear), Clamp(c.Front), Clamp(c.Sub));
+    }
+
+    private string Include()
+    {
+        if (Calibrating)
+        {
+            var boost = data.SsfBoostLimitDb;
+            return EqApoFile.BuildCalibration(
+                new GroupLevels(_trial.Backglass - boost, _trial.Rear - boost, _trial.Front - boost, 0), _trialExciterCut, data.SoundOrDefault);
+        }
+        return EqApoFile.Build(Effective(_book.Get(CurrentTable)), data.Calibration, data.SoundOrDefault, data.SubConnected, data.SsfBoostLimitDb);
+    }
 }

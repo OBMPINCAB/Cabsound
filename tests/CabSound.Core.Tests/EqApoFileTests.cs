@@ -222,4 +222,51 @@ public class EqApoFileTests
 
     [Fact]
     public void FileName_IsCabSoundTxt() => Assert.Equal("CabSound.txt", EqApoFile.FileName);
+
+    // --- Calibration mode: levels exactly as given ---
+
+    [Fact]
+    public void BuildCalibration_WritesLevelsAsGiven()
+    {
+        var text = EqApoFile.BuildCalibration(new GroupLevels(Backglass: -6, Rear: -11, Front: -9, Sub: 0), null, Sound);
+
+        var filters = $"{Hp90}\r\n{Hp90}\r\n{Dip}\r\n";
+        Assert.Equal("# Updated by CabSound Automatically -- do not edit\r\nStage: post-mix\r\n"
+            + "Channel: L R\r\n" + filters + "Preamp: -6 dB\r\n"
+            + "Channel: RL RR\r\n" + filters + "Preamp: -9 dB\r\n"
+            + "Channel: SL SR\r\n" + filters + "Preamp: -11 dB\r\n", text);
+    }
+
+    [Theory]
+    [InlineData(60, "Filter: ON HP Fc 60 Hz\r\n")]
+    [InlineData(0, "")]
+    public void BuildCalibration_ExciterCut_OnlyOnTheExciters(int cut, string exciterFilter)
+    {
+        var text = EqApoFile.BuildCalibration(new GroupLevels(-6, -6, -6, 0), cut, Sound);
+
+        Assert.Equal("# Updated by CabSound Automatically -- do not edit\r\nStage: post-mix\r\n"
+            + $"Channel: L R\r\n{Hp90}\r\n{Hp90}\r\n{Dip}\r\nPreamp: -6 dB\r\n"
+            + $"Channel: RL RR\r\n{exciterFilter}{Dip}\r\nPreamp: -6 dB\r\n"
+            + $"Channel: SL SR\r\n{exciterFilter}{Dip}\r\nPreamp: -6 dB\r\n", text);
+    }
+
+    [Fact]
+    public void BuildCalibration_NeverAboveZero()
+    {
+        var text = EqApoFile.BuildCalibration(new GroupLevels(Backglass: 4, Rear: 0, Front: 2, Sub: 0), null, Sound);
+
+        Assert.Equal("0 dB", Preamp(text, "L R"));
+        Assert.Equal("0 dB", Preamp(text, "RL RR"));
+        Assert.Equal("0 dB", Preamp(text, "SL SR"));
+    }
+
+    [Fact]
+    public void BuildCalibration_KeepsDipAndJackSwap_NeverASubBlock()
+    {
+        var text = EqApoFile.BuildCalibration(new GroupLevels(-6, -6, -6, -6), null, Sound with { Dip250 = false, JacksSwapped = true });
+
+        Assert.DoesNotContain(Dip, text);
+        Assert.DoesNotContain("SUB", text);
+        Assert.EndsWith("Preamp: -6 dB\r\nChannel: all\r\n" + EqApoFile.JackSwapLine + "\r\n", text);
+    }
 }
