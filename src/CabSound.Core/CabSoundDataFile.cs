@@ -3,6 +3,12 @@ using System.Text.Json.Serialization;
 
 namespace CabSound.Core;
 
+/// <summary>
+/// The lowest exciter low cut that stayed clean in the limit check. Cut as the cabinet low-cut choices:
+/// null = two 90 Hz cuts, 0 = off, else Hz. MeasuredOn = "yyyy-MM-dd".
+/// </summary>
+public sealed record ExciterLimit(int? Cut, string MeasuredOn);
+
 /// <summary>Pop-up position/size in screen pixels, and rotation (0/90/180/270) for a rotated cabinet screen.</summary>
 public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Rotation)
 {
@@ -23,6 +29,9 @@ public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Ro
 /// Sound = 250 Hz dip and jack swap written into CabSound.txt (null in old files = defaults); its low-cut
 /// fields are only read once, by PresetMigration.
 /// Presets = the six presets tables follow (null in old files: PresetMigration makes them).
+/// CalibratedOn = date ("yyyy-MM-dd") of the last applied calibration wizard run; CalibratedValues = the
+/// calibration it applied (a hand change since then shows as "changed by hand"). ExciterLimit = the lowest
+/// clean exciter low cut found by the limit check. All three are missing until the owner has run them.
 /// </summary>
 public sealed record CabSoundData(
     GroupLevels Calibration,
@@ -40,7 +49,10 @@ public sealed record CabSoundData(
     OverlaySettings? Overlays = null,
     SoundSettings? Sound = null,
     string? DeviceDriver = null,
-    List<Preset>? Presets = null)
+    List<Preset>? Presets = null,
+    string? CalibratedOn = null,
+    GroupLevels? CalibratedValues = null,
+    ExciterLimit? ExciterLimit = null)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 

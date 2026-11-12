@@ -123,7 +123,7 @@ public sealed class PresetsView : DockPanel
     {
         if (_showing || _state is not { } s || Picked < 0 || box.SelectedIndex < 0) return;
         var (index, choice) = (Picked, LowCutChoices.CabinetChoices[box.SelectedIndex]);
-        if (LowCutChoices.IsRisky(group, choice)) LowCutPicker.WarnOnce(_workers, s);
+        if (LowCutChoices.IsRisky(group, choice, s.ExciterLimit)) LowCutPicker.WarnOnce(_workers, s);
         _workers.Run((e, now) => { e.SaveSettingsUndoPoint(); e.SetPresetValue(index, field, choice, now); });
     }
 

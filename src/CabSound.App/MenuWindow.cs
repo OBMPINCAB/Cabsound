@@ -116,7 +116,7 @@ public sealed class MenuWindow : Window
             MenuRow.FrontExciters => Db(sum.FrontDb, SsfGroup.Front),
             MenuRow.RearExciters => Db(sum.RearDb, SsfGroup.Rear),
             MenuRow.BackboxLowCut => (LowCutChoices.TableLabel(preset, LowCutGroup.Backbox, t.BackboxLowCut), false),
-            MenuRow.ExciterLowCut => LowCutChoices.IsRisky(preset, LowCutGroup.Exciters, t.ExciterLowCut)
+            MenuRow.ExciterLowCut => LowCutChoices.IsRisky(preset, LowCutGroup.Exciters, t.ExciterLowCut, s.ExciterLimit)
                 ? (LowCutChoices.TableLabel(preset, LowCutGroup.Exciters, t.ExciterLowCut) + " (listen for rattle)", true)
                 : (LowCutChoices.TableLabel(preset, LowCutGroup.Exciters, t.ExciterLowCut), false),
             MenuRow.GlobalVolume => ($"{(s.NightMode ? s.NightVolume : s.GlobalVolume)}", false),

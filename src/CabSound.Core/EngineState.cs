@@ -3,6 +3,9 @@ namespace CabSound.Core;
 /// <summary>
 /// Everything the CabSound window shows, taken on the engine thread after each change.
 /// Applied = dB actually written for the running table (calibration + offset - headroom).
+/// Calibrating = a calibration window is open (trial levels are written, keys do nothing).
+/// CalibratedOn = date of the last applied wizard run (null = never); CalibrationChangedByHand = a slider
+/// changed the calibration since. ExciterLimit = the measured rattle limit (null = not measured).
 /// </summary>
 public sealed record EngineState(
     string Table,
@@ -20,7 +23,11 @@ public sealed record EngineState(
     OverlaySettings Overlays,
     SoundSettings Sound,
     string? SoundCardId,
-    IReadOnlyList<Preset> Presets)
+    IReadOnlyList<Preset> Presets,
+    bool Calibrating,
+    string? CalibratedOn,
+    bool CalibrationChangedByHand,
+    ExciterLimit? ExciterLimit)
 {
     /// <summary>The preset the running table is on.</summary>
     public Preset CurrentPreset => PresetOf(Levels);

@@ -69,12 +69,12 @@ public class CabinetLowCutTests
     {
         var exciterOff = new Preset("P", ExciterCut: 0);
 
-        Assert.True(LowCutChoices.IsRisky(exciterOff, LowCutGroup.Exciters, null));
-        Assert.False(LowCutChoices.IsRisky(exciterOff, LowCutGroup.Exciters, 90)); // the table's own cut wins
-        Assert.False(LowCutChoices.IsRisky(new Preset("P"), LowCutGroup.Exciters, null)); // two 90 Hz cuts
-        Assert.True(LowCutChoices.IsRisky(new Preset("P"), LowCutGroup.Exciters, 40));
-        Assert.True(LowCutChoices.IsRisky(new Preset("P", ExciterCut: 50), LowCutGroup.Exciters, null));
-        Assert.False(LowCutChoices.IsRisky(new Preset("P", BackboxCut: 0), LowCutGroup.Backbox, null));
+        Assert.True(LowCutChoices.IsRisky(exciterOff, LowCutGroup.Exciters, null, null));
+        Assert.False(LowCutChoices.IsRisky(exciterOff, LowCutGroup.Exciters, 90, null)); // the table's own cut wins
+        Assert.False(LowCutChoices.IsRisky(new Preset("P"), LowCutGroup.Exciters, null, null)); // two 90 Hz cuts
+        Assert.True(LowCutChoices.IsRisky(new Preset("P"), LowCutGroup.Exciters, 40, null));
+        Assert.True(LowCutChoices.IsRisky(new Preset("P", ExciterCut: 50), LowCutGroup.Exciters, null, null));
+        Assert.False(LowCutChoices.IsRisky(new Preset("P", BackboxCut: 0), LowCutGroup.Backbox, null, null));
     }
 
     [Fact]

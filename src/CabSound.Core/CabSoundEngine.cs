@@ -294,7 +294,9 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             return new EngineState(CurrentTable, t, EqApoFile.AppliedLevels(e, c, sub, boost),
                 EqApoFile.Headroom(e, c, sub, boost), c, data.SsfLimitDb, boost,
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
-                data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId, _presets.ToList());
+                data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId, _presets.ToList(),
+                Calibrating: false, data.CalibratedOn,
+                CalibrationChangedByHand: data.CalibratedOn is not null && data.CalibratedValues != c, data.ExciterLimit);
         }
     }
 

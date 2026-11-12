@@ -49,7 +49,7 @@ public sealed class LowCutPicker : DockPanel
     /// </summary>
     public static void Apply(Workers workers, EngineState state, string table, LowCutGroup group, int? value)
     {
-        if (LowCutChoices.IsRisky(state.PresetOf(state.Tables.FirstOrDefault(t => t.Name == table) ?? state.Levels), group, value)) WarnOnce(workers, state);
+        if (LowCutChoices.IsRisky(state.PresetOf(state.Tables.FirstOrDefault(t => t.Name == table) ?? state.Levels), group, value, state.ExciterLimit)) WarnOnce(workers, state);
         workers.Run((e, now) => { e.SaveUndoPoint([table]); e.SetLowCut(table, group, value, now); });
     }
 

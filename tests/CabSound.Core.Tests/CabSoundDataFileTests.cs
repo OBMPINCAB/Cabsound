@@ -212,6 +212,40 @@ public sealed class CabSoundDataFileTests : IDisposable
     }
 
     [Fact]
+    public void OldFile_LoadsWithoutTheNewFields()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        File.WriteAllText(path,
+            """{ "Calibration": { "Backglass": -10, "Rear": 10, "Front": 10, "Sub": 0 }, "SubConnected": false, "SsfLimitDb": 10, "Tables": [] }""");
+
+        var loaded = CabSoundDataFile.Load(path);
+
+        Assert.Equal(new GroupLevels(-10, 10, 10, 0), loaded.Calibration);
+        Assert.Null(loaded.CalibratedOn);
+        Assert.Null(loaded.CalibratedValues);
+        Assert.Null(loaded.ExciterLimit);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(60)]
+    public void NewFields_RoundTrip(int? cut)
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var data = Sample() with
+        {
+            CalibratedOn = "2026-11-12", CalibratedValues = new GroupLevels(-3, -2, 0, 0), ExciterLimit = new ExciterLimit(cut, "2026-11-13"),
+        };
+
+        CabSoundDataFile.Save(path, data);
+        var loaded = CabSoundDataFile.Load(path);
+
+        Assert.Equal("2026-11-12", loaded.CalibratedOn);
+        Assert.Equal(new GroupLevels(-3, -2, 0, 0), loaded.CalibratedValues);
+        Assert.Equal(new ExciterLimit(cut, "2026-11-13"), loaded.ExciterLimit);
+    }
+
+    [Fact]
     public void SaveLoad_KeepsSoundAndLowCuts()
     {
         var path = Path.Combine(_dir, CabSoundDataFile.FileName);

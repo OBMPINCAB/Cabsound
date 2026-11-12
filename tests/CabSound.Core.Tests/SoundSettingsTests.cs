@@ -26,11 +26,11 @@ public class SoundSettingsTests
     [Fact]
     public void IsRisky_OnlyExcitersOffOrUnder60()
     {
-        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 0));
-        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 40));
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, 60));
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, null));
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Backbox, 0));
+        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 0, null));
+        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 40, null));
+        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, 60, null));
+        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, null, null));
+        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Backbox, 0, null));
     }
 
     [Fact]

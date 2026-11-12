@@ -80,8 +80,8 @@ public static class LowCutChoices
         };
 
     /// <summary>Is the cut a table really gets risky? A table without its own cut gets its preset's.</summary>
-    public static bool IsRisky(Preset preset, LowCutGroup group, int? tableCut) =>
-        IsRisky(group, tableCut ?? OfPreset(preset, group));
+    public static bool IsRisky(Preset preset, LowCutGroup group, int? tableCut, ExciterLimit? limit) =>
+        IsRisky(group, tableCut ?? OfPreset(preset, group), limit);
 
     private static int? OfPreset(Preset preset, LowCutGroup group) =>
         group == LowCutGroup.Backbox ? preset.BackboxCut : preset.ExciterCut;
@@ -97,6 +97,22 @@ public static class LowCutChoices
         return $"preset {presetDb:+0;-0;0}, table {tableDb:+0;-0;0} = {sum:+0;-0;0} dB{(atLimit ? " (limit)" : "")}";
     }
 
-    /// <summary>Exciters with no low cut, or one under 60 Hz, get deep bass and may rattle.</summary>
-    public static bool IsRisky(LowCutGroup group, int? value) => group == LowCutGroup.Exciters && value is < 60;
+    /// <summary>
+    /// The cabinet choices from the most protective cut (least bass to the exciters) to the most open.
+    /// The limit check walks this order; "more open than the limit" is read from it.
+    /// </summary>
+    public static readonly IReadOnlyList<int?> ProtectiveOrder = [150, 120, null, 90, 60, 50, 40, 0];
+
+    /// <summary>
+    /// May the exciters rattle with this cut (null = two 90 Hz cuts)? With a measured limit: when the cut is
+    /// more open than the limit. Without one (or for a cut that is no choice): no low cut, or one under 60 Hz.
+    /// </summary>
+    public static bool IsRisky(LowCutGroup group, int? value, ExciterLimit? limit)
+    {
+        if (group != LowCutGroup.Exciters) return false;
+        var rank = Rank(value);
+        return limit is null || rank < 0 ? value is < 60 : rank > Rank(limit.Cut);
+    }
+
+    private static int Rank(int? cut) => ProtectiveOrder.ToList().IndexOf(cut);
 }
