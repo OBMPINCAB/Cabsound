@@ -4,7 +4,7 @@ public enum MenuCommand { Up, Down, Decrease, Increase, Close }
 public enum MenuPage { Main, Display }
 public enum MenuRow
 {
-    TableVolume, Backbox, FrontExciters, RearExciters, BackboxLowCut, ExciterLowCut, GlobalVolume, NightMode, Reset, Display,
+    TableVolume, Preset, Backbox, FrontExciters, RearExciters, BackboxLowCut, ExciterLowCut, GlobalVolume, NightMode, Reset, Display,
     Window, Rotation, Position, NudgeAlong, NudgeToward, Size, Opacity, Monitor, Back,
 }
 

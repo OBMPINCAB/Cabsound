@@ -35,7 +35,7 @@ public class OverlayMenuTests
     public void Rows_ListEachPageInOrder()
     {
         Assert.Equal(
-            [MenuRow.TableVolume, MenuRow.Backbox, MenuRow.FrontExciters, MenuRow.RearExciters, MenuRow.BackboxLowCut, MenuRow.ExciterLowCut,
+            [MenuRow.TableVolume, MenuRow.Preset, MenuRow.Backbox, MenuRow.FrontExciters, MenuRow.RearExciters, MenuRow.BackboxLowCut, MenuRow.ExciterLowCut,
              MenuRow.GlobalVolume, MenuRow.NightMode, MenuRow.Reset, MenuRow.Display],
             OverlayMenu.Rows(MenuPage.Main));
         Assert.Equal(
@@ -56,7 +56,24 @@ public class OverlayMenuTests
         Assert.Equal(MenuRow.TableVolume, m.Selected);
 
         m.Handle(MenuCommand.Down, 3);
-        Assert.Equal(MenuRow.Backbox, m.Selected);
+        Assert.Equal(MenuRow.Preset, m.Selected);
+    }
+
+    [Fact]
+    public void Rows_Main_HasPresetSecond_ElevenRows()
+    {
+        Assert.Equal(11, OverlayMenu.Rows(MenuPage.Main).Count);
+        Assert.Equal(MenuRow.Preset, OverlayMenu.Rows(MenuPage.Main)[1]);
+    }
+
+    [Fact]
+    public void Preset_IncreaseAndDecrease_GiveEffects()
+    {
+        var m = Open();
+        m.Handle(MenuCommand.Down, 1);
+
+        Assert.Equal(new MenuEffect(MenuRow.Preset, +1, OverlayKind.Popup), m.Handle(MenuCommand.Increase, 2));
+        Assert.Equal(new MenuEffect(MenuRow.Preset, -1, OverlayKind.Popup), m.Handle(MenuCommand.Decrease, 3));
     }
 
     [Fact]

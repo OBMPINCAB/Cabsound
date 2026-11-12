@@ -72,6 +72,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         switch (e.Row)
         {
             case MenuRow.TableVolume: ChangeVolume(e.Direction, nowMs, false); break;
+            case MenuRow.Preset: StepPreset(e.Direction, nowMs); break;
             case MenuRow.Backbox: ChangeSsf(SsfGroup.Backglass, e.Direction, nowMs, false); break;
             case MenuRow.FrontExciters: ChangeSsf(SsfGroup.Front, e.Direction, nowMs, false); break;
             case MenuRow.RearExciters: ChangeSsf(SsfGroup.Rear, e.Direction, nowMs, false); break;
