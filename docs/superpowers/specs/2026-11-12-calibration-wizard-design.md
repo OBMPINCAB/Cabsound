@@ -115,7 +115,8 @@ Run after the level wizard (level changes where rattle starts). By ear and feel,
    The owner sets the window's volume slider to the loudest they ever play (level noise on the front
    exciters plays while they set it, with the current calibration as trial).
 2. **Front exciters**, then 3. **Rear exciters.** Low noise on that pair, written at the highest level a
-   preset + table can reach (`calibration + boost limit − headroom`, i.e. trial = calibration + 6). The exciter cut steps from safe to open:
+   preset + table can reach (`calibration + boost limit − headroom` = `calibration − highest calibration`,
+   i.e. trial = that + 6; never written above 0 dB). The exciter cut steps from safe to open:
    150 Hz, 120 Hz, two 90 Hz cuts, 90 Hz, 60 Hz, 50 Hz, 40 Hz, Off. Each step fades in; buttons **Clean**,
    **Rattle**, **Play again**.
    - First Rattle ends the group: its limit = the step before. Rattle at 150 Hz: limit = 150 Hz, with a note
