@@ -185,6 +185,33 @@ public sealed class CabSoundDataFileTests : IDisposable
     }
 
     [Fact]
+    public void Load_OldFileWithoutPresets_HasNullPresets_AndTablesOnZero()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        File.WriteAllText(path, """{"Calibration":{"Backglass":-10,"Rear":10,"Front":10,"Sub":0},"SubConnected":false,"SsfLimitDb":10,"Tables":[{"Name":"VP.X","Volume":50,"Volume2":66,"BackglassDb":1,"RearDb":2,"FrontDb":3,"SubDb":0}]}""");
+
+        var data = CabSoundDataFile.Load(path);
+
+        Assert.Null(data.Presets);
+        Assert.Equal(0, data.Tables[0].Preset);
+    }
+
+    [Fact]
+    public void SaveLoad_KeepsPresetsAndTheTablesPreset()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var presets = Presets.Defaults(null, 60);
+        presets[2] = new Preset("Music tables", 2, -1, 3, 0, 150);
+        var table = new TableLevel("VP.X", 50, 66, 1, 2, 3, Preset: 2);
+
+        CabSoundDataFile.Save(path, Sample() with { Presets = presets, Tables = [table] });
+        var loaded = CabSoundDataFile.Load(path);
+
+        Assert.Equal(presets, loaded.Presets);
+        Assert.Equal(2, Assert.Single(loaded.Tables).Preset);
+    }
+
+    [Fact]
     public void SaveLoad_KeepsSoundAndLowCuts()
     {
         var path = Path.Combine(_dir, CabSoundDataFile.FileName);
