@@ -75,6 +75,33 @@ public sealed class CalibrationSession(Workers workers, EngineState state) : IDi
         if (problem is not null) Fail($"The noise can't play: {problem}.");
     }
 
+    /// <summary>
+    /// Speaker check: writes these trial levels (calibration mode's own low cuts) and starts this sample
+    /// source; null = silence. Always restarts. source gets the card's sample rate and channel count.
+    /// </summary>
+    public void PlaySamples(GroupLevels trial, Func<int, int, Func<float[], int, int, int>>? source)
+    {
+        if (!Active) return;
+        _player.Stop();
+        _playing = null;
+        if (source is null) return;
+
+        workers.Run((e, _) => e.SetCalibrationTrial(trial, null));
+        if (_player.Play(source) is { } problem) Fail($"The test sound can't play: {problem}.");
+    }
+
+    /// <summary>Stores a finished speaker check's one-line verdict (shown on the Sound tab).</summary>
+    public void SaveSpeakerCheck(string summary)
+    {
+        if (Active) workers.Run((e, now) => e.SaveSpeakerCheck(summary, Today, now));
+    }
+
+    /// <summary>The speaker check's fix: the jack swap setting, with an undo point; the check file follows at once.</summary>
+    public void SetJackSwap(bool on)
+    {
+        if (Active) workers.Run((e, now) => { e.SaveSettingsUndoPoint(); e.SetSound(e.State.Sound with { JacksSwapped = on }, now); });
+    }
+
     /// <summary>The window's volume slider (Windows volume, 0..100).</summary>
     public void SetVolume(int percent)
     {

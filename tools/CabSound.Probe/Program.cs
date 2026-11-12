@@ -15,6 +15,14 @@ if (args is ["device", ..])
     Console.WriteLine(d is null ? $"Sound card '{hint}': NOT FOUND" : $"Found: {d.FriendlyName}\nID: {d.ID}\nDriver: {AudioDevice.Driver(d) ?? "unknown"}");
     return d is null ? 1 : 0;
 }
+// "word [text]": can Windows speak the speaker check's word? Makes no sound.
+if (args is ["word", ..])
+{
+    var samples = SpokenWord.Render(args.Length > 1 ? args[1] : "here", 48000);
+    Console.WriteLine(samples is null ? "Windows speech: NOT AVAILABLE (the speaker check uses clacks only)"
+        : $"Windows speech: OK, {samples.Length} samples ({samples.Length / 48000.0:0.00} s), peak {samples.Max(Math.Abs):0.00}");
+    return samples is null ? 1 : 0;
+}
 if (args is ["eqapo", ..])
 {
     var hint = args.Length > 1 ? args[1] : "USB";
