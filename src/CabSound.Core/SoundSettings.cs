@@ -16,9 +16,9 @@ public enum LowCutGroup { Backbox, Exciters }
 /// Cabinet-wide sound settings written into CabSound.txt. Dip250 = the -2 dB dip at 250 Hz on backbox
 /// and exciters. JacksSwapped = the Windows driver swapped the Side and Rear jacks, so CabSound swaps
 /// them back. RattleWarned = the one-time warning about low exciter cuts has been shown.
-/// BackboxCut / ExciterCut = the cabinet's own low cut for that group in Hz (0 = off); null = follow
-/// LowCut. The amp builds the sub from the backbox channels and the shaker from the exciter channels,
-/// so these are the sub and shaker controls.
+/// LowCut / BackboxCut / ExciterCut = the cabinet-wide low cut from before presets (BackboxCut / ExciterCut
+/// in Hz, 0 = off, null = follow LowCut). Low cuts live in the presets now; these are only read once, to
+/// make the first preset (PresetMigration), and are no longer written into CabSound.txt.
 /// </summary>
 public sealed record SoundSettings(
     LowCutMode LowCut = LowCutMode.Original,
@@ -28,7 +28,7 @@ public sealed record SoundSettings(
     int? BackboxCut = null,
     int? ExciterCut = null);
 
-/// <summary>A table's low-cut choices: null = cabinet default, 0 = off, else the frequency in Hz.</summary>
+/// <summary>A table's low-cut choices: null = the preset's cut, 0 = off, else the frequency in Hz.</summary>
 public static class LowCutChoices
 {
     public static readonly IReadOnlyList<int?> All = [null, 0, 40, 60, 90, 120];
@@ -36,7 +36,7 @@ public static class LowCutChoices
     /// <summary>The next (+1) or previous (-1) choice; stops at the ends.</summary>
     public static int? Step(int? current, int direction)
     {
-        var rank = current ?? -1; // cabinet default sorts first
+        var rank = current ?? -1; // the preset's cut sorts first
         var next = direction > 0
             ? All.FirstOrDefault(c => (c ?? -1) > rank, All[^1])
             : All.LastOrDefault(c => (c ?? -1) < rank, All[0]);
@@ -45,14 +45,14 @@ public static class LowCutChoices
 
     public static string Label(int? value) => value switch
     {
-        null => "Cabinet default",
+        null => "Preset's cut",
         0 => "Off",
         _ => $"{value} Hz",
     };
 
     /// <summary>
-    /// The cabinet-wide choices, least bass first; null = the two original 90 Hz cuts. 150 and 50 Hz are
-    /// cabinet-only (a table's own list doesn't have them): 150 = cleaner, less boom; 50 = between 60 and 40.
+    /// A preset's choices, least bass first; null = the two original 90 Hz cuts. 150 and 50 Hz are
+    /// preset-only (a table's own list doesn't have them): 150 = cleaner, less boom; 50 = between 60 and 40.
     /// </summary>
     public static readonly IReadOnlyList<int?> CabinetChoices = [null, 150, 120, 90, 60, 50, 40, 0];
 
@@ -63,37 +63,32 @@ public static class LowCutChoices
         _ => $"{value} Hz",
     };
 
-    /// <summary>The cabinet's low cut for a group as one of CabinetChoices (the Gentle preset counts as 40 / 60 Hz).</summary>
+    /// <summary>
+    /// The cabinet's OLD low cut for a group (before presets), as one of CabinetChoices; Gentle counts as
+    /// 40 / 60 Hz. Only read to make the first preset (PresetMigration, SwitchOver).
+    /// </summary>
     public static int? Cabinet(SoundSettings sound, LowCutGroup group) =>
         (group == LowCutGroup.Backbox ? sound.BackboxCut : sound.ExciterCut)
         ?? (sound.LowCut == LowCutMode.Original ? null : group == LowCutGroup.Backbox ? 40 : 60);
 
-    /// <summary>Sets one group's cabinet low cut; the other group keeps what it has now.</summary>
-    public static SoundSettings SetCabinet(SoundSettings sound, LowCutGroup group, int? choice)
-    {
-        var backbox = group == LowCutGroup.Backbox ? choice : Cabinet(sound, LowCutGroup.Backbox);
-        var exciters = group == LowCutGroup.Exciters ? choice : Cabinet(sound, LowCutGroup.Exciters);
-        return sound with { LowCut = LowCutMode.Original, BackboxCut = backbox, ExciterCut = exciters };
-    }
+    /// <summary>A table's low cut in words: its own cut, or "Preset's cut" with what that is right now.</summary>
+    public static string TableLabel(Preset preset, LowCutGroup group, int? tableCut) =>
+        tableCut is not null ? Label(tableCut) : OfPreset(preset, group) switch
+        {
+            null => "Preset's cut (2× 90 Hz)",
+            var cut => $"Preset's cut ({Label(cut)})",
+        };
 
-    /// <summary>A table's "Cabinet default" entry, with what that default is right now.</summary>
-    public static string DefaultLabel(SoundSettings sound, LowCutGroup group) => Cabinet(sound, group) switch
-    {
-        null => "Cabinet default (2× 90 Hz)",
-        var cut => $"Cabinet default ({Label(cut)})",
-    };
+    /// <summary>Is the cut a table really gets risky? A table without its own cut gets its preset's.</summary>
+    public static bool IsRisky(Preset preset, LowCutGroup group, int? tableCut) =>
+        IsRisky(group, tableCut ?? OfPreset(preset, group));
 
-    /// <summary>A table's low cut in words: its own cut, or the cabinet default with what that is right now.</summary>
-    public static string TableLabel(SoundSettings sound, LowCutGroup group, int? tableCut) =>
-        tableCut is null ? DefaultLabel(sound, group) : Label(tableCut);
+    private static int? OfPreset(Preset preset, LowCutGroup group) =>
+        group == LowCutGroup.Backbox ? preset.BackboxCut : preset.ExciterCut;
 
-    /// <summary>Is the cut a table really gets risky? A table on the cabinet default gets the cabinet's cut.</summary>
-    public static bool IsRisky(SoundSettings sound, LowCutGroup group, int? tableCut) =>
-        IsRisky(group, tableCut ?? Cabinet(sound, group));
-
-    /// <summary>How a table's level adds up: the cabinet balance plus this table's own change.</summary>
-    public static string LevelSum(int cabinetDb, int tableDb) =>
-        $"cabinet {cabinetDb:+0;-0;0}, table {tableDb:+0;-0;0} = {cabinetDb + tableDb:+0;-0;0} dB";
+    /// <summary>How a table's level adds up: its preset plus this table's own adjustment.</summary>
+    public static string LevelSum(int presetDb, int tableDb) =>
+        $"preset {presetDb:+0;-0;0}, table {tableDb:+0;-0;0} = {presetDb + tableDb:+0;-0;0} dB";
 
     /// <summary>Exciters with no low cut, or one under 60 Hz, get deep bass and may rattle.</summary>
     public static bool IsRisky(LowCutGroup group, int? value) => group == LowCutGroup.Exciters && value is < 60;

@@ -18,7 +18,7 @@ public class SoundSettingsTests
     }
 
     [Theory]
-    [InlineData(null, "Cabinet default")]
+    [InlineData(null, "Preset's cut")]
     [InlineData(0, "Off")]
     [InlineData(90, "90 Hz")]
     public void Label_IsPlainWords(int? value, string expected) => Assert.Equal(expected, LowCutChoices.Label(value));
