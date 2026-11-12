@@ -14,19 +14,20 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 473 passed, 0 failed.
+  Last result: 681 passed, 0 failed.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
 - `src/CabSound.Core` — pure logic, fully unit-tested (PinVol import, table keys, levels,
   presets (six, linked: PresetLevels = preset + table adjustment), CabSound.txt builder (low cuts, levels with headroom, jack swap), config.txt reader + take-over, bindings/gestures, conflict
-  checker, ButtonTwins, control layouts, overlay menu state, menu keys).
+  checker, ButtonTwins, control layouts, overlay menu state, menu keys, calibration: BandNoise, CalibrationMath,
+  CalibrationWizard and ExciterLimitCheck (state machines), engine calibration mode).
 - `src/CabSound.Platform` — Windows-only: TableWatcher (WMI), JoystickReader (winmm),
   KeyboardWatcher (LL hook, optional HoldBack), SystemVolume (NAudio), KeySender,
-  PopperControls (winsqlite3, read-only).
-- `tools/CabSound.Probe` — console test tool with a WinForms test overlay.
+  PopperControls (winsqlite3, read-only), NoisePlayer (plays a sample source on the card, WASAPI shared).
+- `tools/CabSound.Probe` — console test tool with a WinForms test overlay (`voice`, `listen`, `tone`, `noise` modes).
 - `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
-  (Now Playing / Tables / Presets / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md). Presets built 2026-11-11. Next: build the calibration wizard (spec + plan of 2026-11-12, see HANDOFF.md "Start here"); step G after that.
+  (Now Playing / Tables / Presets / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md). Presets built 2026-11-11. Calibration wizard + exciter limit check built 2026-11-12 (Calibration tab; not published, cabinet checks open: HANDOFF.md "Start here"). Next: owner's OK to publish and the cabinet checks; then the in-app voice check and troubleshooting screen specs; step G after that.
 
 ## Cabinet facts (verified)
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:

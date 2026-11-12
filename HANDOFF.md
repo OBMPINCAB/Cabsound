@@ -2,17 +2,61 @@
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
-## Start here (session of 2026-11-12 stopped at this point)
-- Branch `step-f/menu`, last commit = the calibration wizard plan. 473 tests. Working tree: only the unused
-  `System.Speech` line in `CabSound.Platform.csproj` is uncommitted (kept for the in-app voice check; owner has not
-  decided, leave it).
-- **Next action: build the calibration wizard.** Spec (owner-approved) and plan (owner has NOT yet said OK):
-  `docs/superpowers/specs/2026-11-12-calibration-wizard-design.md`,
-  `docs/superpowers/plans/2026-11-12-calibration-wizard.md` (10 tasks, no code written).
-  Ask the owner first: is the plan OK, and build it in the session (recommended; then superpowers:executing-plans) or
-  with subagents (superpowers:subagent-driven-development)?
-- **Running on the cabinet:** the build of 2026-11-11 20:54 (presets). The enhancements check (commit 948c13e) is
-  NOT published; publish only with the owner's OK (`publish-app.bat`, back up exe + json + txt to `App\backups` first).
+## Start here (session of 2026-11-12, second part, stopped at this point)
+- Branch `step-f/menu`. **Calibration wizard + exciter limit check: BUILT, committed, NOT published, nothing seen or
+  heard on the cabinet.** 681 tests, App and Probe build with 0 warnings. Working tree: only the unused
+  `System.Speech` line in `CabSound.Platform.csproj` is uncommitted (kept for the in-app voice check; leave it).
+- **Next action: ask the owner whether to publish** (`publish-app.bat`; back up exe + json + txt to `App\backups`
+  first), then the cabinet checks below. Not done: a fresh-context code review (only the author's own read; see
+  "Calibration wizard" below).
+- **Running on the cabinet:** the build of 2026-11-11 20:54 (presets). Not published: the enhancements check
+  (commit 948c13e) and the calibration wizard.
+
+## Calibration wizard + exciter limit check (built 2026-11-12, not published)
+Spec `docs/superpowers/specs/2026-11-12-calibration-wizard-design.md`, plan
+`docs/superpowers/plans/2026-11-12-calibration-wizard.md` (owner said OK 2026-11-12; built in the session).
+- **New for the owner:** Calibration tab: buttons "Calibrate with a phone meter…" and "Find the exciter limit…", and
+  two status lines (date of the last wizard run, "(changed by hand since)", lowest clean exciter cut).
+  Probe: `noise level|low backbox|front|rear [seconds]`.
+- **Code:** Core `BandNoise`, `CalibrationMath`, `CalibrationWizard` + `CalibrationPlay`, `ExciterLimitCheck`,
+  engine calibration mode (`BeginCalibration` / `SetCalibrationTrial` / `SetCalibrationVolume` / `EndCalibration` /
+  `SaveExciterLimit`), `EqApoFile.BuildCalibration`, `LowCutChoices.IsRisky(.., limit)` + `ProtectiveOrder`, data
+  fields `CalibratedOn` / `CalibratedValues` / `ExciterLimit`. Platform `NoisePlayer`, `SamplePlayback`. App
+  `CalibrationSession`, `CalibrationWizardWindow`, `ExciterLimitWindow`, `CalibrationView`.
+- **Decided while building (differs from or adds to the plan):**
+  - Left/right step has an extra button "Repeat the pair".
+  - Back keeps the single reading of the step you arrive at; fine trim, check and left/right start again at reading 1.
+  - Esc does not cancel either window (Cancel and the X do). Enter in an empty reading box = Next.
+  - While a window is open, nothing else changes the Windows volume (window edits, Undo, night mode).
+  - Undo after Apply also brings back the earlier calibration date.
+  - **Not built: a failed write of `CabSound.txt` does not stop the window** (spec says it should); the tray warning
+    shows as today. Needs the write result passed back through the engine.
+  - Readings are written to `CabSound.log` on Apply and also when "Keep the old values" was chosen; not on Cancel.
+- **Review:** only the author's own read against the plan's Review Focus (all five have tests). No fresh reviewer ran.
+- **Cabinet checks (owner, nothing confirmed yet):**
+  0. Probe `noise level front 5`: a soft hiss from the front exciters only (no CabSound needed; makes sound).
+  1. Both buttons refuse to start while a table runs and when audio enhancements are off.
+  2. Wizard step 2: noise only from the front exciters, starts quiet, the slider makes it louder.
+  3. Steps 3 and 4: noise only from the backbox / only from the rear exciters; the amp knobs change the reading.
+  4. Step 5: nine readings go smoothly (type, Enter, next group plays); a deliberately wrong reading asks for an
+     extra round.
+  5. Step 7: each of the six speakers plays alone, in the place its name says; the differences are shown; Skip works.
+     Step 6 passes; Apply; the Calibration tab shows the new numbers and the date; Undo brings the old ones back.
+  6. Cancel in the middle: table sound and volume are as before.
+  7. A table sounds balanced afterwards; overall loudness set with Master.
+  8. Limit check: low noise on front then rear exciters, each step audibly lower; Rattle ends the group; the result
+     is shown on the Calibration tab and the "(listen for rattle)" label follows it.
+  9. Also watch: a table started while a window is open closes it with a message; exit CabSound with a window open,
+     then `CabSound.txt` holds the normal levels.
+- **Deferred minors (not fixed):**
+  - Rattle warning texts still say "under 60 Hz" when a measured limit exists (`LowCutPicker.RattleWarning`, Presets tab help).
+  - A refused entry on a step that already has a reading leaves Next enabled with the old reading.
+  - The on-screen menu can still open while calibrating (its rows do nothing).
+  - Noise can go on for up to 2 s after a table starts (table detection polls every 2 s).
+  - The wizard window stays open when the main window is hidden.
+  - The "unreliable" note of a left/right pair disappears when the next pair starts.
+  - The volume slider can still be moved after step 2 (the text says not to).
+  - Not unit-tested, as the spec says: both windows, `CalibrationSession`, `NoisePlayer`.
 - **Owner's decisions today:** cabinet checks may wait until after the next build; he will start fresh and readjust
   all tables when the app is complete, so "tune by ear" checks wait until then.
 - **Cabinet checks, state:**
