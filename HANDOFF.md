@@ -28,9 +28,10 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   = 0 and both low cuts = Cabinet default on all 168 table rows (150 changed). Kept: every table's Volume / Volume2,
   the rows System, Visual Pinball, PinUP Popper, calibration, all settings. Undo = copy
   `App\backups\CabSound.json.20261111-200300-before-reset.bak` over `App\CabSound.json` with CabSound closed.
-- **Presets spec written 2026-11-11:** `docs/superpowers/specs/2026-11-11-presets-design.md` (design approved in chat;
-  **owner must review the written spec, and confirm the amp's knob names, before a plan is written**). Order agreed:
-  presets → calibration → troubleshooting screen, one spec each.
+- **Presets: spec approved by the owner 2026-11-11** (`docs/superpowers/specs/2026-11-11-presets-design.md`, with the
+  amp's knob names) **and plan written** (`docs/superpowers/plans/2026-11-11-presets.md`, 11 tasks). **Nothing built
+  yet: the owner reviews the plan and picks how to run it.** Order agreed: presets → calibration → troubleshooting
+  screen, one spec each.
 - **Owner wants (history of the request):** up to 6 presets that cover all tables + "set all to default",
   then fine tuning per table; and a robust calibration. Proposal given 2026-11-11: level = calibration + preset +
   small table offset; preset = Backbox / Front / Rear dB + both low cuts; calibration with band-limited noise,

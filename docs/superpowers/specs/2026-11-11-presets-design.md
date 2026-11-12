@@ -56,24 +56,32 @@ and can have its own adjustment on top. One action puts many (or all) tables on 
 ## On the cabinet (on-screen menu)
 - New row "Preset" on the main page (11 rows): magnas step through the six, shown by name; heard at once; saved.
 - The level rows keep changing the table's own adjustment and show the sum.
-- Reset (two presses, as today): clears the table's own adjustments and own low cuts, keeps its preset and volume.
+- Reset (two presses, as today): clears the table's own adjustments and own low cuts and keeps its preset.
+  Volume as today (back to the System volume).
 - Preset values are changed in the window only (not in the menu) in this version.
 
 ## Amp re-balance guide
 A plain window with numbered steps (text only, no sounds; the calibration wizard will later add meter readings).
 Opened from the Sound tab, and offered once after the update that changes the boost limit ("Everything is 3 dB
 quieter now. Re-balance the amp?").
+The amp's knobs, left to right (owner, 2026-11-11), with the name the guide uses:
+Master · Speaker (backbox) · Back volume (rear exciters) · Front volume (front exciters) · Shaker volume ·
+Shaker freq · Sub volume · Sub freq.
 1. Start a table you know well. In CabSound: preset Default, the table's own adjustments 0, table volume 100.
-2. Backbox knob: voices and music as loud as you ever want them.
-3. Exciter knob(s): flippers and ball sound right against the backbox. Front and rear the same unless the
-   amp has separate knobs.
-4. Sub knob, then shaker knob: full but no rattle. Remember: a lower low cut in the preset gives them more.
-5. Check two more tables (one quiet, one loud). Fix differences with table volume, not the amp.
-6. Rule of thumb, shown at the end with the cabinet's own numbers: if a group's calibration is far below the
-   others (today: backbox −12, exciters +10), turn that knob down on the amp and raise the calibration by the
-   same feel, so CabSound cuts less in software (less noise). If most tables sit at −10 or +6 on one group, fix
-   it on the amp instead.
-The knob names in the guide must match the owner's amp: **owner confirms the knob list at spec review.**
+2. **Master:** leave it where it is (or at its usual mark). It moves everything together; use it last, only if
+   the whole cabinet is too quiet or too loud after the other steps.
+3. **Speaker (backbox):** voices and music as loud as you ever want them.
+4. **Front volume (front exciters):** flippers and slingshots sound right against the backbox.
+5. **Back volume (rear exciters):** bumpers and the top of the playfield match the front; a ball rolling up the
+   playfield should not get louder or quieter.
+6. **Sub volume**, then **Shaker volume:** full but no rattle. Leave **Sub freq** and **Shaker freq** alone unless
+   the sub sounds boomy (turn Sub freq down) or the shaker buzzes instead of thumps (turn Shaker freq down).
+   Remember: a lower low cut in the preset gives sub and shaker more.
+7. Check two more tables (one quiet, one loud). Fix differences with table volume, not the amp.
+8. Rule of thumb, shown at the end with the cabinet's own numbers: if a group's calibration is far below the
+   others (today: backbox −12, exciters +10), turn that knob down on the amp (here: Speaker) and raise the
+   calibration to match by ear, so CabSound cuts less in software (less noise). If most tables sit at −10 or +6 on
+   one group, fix it on that group's knob instead.
 
 ## Core units (test-first)
 - `Preset` record + `Presets` helpers: defaults, fill-up, copy.
