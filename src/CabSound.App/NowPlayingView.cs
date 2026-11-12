@@ -68,8 +68,8 @@ public sealed class NowPlayingView : StackPanel
     }
 
     /// <summary>How the level adds up, and what ends up in the file after calibration and headroom.</summary>
-    private static string Sum(int presetDb, int tableDb, int writtenDb) =>
-        $"{LowCutChoices.LevelSum(presetDb, tableDb)}; written {writtenDb} dB";
+    private static string Sum(EngineState s, SsfGroup group, int tableDb, int writtenDb) =>
+        $"{LowCutChoices.LevelSum(PresetLevels.PresetDb(s.CurrentPreset, group), tableDb, s.CutLimitDb, s.BoostLimitDb)}; written {writtenDb} dB";
 
     public void ShowState(EngineState s)
     {
@@ -80,10 +80,10 @@ public sealed class NowPlayingView : StackPanel
         var active = s.NightMode ? s.NightVolume : s.GlobalVolume;
         _volume.Show(s.Levels.Volume, 0, 100, $"Windows {Math.Round(s.Levels.Volume * active / 100.0, MidpointRounding.AwayFromZero)}");
         _preset.Show(s.Levels.Preset, s.Presets);
-        var preset = s.CurrentPreset;
-        _backbox.Show(s.Levels.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, Sum(preset.BackboxDb, s.Levels.BackglassDb, s.Applied.Backglass));
-        _front.Show(s.Levels.FrontDb, -s.CutLimitDb, s.BoostLimitDb, Sum(preset.FrontDb, s.Levels.FrontDb, s.Applied.Front));
-        _rear.Show(s.Levels.RearDb, -s.CutLimitDb, s.BoostLimitDb, Sum(preset.RearDb, s.Levels.RearDb, s.Applied.Rear));
+        bool AtLimit(SsfGroup group) => PresetLevels.AtLimit(s.Levels, s.CurrentPreset, group, s.CutLimitDb, s.BoostLimitDb);
+        _backbox.Show(s.Levels.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, Sum(s, SsfGroup.Backglass, s.Levels.BackglassDb, s.Applied.Backglass), AtLimit(SsfGroup.Backglass));
+        _front.Show(s.Levels.FrontDb, -s.CutLimitDb, s.BoostLimitDb, Sum(s, SsfGroup.Front, s.Levels.FrontDb, s.Applied.Front), AtLimit(SsfGroup.Front));
+        _rear.Show(s.Levels.RearDb, -s.CutLimitDb, s.BoostLimitDb, Sum(s, SsfGroup.Rear, s.Levels.RearDb, s.Applied.Rear), AtLimit(SsfGroup.Rear));
         _backboxCut.Show(s.Levels.BackboxLowCut, s.CurrentPreset);
         _exciterCut.Show(s.Levels.ExciterLowCut, s.CurrentPreset);
         _night.IsChecked = s.NightMode;

@@ -93,8 +93,11 @@ public class CabinetLowCutTests
 
     [Theory]
     [InlineData(2, 1, "preset +2, table +1 = +3 dB")]
+    [InlineData(5, 4, "preset +5, table +4 = +6 dB (limit)")]
+    [InlineData(-6, -8, "preset -6, table -8 = -10 dB (limit)")]
+    [InlineData(3, 3, "preset +3, table +3 = +6 dB (limit)")]
     [InlineData(-4, 0, "preset -4, table 0 = -4 dB")]
     [InlineData(0, -2, "preset 0, table -2 = -2 dB")]
     public void LevelSum_ShowsHowATableLevelAddsUp(int preset, int table, string expected) =>
-        Assert.Equal(expected, LowCutChoices.LevelSum(preset, table));
+        Assert.Equal(expected, LowCutChoices.LevelSum(preset, table, 10, 6));
 }

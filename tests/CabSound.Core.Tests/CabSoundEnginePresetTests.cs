@@ -228,6 +228,34 @@ public class CabSoundEnginePresetTests
         Assert.Equal("+5 dB", output.Popups[^1].Value); // the first press down is heard
     }
 
+    [Fact]
+    public void Buttons_WhenTheStoredSumIsPastTheLimit_TheFirstPressBackIsHeard()
+    {
+        var data = Data();
+        data.Presets![1] = new Preset("Loud", FrontDb: 5);
+        data.Tables[1] = data.Tables[1] with { FrontDb = 4 }; // VP.A: own +4
+        var (engine, output) = OnTableA(data);
+        engine.SetPreset("VP.A", 1, 0); // stored sum +9, written +6
+
+        engine.Handle(CabAction.FrontDown, 0);
+
+        Assert.Equal(("+5 dB", false), (output.Popups[^1].Value, output.Popups[^1].AtLimit));
+        Assert.Equal(0, engine.Current.FrontDb); // own adjustment pulled in to the limit (+1), then one step down
+    }
+
+    [Fact]
+    public void Buttons_OldAdjustmentBelowTheRange_TheFirstPressUpIsHeard()
+    {
+        var data = Data();
+        data.Tables[1] = data.Tables[1] with { RearDb = -14 }; // VP.A: old import beyond the cut limit
+        var (engine, output) = OnTableA(data);
+
+        engine.Handle(CabAction.RearUp, 0);
+
+        Assert.Equal("-9 dB", output.Popups[^1].Value);
+        Assert.Equal(-9, engine.Current.RearDb);
+    }
+
     // --- Editing the presets ---
 
     [Fact]

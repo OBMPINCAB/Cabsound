@@ -232,14 +232,16 @@ public class CabSoundEngineTests
     }
 
     [Fact]
-    public void Popup_LevelBar_StaysFullBeyondTheLimit()
+    public void OldAdjustmentBeyondTheLimit_TheFirstPressBackIsHeard()
     {
         var (engine, output) = OnTableA(Data(new TableLevel("VP.Totan", 50, 66, 20, 0, 0)));
         engine.TableChanged("VP.Totan", 0);
 
-        engine.Handle(CabAction.BackglassDown, 0); // 19 dB, past the +3 limit
+        engine.Handle(CabAction.BackglassDown, 0); // stored +20, written +3 (the limit): one press down must be heard
 
-        Assert.Equal(1.0, output.Popups.Single().Level, 3);
+        Assert.Equal("+2 dB", output.Popups.Single().Value);
+        Assert.Equal(2, engine.Current.BackglassDb);
+        Assert.Equal(12 / 13.0, output.Popups.Single().Level, 3);
     }
 
     [Fact]

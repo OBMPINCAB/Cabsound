@@ -60,7 +60,8 @@ public sealed class LevelSlider : Grid
     }
 
     /// <summary>Shows a value (no Changed event). While the user drags, the slider position is left alone.</summary>
-    public void Show(int value, int min, int max, string written)
+    /// <param name="atLimit">Also orange: preset + this value has reached a limit (the value itself may be inside its range).</param>
+    public void Show(int value, int min, int max, string written, bool atLimit = false)
     {
         _showing = true;
         _slider.Minimum = min;
@@ -73,7 +74,7 @@ public sealed class LevelSlider : Grid
         var beyond = value < min || value > max;
         _badge.Text = beyond ? $"beyond limit ({Format(value)})" : "";
         _badge.Visibility = beyond ? Visibility.Visible : Visibility.Collapsed;
-        if (_decibels && (value <= min || value >= max)) _value.Foreground = Brushes.OrangeRed;
+        if (_decibels && (value <= min || value >= max || atLimit)) _value.Foreground = Brushes.OrangeRed;
         else _value.ClearValue(TextBlock.ForegroundProperty); // theme colour
     }
 

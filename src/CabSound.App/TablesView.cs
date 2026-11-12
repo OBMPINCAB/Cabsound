@@ -137,10 +137,12 @@ public sealed class TablesView : DockPanel
         _selectedName.Text = TableSearch.DisplayName(t.Name);
         _preset.Show(t.Preset, s.Presets);
         var preset = s.PresetOf(t);
+        string Sum(SsfGroup group, int own) => LowCutChoices.LevelSum(PresetLevels.PresetDb(preset, group), own, s.CutLimitDb, s.BoostLimitDb);
+        bool AtLimit(SsfGroup group) => PresetLevels.AtLimit(t, preset, group, s.CutLimitDb, s.BoostLimitDb);
         _volume.Show(t.Volume, 0, 100, "");
-        _backbox.Show(t.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, LowCutChoices.LevelSum(preset.BackboxDb, t.BackglassDb));
-        _front.Show(t.FrontDb, -s.CutLimitDb, s.BoostLimitDb, LowCutChoices.LevelSum(preset.FrontDb, t.FrontDb));
-        _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, LowCutChoices.LevelSum(preset.RearDb, t.RearDb));
+        _backbox.Show(t.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, Sum(SsfGroup.Backglass, t.BackglassDb), AtLimit(SsfGroup.Backglass));
+        _front.Show(t.FrontDb, -s.CutLimitDb, s.BoostLimitDb, Sum(SsfGroup.Front, t.FrontDb), AtLimit(SsfGroup.Front));
+        _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, Sum(SsfGroup.Rear, t.RearDb), AtLimit(SsfGroup.Rear));
         _backboxCut.Show(t.BackboxLowCut, s.PresetOf(t));
         _exciterCut.Show(t.ExciterLowCut, s.PresetOf(t));
     }

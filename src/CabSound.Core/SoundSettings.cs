@@ -86,9 +86,16 @@ public static class LowCutChoices
     private static int? OfPreset(Preset preset, LowCutGroup group) =>
         group == LowCutGroup.Backbox ? preset.BackboxCut : preset.ExciterCut;
 
-    /// <summary>How a table's level adds up: its preset plus this table's own adjustment.</summary>
-    public static string LevelSum(int presetDb, int tableDb) =>
-        $"preset {presetDb:+0;-0;0}, table {tableDb:+0;-0;0} = {presetDb + tableDb:+0;-0;0} dB";
+    /// <summary>
+    /// How a table's level adds up: its preset plus this table's own adjustment, stopped at the limits
+    /// (then marked "(limit)": that is what is really used).
+    /// </summary>
+    public static string LevelSum(int presetDb, int tableDb, int cutLimitDb, int boostLimitDb)
+    {
+        var sum = Math.Clamp(presetDb + tableDb, -cutLimitDb, boostLimitDb);
+        var atLimit = sum <= -cutLimitDb || sum >= boostLimitDb;
+        return $"preset {presetDb:+0;-0;0}, table {tableDb:+0;-0;0} = {sum:+0;-0;0} dB{(atLimit ? " (limit)" : "")}";
+    }
 
     /// <summary>Exciters with no low cut, or one under 60 Hz, get deep bass and may rattle.</summary>
     public static bool IsRisky(LowCutGroup group, int? value) => group == LowCutGroup.Exciters && value is < 60;

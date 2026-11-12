@@ -404,11 +404,20 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     private void ChangeSsf(SsfGroup group, int delta, long nowMs, bool popup)
     {
+        var (cut, boost) = (data.SsfLimitDb, data.SsfBoostLimitDb);
+        var t = Current;
+        var presetDb = PresetLevels.PresetDb(PresetOf(t), group);
+        var total = presetDb + Own(t, group);
         // A press that would push preset + own adjustment past a limit changes nothing, so no press is lost on the way back
-        var now = Effective(Current);
-        var sum = group switch { SsfGroup.Backglass => now.BackglassDb, SsfGroup.Front => now.FrontDb, _ => now.RearDb };
-        var blocked = delta > 0 ? sum >= data.SsfBoostLimitDb : sum <= -data.SsfLimitDb;
-        var t = blocked ? Current : _book.ChangeSsf(CurrentTable, group, delta);
+        var blocked = delta > 0 ? total >= boost : total <= -cut;
+        if (!blocked)
+        {
+            // Stored sum beyond the other limit (old import, or the preset was switched): pull the own adjustment
+            // in to the limit first, so this press is heard
+            var pulled = Math.Clamp(total, -cut, boost) - presetDb;
+            if (pulled != Own(t, group)) _book.Set(WithOwn(t, group, pulled));
+            t = _book.ChangeSsf(CurrentTable, group, delta);
+        }
         // The pop-up shows what the table really gets: preset + own adjustment
         var e = Effective(t);
         var (name, value) = group switch
@@ -417,13 +426,28 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             SsfGroup.Front => ("Front exciters", e.FrontDb),
             _ => ("Rear exciters", e.RearDb),
         };
-        var (cut, boost) = (data.SsfLimitDb, data.SsfBoostLimitDb);
         var level = Math.Clamp((value + cut) / (double)(cut + boost), 0, 1);
         var atLimit = PresetLevels.AtLimit(t, PresetOf(t), group, cut, boost);
         if (popup) output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", atLimit, level));
         _writes.IncludeChanged(nowMs);
         _writes.DataChanged(nowMs);
     }
+
+    private static int Own(TableLevel t, SsfGroup group) => group switch
+    {
+        SsfGroup.Backglass => t.BackglassDb,
+        SsfGroup.Front => t.FrontDb,
+        SsfGroup.Rear => t.RearDb,
+        _ => t.SubDb,
+    };
+
+    private static TableLevel WithOwn(TableLevel t, SsfGroup group, int db) => group switch
+    {
+        SsfGroup.Backglass => t with { BackglassDb = db },
+        SsfGroup.Front => t with { FrontDb = db },
+        SsfGroup.Rear => t with { RearDb = db },
+        _ => t with { SubDb = db },
+    };
 
     private void Write((bool Include, bool Data) due)
     {

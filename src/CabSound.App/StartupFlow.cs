@@ -9,7 +9,7 @@ namespace CabSound.App;
 
 /// <summary>
 /// Start-up: load data → close PinVol (asked) → first-run import → find the USB card (or ask) →
-/// warn if its driver changed → check Equalizer APO → take over config.txt (with a preview) → start running. Returns null when CabSound should exit.
+/// warn if its driver changed → check Equalizer APO → take over config.txt (with a preview) → presets (made once) → start running. Returns null when CabSound should exit.
 /// </summary>
 public static class StartupFlow
 {
@@ -68,15 +68,6 @@ public static class StartupFlow
             CabSoundDataFile.Save(Paths.DataFile, data);
             Log.Write("Overlay placement saved (migrated from PinVol's pop-up box)");
         }
-
-        // 3c. Presets: made once from the cabinet's old low cuts (boost limit goes to 6), repaired on every start.
-        //     The first time, CabSound.json is backed up before anything is saved.
-        var (withPresets, presetsAdded) = PresetMigration.Apply(data);
-        if (presetsAdded && File.Exists(Paths.DataFile))
-            Log.Write($"Presets added; boost limit {PresetMigration.BoostLimitDb} (backup: {SafeFileWriter.Backup(Paths.DataFile, Paths.Backups, DateTime.Now)})");
-        if (withPresets != data && (presetsAdded || !withPresets.Tables.SequenceEqual(data.Tables) || !withPresets.Presets!.SequenceEqual(data.Presets!)))
-            CabSoundDataFile.Save(Paths.DataFile, withPresets);
-        data = withPresets;
 
         // 4. The USB card (by ID, or by name if Windows renumbered it; the owner picks it if both fail,
         //    e.g. after a new driver renamed it)
@@ -140,6 +131,16 @@ public static class StartupFlow
                 throw;
             }
         }
+
+        // 7. Presets: made once from the cabinet's old low cuts (boost limit goes to 6), repaired on every start.
+        //    After the take-over, so low cuts found in config.txt on a first run end up in the first preset.
+        //    The first time, CabSound.json is backed up before anything is saved.
+        var (withPresets, presetsAdded) = PresetMigration.Apply(data);
+        if (presetsAdded && File.Exists(Paths.DataFile))
+            Log.Write($"Presets added; boost limit {PresetMigration.BoostLimitDb} (backup: {SafeFileWriter.Backup(Paths.DataFile, Paths.Backups, DateTime.Now)})");
+        if (presetsAdded || !withPresets.Tables.SequenceEqual(data.Tables) || !withPresets.Presets!.SequenceEqual(data.Presets!))
+            CabSoundDataFile.Save(Paths.DataFile, withPresets);
+        data = withPresets;
 
         var app = new CabSoundApp(data, pinVolExe, apo, deviceFound: device is not null);
         // Everything is 3 dB quieter after the presets update: show the guide once (not modal, the cabinet keeps running)
