@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+using CabSound.Platform;
 using CabSound.Core;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -11,6 +11,8 @@ static class ToneTest
 {
     public static int Run(string[] args)
     {
+        if (args is ["noise", ..]) return Noise(args);
+
         // "clicks [seconds=600] [levelDb=-20]": counted clicks per exciter channel (see ClickTest)
         if (args is ["clicks", ..])
         {
@@ -55,14 +57,13 @@ static class ToneTest
     {
         var device = new MMDeviceEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
         var format = device.AudioClient.MixFormat;
-        var mask = ChannelMask(format);
+        var mask = SamplePlayback.ChannelMask(format);
         Console.WriteLine($"Device: {device.FriendlyName}, {format.Channels} ch, {format.SampleRate} Hz, " +
                           $"{format.Encoding} {format.BitsPerSample} bit, mask 0x{mask:X}");
-        if (mask != 0x63F) { Console.WriteLine("Not a 7.1 layout (mask 0x63F expected) - stopping."); return 1; }
-        if (format.BitsPerSample != 32) { Console.WriteLine("Mix format isn't 32-bit float - stopping."); return 1; }
+        if (SamplePlayback.Problem(format) is { } problem) { Console.WriteLine($"{problem} - stopping."); return 1; }
 
         using var output = new WasapiOut(device, AudioClientShareMode.Shared, true, 100);
-        output.Init(new ToneProvider(source(format), format));
+        output.Init(new SampleProvider(source(format), format));
         Console.WriteLine($"Playing {what} for {seconds} s...");
         output.Play();
         Thread.Sleep(TimeSpan.FromSeconds(seconds));
@@ -99,27 +100,28 @@ static class ToneTest
         _ => null
     };
 
-    // WAVEFORMATEXTENSIBLE: dwChannelMask sits at byte 20 (after WAVEFORMATEX + wValidBitsPerSample)
-    static int ChannelMask(WaveFormat format)
-    {
-        if (format.Encoding != WaveFormatEncoding.Extensible) return 0;
-        var ptr = WaveFormat.MarshalToPtr(format);
-        try { return Marshal.ReadInt32(ptr, 20); }
-        finally { Marshal.FreeHGlobal(ptr); }
-    }
 
-    // Byte-level provider: NAudio's SampleToWaveProvider rejects the device's Extensible float format
-    sealed class ToneProvider(Func<float[], int, int, int> read, WaveFormat format) : IWaveProvider
+    // "noise level|low backbox|front|rear [seconds=5]": the calibration wizard's noise on one group of the USB card
+    static int Noise(string[] args)
     {
-        private float[] _samples = [];
-        public WaveFormat WaveFormat => format;
-        public int Read(byte[] buffer, int offset, int count)
+        if (args.Length < 3 || args[1] is not ("level" or "low") || Target(args[2]) is not ToneTarget target)
         {
-            var n = count / 4;
-            if (_samples.Length < n) _samples = new float[n];
-            var got = read(_samples, 0, n);
-            Buffer.BlockCopy(_samples, 0, buffer, offset, got * 4);
-            return got * 4;
+            Console.WriteLine("Usage: noise level|low backbox|front|rear [seconds=5]");
+            return 1;
         }
+        var seconds = args.Length > 3 ? double.Parse(args[3]) : 5;
+        var channels = TestTone.ChannelsFor(target);
+
+        using var player = new NoisePlayer(null, "USB");
+        player.Failed += reason => Console.WriteLine($"Playback stopped: {reason}");
+        var problem = player.Play((rate, count) =>
+            (args[1] == "low" ? BandNoise.Low(rate, count, channels) : BandNoise.Level(rate, count, channels)).Read);
+        if (problem is not null) { Console.WriteLine($"Can't play: {problem}"); return 1; }
+
+        Console.WriteLine($"Playing {args[1]} noise ({BandNoise.LevelDb} dBFS) on {args[2]} for {seconds} s...");
+        Thread.Sleep(TimeSpan.FromSeconds(seconds));
+        player.Stop();
+        Console.WriteLine("Done.");
+        return 0;
     }
 }
