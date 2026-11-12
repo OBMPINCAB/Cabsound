@@ -212,4 +212,113 @@ public class CabSoundEnginePresetTests
         Assert.Equal(("+6 dB", true), (output.Popups[1].Value, output.Popups[1].AtLimit));
         Assert.Equal(1.0, output.Popups[1].Level);
     }
+
+    [Fact]
+    public void Buttons_StopWhenTheSumIsAtTheLimit_SoNoPressIsLost()
+    {
+        var data = Data();
+        data.Presets![1] = new Preset("Loud", FrontDb: 5);
+        var (engine, output) = OnTableA(data);
+        engine.SetPreset("VP.A", 1, 0); // own Front -1, sum +4
+
+        for (var i = 0; i < 5; i++) engine.Handle(CabAction.FrontUp, 0);
+        Assert.Equal(1, engine.Current.FrontDb); // stopped where the sum reached +6
+
+        engine.Handle(CabAction.FrontDown, 0);
+        Assert.Equal("+5 dB", output.Popups[^1].Value); // the first press down is heard
+    }
+
+    // --- Editing the presets ---
+
+    [Fact]
+    public void SetPresetValue_PresetOfTheRunningTable_RewritesTheFileAndSaves()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetPresetValue(0, PresetField.Backbox, 3, 0);
+        engine.SetPresetValue(0, PresetField.ExciterCut, 150, 0);
+        engine.Tick(300);
+        engine.Tick(2000);
+
+        Assert.Contains("Channel: L R\r\n" + Filters + "Preamp: -21 dB", output.Includes[^1]); // -10 + (3 + 2) - 16
+        Assert.Contains("Channel: SL SR\r\nFilter: ON HP Fc 150 Hz\r\n", output.Includes[^1]);
+        Assert.Equal(new Preset("Default", BackboxDb: 3, ExciterCut: 150), output.Saves[^1].Presets![0]);
+    }
+
+    [Fact]
+    public void SetPresetValue_OtherPreset_DoesNotRewriteTheFile()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetPresetValue(1, PresetField.Front, 4, 0);
+        engine.Tick(5000);
+
+        Assert.Empty(output.Includes);
+        Assert.Empty(output.Volumes);
+        Assert.Equal(4, Assert.Single(output.Saves).Presets![1].FrontDb);
+    }
+
+    [Fact]
+    public void SetPresetValue_Level_IsLimited()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.SetPresetValue(2, PresetField.Rear, 9, 0);
+        engine.SetPresetValue(2, PresetField.Front, -14, 0);
+        engine.SetPresetValue(2, PresetField.Backbox, null, 0);
+
+        Assert.Equal(new Preset("Preset 3", 0, -10, 6), engine.State.Presets[2]);
+    }
+
+    [Fact]
+    public void SetPresetValue_Same_DoesNothing()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetPresetValue(1, PresetField.Backbox, 2, 0);
+        engine.SetPresetValue(1, PresetField.ExciterCut, 0, 0);
+        engine.SetPresetValue(9, PresetField.Backbox, 5, 0); // no such preset
+        engine.Tick(5000);
+
+        Assert.Equal(0, output.Calls);
+    }
+
+    [Fact]
+    public void RenamePreset_EmptyName_FallsBackToPresetN()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.RenamePreset(1, "  ", 0);
+        engine.RenamePreset(2, " Music tables ", 0);
+        engine.Tick(2000);
+
+        Assert.Equal(("Preset 2", "Music tables"), (engine.State.Presets[1].Name, engine.State.Presets[2].Name));
+        Assert.Empty(output.Includes); // a name is not in CabSound.txt
+        Assert.Single(output.Saves);
+    }
+
+    [Fact]
+    public void CopyPreset_CopiesLevelsAndCuts_KeepsTheTargetsName()
+    {
+        var (engine, _) = OnTableA();
+
+        engine.CopyPreset(1, 4, 0);
+
+        Assert.Equal(new Preset("Preset 5", BackboxDb: 2, ExciterCut: 0), engine.State.Presets[4]);
+    }
+
+    [Fact]
+    public void Undo_AfterAPresetChange_BringsThePresetBack()
+    {
+        var (engine, output) = OnTableA();
+        engine.SaveSettingsUndoPoint();
+        engine.SetPresetValue(0, PresetField.BackboxCut, 0, 0);
+        engine.RenamePreset(0, "Changed", 0);
+
+        engine.Undo(0);
+        engine.Tick(300);
+
+        Assert.Equal(new Preset("Default"), engine.State.Presets[0]);
+        Assert.Contains("Channel: L R\r\n" + Filters, output.Includes[^1]);
+    }
 }

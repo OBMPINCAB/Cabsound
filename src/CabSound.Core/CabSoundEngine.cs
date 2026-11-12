@@ -139,6 +139,45 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         }).ToList(), nowMs);
     }
 
+    /// <summary>One value of a preset from the window. Levels stay within the limits (no value = 0); low cuts as given.</summary>
+    public void SetPresetValue(int index, PresetField field, int? value, long nowMs)
+    {
+        if (index < 0 || index >= Presets.Count) return;
+        var p = _presets[index];
+        var db = Math.Clamp(value ?? 0, -data.SsfLimitDb, data.SsfBoostLimitDb);
+        ReplacePreset(index, field switch
+        {
+            PresetField.Backbox => p with { BackboxDb = db },
+            PresetField.Front => p with { FrontDb = db },
+            PresetField.Rear => p with { RearDb = db },
+            PresetField.BackboxCut => p with { BackboxCut = value },
+            _ => p with { ExciterCut = value },
+        }, nowMs);
+    }
+
+    public void RenamePreset(int index, string name, long nowMs)
+    {
+        if (index < 0 || index >= Presets.Count) return;
+        ReplacePreset(index, _presets[index] with { Name = Presets.Named(name, index) }, nowMs);
+    }
+
+    /// <summary>Copies one preset's levels and low cuts into another; the target keeps its name.</summary>
+    public void CopyPreset(int from, int to, long nowMs)
+    {
+        if (from < 0 || from >= Presets.Count || to < 0 || to >= Presets.Count) return;
+        ReplacePreset(to, _presets[from] with { Name = _presets[to].Name }, nowMs);
+    }
+
+    /// <summary>Saves a changed preset; the file is rewritten only when the running table is on it and its sound changed.</summary>
+    private void ReplacePreset(int index, Preset next, long nowMs)
+    {
+        var before = _presets[index];
+        if (next == before) return;
+        _presets = [.. _presets.Select((p, i) => i == index ? next : p)];
+        _writes.DataChanged(nowMs);
+        if (Presets.Index(Current.Preset) == index && next with { Name = before.Name } != before) _writes.IncludeChanged(nowMs);
+    }
+
     private Preset PresetOf(TableLevel t) => _presets[Presets.Index(t.Preset)];
 
     /// <summary>What the table really gets: preset + own adjustment within the limits, low cuts filled in.</summary>
@@ -259,7 +298,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     }
 
     /// <summary>One window gesture's "before": the table rows it touches (null = row didn't exist), or the settings.</summary>
-    private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows, (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound)? Settings);
+    private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows,
+        (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound, List<Preset> Presets)? Settings);
 
     private UndoPoint? _undo;
 
@@ -269,7 +309,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     /// <summary>Before a window gesture on calibration / global / night levels / sound settings. Undo restores only those.</summary>
     public void SaveSettingsUndoPoint() =>
-        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound));
+        _undo = new UndoPoint(null, (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound, _presets.ToList()));
 
     /// <summary>One level; button and tray changes made since, elsewhere, stay.</summary>
     public void Undo(long nowMs)
@@ -280,7 +320,11 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         {
             if (row is null) _book.Remove(name); else _book.Set(row);
         }
-        if (u.Settings is { } s) data = data with { Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night, Sound = s.Sound };
+        if (u.Settings is { } s)
+        {
+            data = data with { Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night, Sound = s.Sound };
+            _presets = s.Presets;
+        }
         ApplyVolume();
         _writes.IncludeChanged(nowMs);
         _writes.DataChanged(nowMs);
@@ -359,7 +403,11 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     private void ChangeSsf(SsfGroup group, int delta, long nowMs, bool popup)
     {
-        var t = _book.ChangeSsf(CurrentTable, group, delta);
+        // A press that would push preset + own adjustment past a limit changes nothing, so no press is lost on the way back
+        var now = Effective(Current);
+        var sum = group switch { SsfGroup.Backglass => now.BackglassDb, SsfGroup.Front => now.FrontDb, _ => now.RearDb };
+        var blocked = delta > 0 ? sum >= data.SsfBoostLimitDb : sum <= -data.SsfLimitDb;
+        var t = blocked ? Current : _book.ChangeSsf(CurrentTable, group, delta);
         // The pop-up shows what the table really gets: preset + own adjustment
         var e = Effective(t);
         var (name, value) = group switch
