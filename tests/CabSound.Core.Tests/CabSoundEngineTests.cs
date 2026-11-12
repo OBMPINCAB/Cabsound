@@ -125,7 +125,8 @@ public class CabSoundEngineTests
 
         engine.Handle(CabAction.BackglassUp, 0);
 
-        Assert.Equal(new PopupInfo("VP.Loud", "Backbox", "+10 dB", true, 1.0), Assert.Single(output.Popups));
+        // An old adjustment beyond the limit (+10, limit +3): the pop-up shows what is really written
+        Assert.Equal(new PopupInfo("VP.Loud", "Backbox", "+3 dB", true, 1.0), Assert.Single(output.Popups));
     }
 
     [Fact]
