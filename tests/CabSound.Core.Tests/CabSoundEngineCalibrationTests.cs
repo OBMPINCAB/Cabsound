@@ -448,6 +448,33 @@ public class CabSoundEngineCalibrationTests
     }
 
     [Fact]
+    public void SaveToolWindowPlace_IsInTheStateAndSaved()
+    {
+        var (engine, output) = Engine();
+        Assert.Null(engine.State.ToolWindow);
+
+        engine.SaveToolWindowPlace(new ToolWindowPlace(90, 2500, 300), 0);
+
+        Assert.Equal(new ToolWindowPlace(90, 2500, 300), engine.State.ToolWindow);
+        engine.Tick(2000);
+        Assert.Equal(new ToolWindowPlace(90, 2500, 300), output.Saves[^1].ToolWindow);
+    }
+
+    [Fact]
+    public void SaveToolWindowPlace_SamePlace_DoesNotSaveAgain()
+    {
+        var (engine, output) = Engine();
+        engine.SaveToolWindowPlace(new ToolWindowPlace(90, 2500, 300), 0);
+        engine.Tick(2000);
+        var saves = output.Saves.Count;
+
+        engine.SaveToolWindowPlace(new ToolWindowPlace(90, 2500, 300), 3000);
+        engine.Tick(6000);
+
+        Assert.Equal(saves, output.Saves.Count);
+    }
+
+    [Fact]
     public void State_Calibrating_IsTrueBetweenBeginAndEnd()
     {
         var (engine, _) = Engine();

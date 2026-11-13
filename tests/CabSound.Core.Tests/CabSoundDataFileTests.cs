@@ -225,6 +225,18 @@ public sealed class CabSoundDataFileTests : IDisposable
         Assert.Null(loaded.CalibratedValues);
         Assert.Null(loaded.ExciterLimit);
         Assert.Null(loaded.SpeakerCheck);
+        Assert.Null(loaded.ToolWindow);
+    }
+
+    [Fact]
+    public void ToolWindow_RoundTrips()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var place = new ToolWindowPlace(90, 2500, 300);
+
+        CabSoundDataFile.Save(path, Sample() with { ToolWindow = place });
+
+        Assert.Equal(place, CabSoundDataFile.Load(path).ToolWindow);
     }
 
     [Fact]

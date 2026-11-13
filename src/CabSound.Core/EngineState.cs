@@ -30,7 +30,8 @@ public sealed record EngineState(
     bool CalibrationChangedByHand,
     ExciterLimit? ExciterLimit,
     string SoundCardName,
-    SpeakerCheckResult? SpeakerCheck = null)
+    SpeakerCheckResult? SpeakerCheck = null,
+    ToolWindowPlace? ToolWindow = null)   // place and rotation of the cabinet windows (null = never set)
 {
     /// <summary>The preset the running table is on.</summary>
     public Preset CurrentPreset => PresetOf(Levels);

@@ -12,6 +12,9 @@ public sealed record ExciterLimit(int? Cut, string MeasuredOn);
 /// <summary>The last finished speaker check: its one-line verdict and the date ("yyyy-MM-dd").</summary>
 public sealed record SpeakerCheckResult(string Summary, string CheckedOn);
 
+/// <summary>Rotation (0 / 90 / 180 / 270) and top-left of the three cabinet windows (speaker check, wizard, limit check).</summary>
+public sealed record ToolWindowPlace(int Rotation, int X, int Y);
+
 /// <summary>Pop-up position/size in screen pixels, and rotation (0/90/180/270) for a rotated cabinet screen.</summary>
 public sealed record DisplaySettings(int X, int Y, int Width, int Height, int Rotation)
 {
@@ -57,7 +60,8 @@ public sealed record CabSoundData(
     string? CalibratedOn = null,
     GroupLevels? CalibratedValues = null,
     ExciterLimit? ExciterLimit = null,
-    SpeakerCheckResult? SpeakerCheck = null)
+    SpeakerCheckResult? SpeakerCheck = null,
+    ToolWindowPlace? ToolWindow = null)   // where the cabinet windows were last left, and turned how (null = never set)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 
