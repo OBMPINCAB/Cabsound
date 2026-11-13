@@ -1,0 +1,58 @@
+---
+name: table-sound-fix
+description: Use when the owner wants VPX table sounds / SSF fixed table by table ("next table", "fix table sounds", "continue the table loop"). One table at a time, plan first, apply only after the owner's OK, log every table.
+---
+
+# Table sound fix loop
+
+Fixes the sound of VPX tables for this SSF cabinet, one table per approval. Tools: `table-check.bat`
+(`tools/CabSound.TableCheck`). Log: `docs/tables-sound-log.md` (every table and its status). Background: CLAUDE.md
+"Cabinet facts", memory note `vpx-sound-patching`.
+
+## Loop (one table per round)
+1. **Pick**: the first table in the log with status `todo`, worst first (the log keeps the scan order) unless the owner
+   names one. Run `table-check.bat check "<table.vpx>"`.
+2. **Read** the flagged script lines with context (sidecar `.vbs` if present, else the embedded script; get it with
+   VPX `-ExtractVBS` on a COPY in the scratchpad, never in the Tables folder). Check what each flagged line really does.
+3. **Plan** for the owner, short: what is wrong, what you will change (mono: which sounds; script: each change with line),
+   what you will NOT change and why, risk. Ask: apply / skip / change.
+4. **Apply after the OK only**, VPX and Popper closed:
+   - Mono: `table-check.bat mono "<table.vpx>"` (backs up, verifies, replaces).
+   - Script: new sidecar `<table>.vbs` next to the .vpx, from the embedded script (tables with a sidecar are skipped).
+     First lines: `' CabSound sidecar <date>: ...` listing the changes. Keep the file's line endings (CRLF).
+     This gawk needs `\\\\1` for a gensub backreference (test first).
+   - Compile check: copy, insert `Err.Raise 999` after `Option Explicit`, `cscript //nologo <copy>`; must print
+     "compiled OK" (no `//B`, or errors are hidden).
+   - Run `table-check.bat check` again: only the findings you chose to keep may remain.
+5. **Log**: set status `done <date>` (or `skipped: reason`), what changed, backup paths, "not yet heard on the cabinet".
+   Then offer the next table.
+
+## Auto mode (owner asked 2026-11-13: "auto fixing all")
+Only judgement-free changes, per table, no per-table OK: skip tables with a sidecar; `mono`; a new sidecar only with
+(1) `Vol(x)+Y` -> `Vol(x) * Y` and (2) in `_Hit`/`_UnHit` subs a bare `PlaySound "x"` / `PlaySound SoundFX(...)` ->
+`PlaySoundAt ..., ActiveBall` (only if the table has a placing 2-argument `PlaySoundAt`; never Backglass sounds);
+installed only after the compile check. Status `done <date> (auto)` with "review: ..." = what still needs a person
+(object placements, backbox moves, missing sounds). The 2026-11-13 runner was scratch (one.sh + auto.awk).
+
+## Fix patterns (proven on Batman 66, 2026-11-13)
+- `Vol(ActiveBall)+VolTable` -> `Vol(ActiveBall)*VolTable` (soft hits quiet). Tell the owner the table volume may need raising.
+- Unplaced table sound: `PlaySoundVol "x", v` / `PlaySound "x"` -> `PlaySoundAtVol "x", <object>, v` (or the table's own
+  placing helper) with the nearest table object that has X/Y (kicker, bumper, trigger, flipper, primitive; walls have
+  none). In a `_Hit` sub `ActiveBall` works; in solenoid subs it does not.
+- Missing sound: point at an existing sound that fits (e.g. `fx_plunger` -> `plunger`), else comment the call out.
+- Knocker on the backglass: use a Table-output knocker sound at an object near the top of the playfield.
+- Callouts / game effects set to Table output (they play on the exciters): `table-check.bat backglass "<table>" SFX_* ...`
+  moves them to the backbox (StarCraft). Run it BEFORE `mono`, so they keep their stereo.
+- Before placing at an object, check it has X/Y (not a Wall/Ramp/Rubber): list item types from the GameItem streams
+  (int type first; NAME record = int byte length + UTF-16). Undefined helper subs only fail at runtime: grep for them.
+- Rolling volume x10 -> x3. Bumper stereo with mono variants present: use the mono variants.
+- Leave alone: cabinet sounds (nudge, coin, start button, shaker, tilt), VR-only sounds, backglass callouts/music.
+
+## Rules
+- **Skip every table that already has a sidecar `.vbs` not written by this loop** (owner, 2026-11-13): set status
+  `skipped: has sidecar` and note whether it was already sound-updated (CabSound/SSF marks, date). Pick the next table.
+- Never change a table without the owner's OK for that table. One table per OK, even if several look the same.
+- Old pre-SSF tables with dozens of unplaced sounds: propose the main ones (slings, bumpers, kickers, flippers,
+  drain, plunger, targets) and say what is left; do not rewrite the whole script.
+- ROM tables: only mechanical sounds; the ROM's sound is out of scope.
+- Never run `-ExtractVBS` in the Tables folder (it writes a .vbs there and would replace a sidecar).

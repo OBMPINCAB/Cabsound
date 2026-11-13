@@ -14,8 +14,16 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - `mono <table>`: refuses while VPX/Popper run; patched copy in %TEMP%, checks only the intended sound streams changed,
   runs VPX -ExtractVBS on the copy (no hash error, same script), then backup + replace. Output on Batman 66 was
   byte-identical to the manual patch.
-- Script fixes (sidecar .vbs) are still by hand per table. Next: owner reviews the list; then the per-table loop
-  (a project skill was proposed). Batman 66 done 2026-11-13 (mono + sidecar), not yet heard on the cabinet.
+- Script fixes (sidecar .vbs) are still by hand per table. Batman 66 done 2026-11-13 (mono + sidecar), not yet heard on the cabinet.
+- **Later 2026-11-13:** per-table loop = skill `.claude/skills/table-sound-fix` + log `docs/tables-sound-log.md` (every
+  table, status, backups, what is left). Scanner learned: wrapper chains, dead duplicate subs (last definition wins),
+  Const sound names, `_` continuations, cabinet sounds (nudge/coin/start/shaker/tilt) are not "unplaced".
+  New `backglass <table> <name|prefix*>` moves Table-output callouts to the backbox (StarCraft). Owner rules: skip tables
+  that already have a sidecar (12 Nov ones too); by hand: Spider-Man, Elvira, Red and Ted's, StarCraft, Harry Potter,
+  Darkest Dungeon, NBA Fastbreak, Ghostbusters, The Matrix. Then the owner asked for **auto mode** on all the rest
+  (mono + mechanical sidecar rules only, see the skill); results go into the log as `done ... (auto)` + "review: ...".
+  Nothing heard on the cabinet yet. Next: review pass in a fresh chat, a few tables at a time; 24-bit mono support
+  (VUKEnter/VUKOut etc.) is an open idea.
 
 ## Start here (session of 2026-11-12, second part, stopped at this point)
 - Branch `step-f/menu`. **Calibration wizard + exciter limit check: BUILT, committed, PUBLISHED 2026-11-12 12:24, nothing seen or
