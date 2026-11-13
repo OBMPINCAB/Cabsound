@@ -28,7 +28,7 @@ for where the last session stopped.
 - `tools/CabSound.Probe` — console test tool with a WinForms test overlay (`voice`, `listen`, `tone`, `noise`, `word` modes).
 - `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
   (Now Playing / Tables / Presets / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md). Presets built 2026-11-11. Calibration wizard + exciter limit check built 2026-11-12 (Calibration tab; cabinet checks open: HANDOFF.md "Start here"). Menu "Save / reset" page built 2026-11-12. All published 2026-11-12 12:24. Volume mixer check published 15:24. Speaker check ("Check the speakers…", Sound tab) built 2026-11-12, published 16:09; then reworked to the owner's pace (named speaker, Next) and the three cabinet
-  windows made turnable (Rotate, own bar), built 2026-11-12 evening, NOT published (HANDOFF.md). Next: publish + the owner's cabinet checks; then the troubleshooting screen spec; step G after that.
+  windows made turnable (Rotate, own bar), built 2026-11-12 evening, published 20:13 (HANDOFF.md). Next: the owner's cabinet checks; then the troubleshooting screen spec; step G after that.
 
 ## Cabinet facts (verified)
 - **Owner's choice 2026-11-12 (supersedes every "`Sound3D = 5`" line below): VPX `Sound3D = 4`**, "7.1 surround

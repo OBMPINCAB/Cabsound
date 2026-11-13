@@ -12,7 +12,11 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - **Next action: the owner's cabinet checks below.** Not done: a fresh-context code review (only the author's own
   read; see "Calibration wizard" below).
 
-## Speaker check at the owner's pace + turning cabinet windows: BUILT 2026-11-12 evening, NOT published
+## Speaker check at the owner's pace + turning cabinet windows: BUILT 2026-11-12 evening, PUBLISHED 20:13, never seen
+- **Published 2026-11-12 20:13** (owner's OK; no table running; CabSound ignored the normal close and was force-closed).
+  786 tests passed before the publish. Backups `App\backups\*.20261112-201343.bak` (exe, json, CabSound.txt). New build
+  started clean (Equalizer APO: Active, "Table: System"); `CabSound.txt` unchanged, jack swap OFF. The 16:09 build had
+  been restarted at 16:12 (by whom unknown). **Next action: the owner's 8 cabinet checks below.**
 Spec `docs/superpowers/specs/2026-11-12-speaker-check-own-pace-design.md`, plan
 `docs/superpowers/plans/2026-11-12-speaker-check-own-pace.md` (owner approved both). 786 tests, App + Probe 0 warnings.
 - **Review:** one fresh reviewer on the whole change ("with fixes"). Fixed: "(stopped)" stayed after Play again; a
