@@ -67,8 +67,21 @@ public static class ToolWindowFrame
             root.LayoutTransform = new RotateTransform(rotation);
             (window.Left, window.Top) = (x, y);
         };
+        var placed = false;
         window.Loaded += (_, _) =>
+        {
             (window.Left, window.Top) = ToolWindowLayout.TopLeft(place, (int)window.ActualWidth, (int)window.ActualHeight, Monitors.All());
+            placed = true;
+        };
+        // Turned 90° / 180°, the window grows from the far side of the bar: move it so the bar stays put.
+        // Not after Rotate (width and height just swap; AfterTurn already placed it).
+        window.SizeChanged += (_, e) =>
+        {
+            var (was, now) = (e.PreviousSize, e.NewSize);
+            if (!placed || was.Width == 0 || (was.Width == now.Height && was.Height == now.Width)) return;
+            (window.Left, window.Top) = ToolWindowLayout.AfterResize(rotation, (int)window.Left, (int)window.Top,
+                (int)e.PreviousSize.Width, (int)e.PreviousSize.Height, (int)e.NewSize.Width, (int)e.NewSize.Height);
+        };
         window.Closed += (_, _) =>
         {
             _last = new ToolWindowPlace(rotation, (int)window.Left, (int)window.Top);

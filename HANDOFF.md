@@ -14,7 +14,12 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 
 ## Speaker check at the owner's pace + turning cabinet windows: BUILT 2026-11-12 evening, NOT published
 Spec `docs/superpowers/specs/2026-11-12-speaker-check-own-pace-design.md`, plan
-`docs/superpowers/plans/2026-11-12-speaker-check-own-pace.md` (owner approved both). 781 tests, App + Probe 0 warnings.
+`docs/superpowers/plans/2026-11-12-speaker-check-own-pace.md` (owner approved both). 786 tests, App + Probe 0 warnings.
+- **Review:** one fresh reviewer on the whole change ("with fixes"). Fixed: "(stopped)" stayed after Play again; a
+  window turned 90° / 180° jumped when its content changed height (now the bar stays put, `ToolWindowLayout.AfterResize`).
+  Deferred minors: first placement uses the size before the first step is drawn (centre lands a bit off); Rotate does
+  not keep the window on screen near an edge; `CalibrationView` doc comment of `StartSession` now sits above
+  `SavePlace`; place saved as a truncated cast (NaN if closed before shown; practically unreachable).
 - **Why:** owner after the 16:09 publish: the blind check "goes too fast"; wants his own pace, then say right / wrong /
   not heard. Also: the windows must be turnable to read them standing at the front of the cabinet.
 - **Speaker check step 2 now:** names the speaker ("Now playing: Front left (near you)"), fixed order (backbox L R, front
@@ -44,6 +49,8 @@ Spec `docs/superpowers/specs/2026-11-12-speaker-check-own-pace-design.md`, plan
   5. Each of the three windows: Rotate turns it 90° per press; buttons, sliders and typing a reading still work.
   6. Drag one to the playfield screen, close, open again: same place and rotation; the other two open there too.
   7. X = Cancel: table sound and volume as before. Text readable from the playing position (say if too small).
+  8. Turned 90° and 180°: click "Wrong place" (the places appear) and step through the wizard: the bar and the
+     buttons you just used stay where they were.
 
 ## Speaker check ("in-app voice check"): BUILT 2026-11-12, PUBLISHED 16:09, never seen or heard
 - **Published 2026-11-12 16:09** (owner's OK; no table running; CabSound ignored the normal close and was

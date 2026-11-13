@@ -61,7 +61,7 @@ public sealed class SpeakerCheckWindow : Window
 
         BuildPlaces();
         var playAgain = new Button { Content = "Play again", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 0, 12, 0) };
-        playAgain.Click += (_, _) => { _check.Play(); Play(force: true); };
+        playAgain.Click += (_, _) => { _check.Play(); Play(force: true); Refresh(); };   // Refresh clears "(stopped)"; same key, no second start
         var stop = new Button { Content = "Stop", Padding = new Thickness(12, 0, 12, 0) };
         stop.Click += (_, _) => { _check.Stop(); Refresh(); };
         foreach (var e in new UIElement[] { playAgain, stop, _count }) _listenRow.Children.Add(e);

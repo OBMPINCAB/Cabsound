@@ -28,5 +28,16 @@ public static class ToolWindowLayout
     public static (int X, int Y) AfterTurn(int x, int y, int width, int height) =>
         (x + (width - height) / 2, y + (height - width) / 2);
 
+    /// <summary>
+    /// The new top-left when the outline changes size (a step shows more or less), so the bar stays put under
+    /// the owner's hand. The bar is the content's top: 0° = window top, 90° = right edge, 180° = bottom, 270° = left.
+    /// </summary>
+    public static (int X, int Y) AfterResize(int rotation, int x, int y, int oldWidth, int oldHeight, int newWidth, int newHeight) => rotation switch
+    {
+        90 => (x - (newWidth - oldWidth), y),
+        180 => (x, y - (newHeight - oldHeight)),
+        _ => (x, y),
+    };
+
     private static bool Holds(MonitorInfo m, int x, int y) => x >= m.X && x < m.X + m.Width && y >= m.Y && y < m.Y + m.Height;
 }

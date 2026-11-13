@@ -44,6 +44,19 @@ public class ToolWindowLayoutTests
     public void TopLeft_NoMonitors_IsZero() =>
         Assert.Equal((0, 0), ToolWindowLayout.TopLeft(null, 640, 400, []));
 
+    // The bar is the content's top edge: at 0° the window's top, 90° its right, 180° its bottom, 270° its left.
+    [Theory]
+    [InlineData(0, 100, 200)]     // grows down / right from a fixed top-left: nothing to do
+    [InlineData(90, 0, 200)]      // bar on the right edge: keep the right edge where it was
+    [InlineData(180, 100, 100)]   // bar on the bottom edge: keep the bottom edge where it was
+    [InlineData(270, 100, 200)]   // bar on the left edge: the top-left already keeps it
+    public void AfterResize_KeepsTheBarWhereItWas(int rotation, int x, int y) =>
+        Assert.Equal((x, y), ToolWindowLayout.AfterResize(rotation, 100, 200, 400, 640, 500, 740));
+
+    [Fact]
+    public void AfterResize_Shrinking_MovesTheOtherWay() =>
+        Assert.Equal((200, 200), ToolWindowLayout.AfterResize(90, 100, 200, 500, 640, 400, 640));
+
     [Fact]
     public void AfterTurn_KeepsTheCentre() =>
         Assert.Equal((220, 80), ToolWindowLayout.AfterTurn(100, 200, 640, 400));   // centre (420, 400)
