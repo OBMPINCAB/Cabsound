@@ -2,6 +2,21 @@
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
+## Table sound scanner: BUILT 2026-11-13, branch `tools/table-check` (off `step-f/menu`), NOT committed
+- Owner wants the Batman 66 sound/SSF fixes applied to many tables, one table at a time with approval.
+- `table-check.bat scan` (read-only, ~30 s for 102 tables): every .vpx/.fpt in the VPX + FP Tables folders, worst first,
+  with "not scanned" reasons and "changed before" (App\backups names, CabSound sidecar header). Report file
+  `table-check-<stamp>.txt` (git-ignored). Reads the script from GameData "CODE" (same bytes as -ExtractVBS); a sidecar
+  .vbs wins when present.
+- Checks: stereo 16-bit Table sounds, stereo it can't convert, missing sounds, `Vol(ball)+X`, table sounds with no fade
+  (cabinet sounds nudge/coin/start/shaker/tilt excluded), no fade anywhere (pre-SSF), knocker on Backglass, roll x>=5.
+  Text checks only: they flag, the fix is decided per table.
+- `mono <table>`: refuses while VPX/Popper run; patched copy in %TEMP%, checks only the intended sound streams changed,
+  runs VPX -ExtractVBS on the copy (no hash error, same script), then backup + replace. Output on Batman 66 was
+  byte-identical to the manual patch.
+- Script fixes (sidecar .vbs) are still by hand per table. Next: owner reviews the list; then the per-table loop
+  (a project skill was proposed). Batman 66 done 2026-11-13 (mono + sidecar), not yet heard on the cabinet.
+
 ## Start here (session of 2026-11-12, second part, stopped at this point)
 - Branch `step-f/menu`. **Calibration wizard + exciter limit check: BUILT, committed, PUBLISHED 2026-11-12 12:24, nothing seen or
   heard on the cabinet.** Then the menu "Save / reset" page (below), then the speaker check (next section). 758 tests.

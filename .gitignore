@@ -8,3 +8,4 @@ probe-log.txt
 backups/
 App/
 .superpowers/
+table-check-*.txt

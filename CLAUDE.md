@@ -14,7 +14,8 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 786 passed, 0 failed.
+  Last result: 829 passed, 0 failed.
+- `table-check.bat scan | check "<table.vpx>" | mono "<table.vpx>"` = table sound/SSF scanner (see HANDOFF.md).
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
@@ -25,6 +26,8 @@ for where the last session stopped.
 - `src/CabSound.Platform` — Windows-only: TableWatcher (WMI), JoystickReader (winmm),
   KeyboardWatcher (LL hook, optional HoldBack), SystemVolume (NAudio), KeySender,
   PopperControls (winsqlite3, read-only), NoisePlayer (plays a sample source on the card, WASAPI shared).
+- `tools/CabSound.TableCheck` — table sound scanner (OpenMcdf 2.4.1 for .vpx I/O; logic in Core: VpxSound, VpxGameData,
+  TableSoundCheck, TableSoundReport, VpxPatchCheck). `scan` changes nothing; `mono` backs up to App\backups first.
 - `tools/CabSound.Probe` — console test tool with a WinForms test overlay (`voice`, `listen`, `tone`, `noise`, `word` modes).
 - `src/CabSound.App` — WPF tray app (built-in Fluent theme): PinVol keys, pop-up, and the CabSound window
   (Now Playing / Tables / Presets / Calibration / Sound / Display). Steps A–E done (see PLAN.md); step F (on-screen menu + display settings) code done + reviewed on branch step-f/menu, awaiting cabinet checks (see HANDOFF.md). Presets built 2026-11-11. Calibration wizard + exciter limit check built 2026-11-12 (Calibration tab; cabinet checks open: HANDOFF.md "Start here"). Menu "Save / reset" page built 2026-11-12. All published 2026-11-12 12:24. Volume mixer check published 15:24. Speaker check ("Check the speakers…", Sound tab) built 2026-11-12, published 16:09; then reworked to the owner's pace (named speaker, Next) and the three cabinet

@@ -1,0 +1,146 @@
+using CabSound.Core;
+using Xunit;
+
+namespace CabSound.Core.Tests;
+
+public class TableSoundCheckTests
+{
+    private static SoundInfo Table(string name, int channels = 1, int bits = 16) => new(name, SoundOutput.Table, channels, bits, true);
+    private static SoundInfo Bg(string name) => new(name, SoundOutput.Backglass, 2, 16, true);
+
+    private static List<SoundFinding> Run(string script, params SoundInfo[] sounds) =>
+        TableSoundCheck.Run(script.Replace("\n", "\r\n"), sounds).ToList();
+
+    private const string Placed = "Sub PlaySoundAt(s, o)\n  PlaySound s, 1, 1, AudioPan(o), 0, 0, 0, 1, AudioFade(o)\nEnd Sub\n";
+
+    [Fact]
+    public void StereoTableSounds_ListedOnce_WithConvertibility()
+    {
+        var f = Run(Placed, Table("sling", 2), Table("bats", 2, 24), Bg("music"), Table("flip"));
+
+        Assert.Equal([(FindingKind.StereoTableSound, "sling"), (FindingKind.StereoNotConverted, "bats")],
+            f.Select(x => (x.Kind, x.Sound)));
+    }
+
+    [Fact]
+    public void MissingSound_ReportedWithLine_IgnoringCaseCommentsAndStopSound()
+    {
+        var script = Placed +
+            "PlaySoundAt \"Fx_Kicker\", k\n" +             // present, other case
+            "PlaySoundAt \"fx_plunger\", Plunger\n" +       // line 5: missing
+            "' PlaySoundAt \"commented\", x\n" +
+            "x = 1 ' PlaySound \"trailing\"\n" +
+            "StopSound \"gone\"\n" +
+            "MsgBox \"fx_not_a_sound\"\n";
+
+        var f = Run(script, Table("fx_kicker"));
+
+        var m = Assert.Single(f);
+        Assert.Equal((FindingKind.MissingSound, "fx_plunger", 5), (m.Kind, m.Sound, m.Line));
+        Assert.Equal("PlaySoundAt \"fx_plunger\", Plunger", m.Code);
+    }
+
+    [Fact]
+    public void MissingSound_FindsNamesInsideTimerStringsAndSecondArguments()
+    {
+        var script = Placed +
+            "vpmTimer.AddTimer 500, \"PlaySoundVol \"\"say-greatScore\"\", VolDef '\"\n" +
+            ".InitExitSnd SoundFX(\"fx_kicker\", DOFContactors), SoundFX(\"fx_solenoid\", DOFContactors)\n";
+
+        Assert.Equal(["say-greatScore", "fx_solenoid"], Run(script, Table("fx_kicker")).Select(x => x.Sound));
+    }
+
+    [Fact]
+    public void MissingSound_NameBuiltWithAmpersand_OkWhenAnySoundStartsWithIt()
+    {
+        var script = Placed + "PlaySoundAt \"fx_bumper\" & INT(RND*4)+1, b\nPlaySoundVol \"sfx-zap\" & n, 1\n";
+
+        var m = Assert.Single(Run(script, Table("fx_bumper1")));
+        Assert.Equal((FindingKind.MissingSound, "sfx-zap*"), (m.Kind, m.Sound));
+    }
+
+    [Fact]
+    public void HitVolumeAdded_Found()
+    {
+        var script = Placed + "  PlaySound \"rubber\", 0, Vol(ActiveBall)+VolTable, AudioPan(ActiveBall), 0, 0, 1, 0, AudioFade(ActiveBall)\n" +
+                     "  PlaySound \"rubber\", 0, Vol(ActiveBall) * VolTable, AudioPan(ActiveBall), 0, 0, 1, 0, AudioFade(ActiveBall)\n";
+
+        var m = Assert.Single(Run(script, Table("rubber")));
+        Assert.Equal((FindingKind.HitVolumeAdded, 4), (m.Kind, m.Line));
+    }
+
+    [Fact]
+    public void UnplacedTableSound_Found_BackglassAndPlacedOnesAreFine()
+    {
+        var script = Placed +
+            "PlaySoundVol \"popper_ball\", VolTable\n" +     // line 4: table sound, no position
+            "PlaySound \"fx_saucer\"\n" +                    // line 5
+            "PlaySoundVol \"sfx-bonus\", VolSfx\n" +         // backglass: fine
+            "PlaySoundAt \"popper_ball\", Kicker1\n" +       // placed
+            "PlaySound \"drain\", 0, 1, AudioPan(Drain), 0.25, 0, 0, 1, AudioFade(Drain)\n";
+
+        var f = Run(script, Table("popper_ball"), Table("fx_saucer"), Bg("sfx-bonus"), Table("drain"));
+
+        Assert.Equal([("popper_ball", 4), ("fx_saucer", 5)], f.Where(x => x.Kind == FindingKind.UnplacedSound).Select(x => (x.Sound, x.Line)));
+    }
+
+    [Fact]
+    public void ContinuedStatement_FadeOnNextLine_CountsAsPlaced()
+    {
+        var script = Placed + "PlaySound \"RampLoop\" & x, -1, _\n    1, AudioPan(b), 0, 0, 1, 0, AudioFade(b)\n";
+
+        Assert.Empty(Run(script, Table("RampLoop1")));
+    }
+
+    [Fact]
+    public void EmptyNames_AreNotSounds()
+    {
+        Assert.Empty(Run(Placed + ".InitExitSounds \"\", \"\"\n.initsnd \"\", \"\"\n"));
+    }
+
+    [Theory]
+    [InlineData("Nudge_1")]
+    [InlineData("fx_nudge")]
+    [InlineData("fx_coin")]
+    [InlineData("Coin_In_1")]
+    [InlineData("Start_Button")]
+    [InlineData("SY_TNA_REV02_Shaker_Level_02_RampDown_Only")]
+    [InlineData("fx_tilt")]
+    public void CabinetSounds_UnplacedOnPurpose_NotFlagged(string name)
+    {
+        Assert.Empty(Run(Placed + $"PlaySound \"{name}\", 0, 1, 0, 0.25\n", Table(name)));
+    }
+
+    [Fact]
+    public void NoFrontRear_WhenNoPlaySoundUsesFade()
+    {
+        var script = "Sub PlaySoundAt(s, o)\n  PlaySound s, 1, 1, AudioPan(o)\nEnd Sub\nPlaySoundAt \"flip\", f\n";
+
+        Assert.Contains(Run(script, Table("flip")), x => x.Kind == FindingKind.NoFrontRear);
+        Assert.DoesNotContain(Run(Placed, Table("flip")), x => x.Kind == FindingKind.NoFrontRear);
+    }
+
+    [Fact]
+    public void KnockerOnBackglass_Found()
+    {
+        var script = Placed + "vpmTimer.AddTimer 500, \"PlaySoundAtVol SoundFXDOF(\"\"sfx-knock\"\", 122, DOFPulse, DOFKnocker), B2, 1 '\"\n";
+
+        var m = Assert.Single(Run(script, Bg("sfx-knock")), x => x.Kind == FindingKind.KnockerOnBackglass);
+        Assert.Equal(("sfx-knock", 4), (m.Sound, m.Line));
+    }
+
+    [Theory]
+    [InlineData("ballvol = Vol(BOT(b) ) * 10", true)]
+    [InlineData("ballvol = Vol(BOT(b)) * 5", true)]
+    [InlineData("ballvol = Vol(BOT(b) ) * 3", false)]
+    public void LoudRoll_WhenVolumeMultipliedByFiveOrMore(string line, bool expected)
+    {
+        Assert.Equal(expected, Run(Placed + line + "\n").Any(x => x.Kind == FindingKind.LoudRoll));
+    }
+
+    [Fact]
+    public void CleanScript_NoFindings()
+    {
+        Assert.Empty(Run(Placed + "PlaySoundAt \"flip\", LeftFlipper\n", Table("flip"), Bg("callout")));
+    }
+}
