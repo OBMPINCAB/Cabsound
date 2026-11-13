@@ -116,11 +116,13 @@ public sealed class SoundView : StackPanel
             return;
         }
         _session = session;
+        _swap.IsEnabled = false;   // the check tracks the jack swap itself while it is open
         var window = new SpeakerCheckWindow(session, s) { Owner = Window.GetWindow(this) };
         window.Closed += (_, _) =>
         {
             session.Dispose();
             if (_session == session) _session = null;
+            _swap.IsEnabled = true;
         };
         window.Show();
     }

@@ -12,6 +12,37 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - **Next action: the owner's cabinet checks below.** Not done: a fresh-context code review (only the author's own
   read; see "Calibration wizard" below).
 
+## Speaker check ("in-app voice check"): BUILT 2026-11-12 evening, NOT published, never seen or heard
+Spec `docs/superpowers/specs/2026-11-12-speaker-check-design.md`, plan `docs/superpowers/plans/2026-11-12-speaker-check.md`
+(owner approved both in chat; built in the session, one commit per task). 758 tests, App + Probe build 0 warnings.
+- **New for the owner:** Sound tab → **"Check the speakers…"** with the last result under it. Three steps: Prepare
+  (sound on both backbox speakers, set the volume), six speakers in a random order ("Where do you hear it?", six
+  place buttons, Play again, Not heard, Back), Result (verdict, the six lines, Check again). When front and rear are
+  exchanged it offers to switch the jack swap, runs again, and offers "Switch it back" if that run is not all correct.
+- **Test sound:** three clacks, pause, the word "here" (Windows speech; Probe `word` says speech is OK here, 0.26 s),
+  −12 dBFS peak, repeats every 1.5 s. Groups play at the calibrated balance (trial −22 / 0 / 0, written −28 / −6 / −6).
+- **Code:** Core `SpeakerCheckSound`, `Speakers`, `SpeakerVerdict`, `SpeakerCheck`, data `SpeakerCheck`
+  (`SpeakerCheckResult`), engine `SaveSpeakerCheck`; Platform `SpokenWord`; App `SpeakerCheckWindow`,
+  `CalibrationSession.PlaySamples / SaveSpeakerCheck / SetJackSwap`, `SoundView`. It runs in the engine's
+  calibration mode. The start-up "driver changed" message now points to the button.
+- **Decided while building:** Probe `word` mode added; the three shared session messages say "window" / "this"
+  instead of "calibration"; trial levels are written only when they change; the jack-swap box on the Sound tab is
+  greyed while the check is open; changing the sound settings in calibration mode already worked (tests pin it).
+- **Review:** only the author's own read (no fresh reviewer). Not unit-tested: the window, `SpokenWord`, the wiring.
+- **Deferred minors:** the very first clack can play before the trial levels are written (backbox briefly at the
+  flat level, volume 10 %); Undo in the main window while the check is open can leave the window's idea of the jack
+  swap stale; the word is not filtered (its low part may still travel through the cabinet: the clacks are what counts).
+- **Cabinet checks (owner):**
+  1. The button refuses while a table runs.
+  2. Prepare: clacks + "here" on both backbox speakers; the slider changes the loudness.
+  3. A normal run ends "All correct"; the Sound tab shows the date. If not: tell Claude the six lines (also in the log).
+  4. Tick the jack swap first, then run: "Front and rear exciters are exchanged", the fix unticks it, the next run is
+     all correct.
+  5. Cancel in the middle: Popper's volume and levels are as before.
+  6. A table started while the window is open closes it with a message.
+- This check also answers the open flipper question (right flipper heard at the left rear, 2026-11-12 15:30): the
+  measured signal was right (both flippers on the front pair only, 4–5 dB left/right apart in VPX mode 4).
+
 ## 2026-11-12 12:38: no table sound = Visual Pinball at 0% in Windows' volume mixer
 - Owner: sound in Popper, none in a table. Cause: Windows' per-program volume for `VPinballX64.exe` on the USB card
   was about 0% (saved 2026-11-12 08:54:46, during the JAWS session; who set it is unknown, the value was not an
