@@ -34,49 +34,50 @@ public class SpeakerCheckSoundTests
     [Fact]
     public void PeakIsMinus12Dbfs()
     {
-        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], Word), 1, 4);
+        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], Word), 1.5, 4);
 
-        Assert.InRange(Max(samples, 0, 0.33), 0.15f, Peak + 0.0001f);       // clacks: noise, so a little under
-        Assert.InRange(Max(samples, 0.57, 0.67), Peak - 0.001f, Peak + 0.0001f); // word: scaled to the peak
+        Assert.InRange(Max(samples, 0, 0.63), 0.15f, Peak + 0.0001f);       // clacks: noise, so a little under
+        Assert.InRange(Max(samples, 0.87, 0.97), Peak - 0.001f, Peak + 0.0001f); // word: scaled to the peak
     }
 
     [Fact]
-    public void ThreeClacksThenSilenceThenWord()
+    public void ThreeClacks300MsApartThenSilenceThenWord()
     {
-        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], Word), 1, 4);
+        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], Word), 1.5, 4);
 
         Assert.True(Max(samples, 0, 0.02) > 0);
-        Assert.True(Max(samples, 0.15, 0.17) > 0);
         Assert.True(Max(samples, 0.30, 0.32) > 0);
-        Assert.Equal(0, Max(samples, 0.03, 0.14));
-        Assert.Equal(0, Max(samples, 0.33, 0.56));
-        Assert.True(Max(samples, 0.57, 0.67) > 0);
+        Assert.True(Max(samples, 0.60, 0.62) > 0);
+        Assert.Equal(0, Max(samples, 0.03, 0.29));
+        Assert.Equal(0, Max(samples, 0.33, 0.59));
+        Assert.Equal(0, Max(samples, 0.63, 0.86));
+        Assert.True(Max(samples, 0.87, 0.97) > 0);
     }
 
     [Fact]
-    public void RepeatsAfterTheGap()
+    public void RepeatsAfterThreeSeconds()
     {
-        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], Word), 3, 4);
+        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], Word), 5, 4);
 
-        Assert.Equal(0, Max(samples, 0.68, 2.16));
-        Assert.True(Max(samples, 2.17, 2.19) > 0);
+        Assert.Equal(0, Max(samples, 0.98, 3.96));
+        Assert.True(Max(samples, 3.97, 3.99) > 0);
     }
 
     [Fact]
     public void WithoutAWord_ClacksOnlyAndRepeats()
     {
-        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], null), 3, 4);
+        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], null), 5, 4);
 
-        Assert.Equal(0, Max(samples, 0.33, 1.81));
-        Assert.True(Max(samples, 1.82, 1.84) > 0);
+        Assert.Equal(0, Max(samples, 0.63, 3.61));
+        Assert.True(Max(samples, 3.62, 3.64) > 0);
     }
 
     [Fact]
     public void SilentWord_CountsAsNoWord()
     {
-        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], new float[4800]), 3, 4);
+        var samples = Read(new SpeakerCheckSound(Rate, Channels, [4], new float[4800]), 5, 4);
 
-        Assert.True(Max(samples, 1.82, 1.84) > 0);
+        Assert.True(Max(samples, 3.62, 3.64) > 0);
     }
 
     [Fact]

@@ -1,17 +1,17 @@
 namespace CabSound.Core;
 
 /// <summary>
-/// The speaker check's test sound: three sharp clacks, a pause, a spoken word, a gap, and again. The
-/// clacks are what the ear places (a voice's low part travels through the cabinet, cabinet 2026-11-11);
-/// the word makes it easy to notice. The same sound for every speaker, so it never gives the answer away.
+/// The speaker check's test sound: three sharp clacks 300 ms apart, a pause, a spoken word, a 3 s gap, and
+/// again (slow on purpose: the owner listens at his own pace). The clacks are what the ear places (a voice's
+/// low part travels through the cabinet, cabinet 2026-11-11); the word makes it easy to notice.
 /// word = mono samples at the sample rate; null or silent = clacks only. Interleaved floats, like ClickTest.
 /// </summary>
 public sealed class SpeakerCheckSound(int sampleRate, int channels, int[] playOn, float[]? word)
 {
     public const double LevelDb = -12;
-    private const double Spacing = 0.15, ClackLength = 0.02, PauseBeforeWord = 0.25, Gap = 1.5;
+    private const double Spacing = 0.30, ClackLength = 0.02, PauseBeforeWord = 0.25, Gap = 3.0;
     private const int Clacks = 3;
-    private const double ClacksEnd = (Clacks - 1) * Spacing + ClackLength;   // 0.32 s
+    private const double ClacksEnd = (Clacks - 1) * Spacing + ClackLength;   // 0.62 s
 
     private static readonly double Amplitude = Math.Pow(10, LevelDb / 20);
     private readonly Random _noise = new(1234);
