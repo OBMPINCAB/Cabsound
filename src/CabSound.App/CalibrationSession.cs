@@ -13,10 +13,11 @@ namespace CabSound.App;
 /// </summary>
 public sealed class CalibrationSession(Workers workers, EngineState state) : IDisposable
 {
-    public const string TableStarted = "A table started, so the calibration was stopped. Nothing was saved; the table has its normal levels.";
+    public const string TableStarted = "A table started, so the window was closed. Nothing was saved; the table has its normal levels.";
 
     private readonly NoisePlayer _player = new(state.SoundCardId, state.SoundCardName);
     private CalibrationPlay? _playing;
+    private GroupLevels? _sampleTrial;   // the trial levels PlaySamples last wrote
     private bool _started, _ended, _seenCalibrating;
 
     /// <summary>A calibration window is open (only one of the two at a time).</summary>
@@ -28,8 +29,8 @@ public sealed class CalibrationSession(Workers workers, EngineState state) : IDi
     /// <summary>null = a calibration window can open now; else the sentence to show.</summary>
     public static string? CannotStart(EngineState state)
     {
-        if (IsOpen) return "A calibration window is already open.";
-        if (state.TableRunning) return "Close the table first: calibration needs the cabinet quiet.";
+        if (IsOpen) return "A calibration or speaker check window is already open.";
+        if (state.TableRunning) return "Close the table first: this needs the cabinet quiet.";
         if (state.SoundCardId is null || AudioDevice.Find(state.SoundCardId, state.SoundCardName) is not { } device)
             return "Sound card not found (Sound tab).";
         var status = EqApoCheck.Status(device.ID);
@@ -39,7 +40,7 @@ public sealed class CalibrationSession(Workers workers, EngineState state) : IDi
     /// <summary>Switches calibration mode on (on the engine thread, waited for). null = started; else why not.</summary>
     public string? Start()
     {
-        if (IsOpen) return "A calibration window is already open.";
+        if (IsOpen) return "A calibration or speaker check window is already open.";
         var begun = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         workers.Run((e, _) => begun.TrySetResult(e.BeginCalibration()));
         if (!begun.Task.Wait(TimeSpan.FromSeconds(5)))
@@ -48,7 +49,7 @@ public sealed class CalibrationSession(Workers workers, EngineState state) : IDi
             workers.Run((e, now) => e.EndCalibration(null, Today, now));
             return "CabSound is busy. Try again in a moment.";
         }
-        if (!begun.Task.Result) return "Close the table first: calibration needs the cabinet quiet.";
+        if (!begun.Task.Result) return "Close the table first: this needs the cabinet quiet.";
 
         _player.Failed += OnPlaybackFailed;
         _started = IsOpen = true;
@@ -86,7 +87,9 @@ public sealed class CalibrationSession(Workers workers, EngineState state) : IDi
         _playing = null;
         if (source is null) return;
 
-        workers.Run((e, _) => e.SetCalibrationTrial(trial, null));
+        // Only when they change: every write makes Equalizer APO reload the file
+        if (trial != _sampleTrial) workers.Run((e, _) => e.SetCalibrationTrial(trial, null));
+        _sampleTrial = trial;
         if (_player.Play(source) is { } problem) Fail($"The test sound can't play: {problem}.");
     }
 
