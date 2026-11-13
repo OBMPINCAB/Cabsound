@@ -47,15 +47,12 @@ public sealed class SpeakerCheckWindow : Window
     private float[]? _word;
     private bool _wordTried;
 
-    public SpeakerCheckWindow(CalibrationSession session, EngineState state)
+    public SpeakerCheckWindow(CalibrationSession session, EngineState state, Action<ToolWindowPlace> savePlace)
     {
         _session = session;
         _check = new SpeakerCheck(state.Calibration);
         _swapped = state.Sound.JacksSwapped;
         Title = "CabSound: check the speakers";
-        Width = 640;
-        SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         _right.Click += (_, _) => { _check.MarkRight(); Refresh(); };
         _wrong.Click += (_, _) => { _check.MarkWrong(); Refresh(); };
@@ -74,7 +71,7 @@ public sealed class SpeakerCheckWindow : Window
 
         var panel = new StackPanel { Margin = new Thickness(16) };
         foreach (var e in new UIElement[] { _title, _text, _verdict, _lines, _now, _marks, _where, _places, _listenRow, new VolumeRow(session), buttons }) panel.Children.Add(e);
-        Content = panel;
+        ToolWindowFrame.Attach(this, panel, state.ToolWindow, savePlace);
 
         _back.Click += (_, _) => { _check.Back(); Refresh(); };
         _next.Click += (_, _) => { _check.Next(); Refresh(); };

@@ -23,14 +23,11 @@ public sealed class ExciterLimitWindow : Window
     private readonly Button _save = new() { Content = "Save", Width = 90, Margin = new Thickness(0, 0, 8, 0) };
     private bool _finished;   // closing after Save or after the session stopped
 
-    public ExciterLimitWindow(CalibrationSession session, EngineState state)
+    public ExciterLimitWindow(CalibrationSession session, EngineState state, Action<ToolWindowPlace> savePlace)
     {
         _session = session;
         _check = new ExciterLimitCheck(state.Calibration, state.BoostLimitDb);
         Title = "CabSound: find the exciter limit";
-        Width = 640;
-        SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         _judge.Children.Add(Judge("Clean", _check.Clean));
         _judge.Children.Add(Judge("Rattle", _check.Rattle));
@@ -44,7 +41,7 @@ public sealed class ExciterLimitWindow : Window
 
         var panel = new StackPanel { Margin = new Thickness(16) };
         foreach (var e in new UIElement[] { _title, _result, _instruction, _cut, _judge, new VolumeRow(session), buttons }) panel.Children.Add(e);
-        Content = panel;
+        ToolWindowFrame.Attach(this, panel, state.ToolWindow, savePlace);
 
         _next.Click += (_, _) => { _check.Next(); Refresh(); };
         _save.Click += (_, _) => Save();

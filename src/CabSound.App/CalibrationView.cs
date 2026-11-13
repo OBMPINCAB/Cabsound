@@ -89,7 +89,7 @@ public sealed class CalibrationView : StackPanel
     private void OpenLimitCheck()
     {
         if (StartSession() is not { } started) return;
-        var window = new ExciterLimitWindow(started.Session, started.State) { Owner = Window.GetWindow(this) };
+        var window = new ExciterLimitWindow(started.Session, started.State, SavePlace) { Owner = Window.GetWindow(this) };
         window.Closed += (_, _) => EndSession(started.Session);
         window.Show();
     }
@@ -97,7 +97,7 @@ public sealed class CalibrationView : StackPanel
     private void OpenWizard()
     {
         if (StartSession() is not { } started) return;
-        var window = new CalibrationWizardWindow(started.Session, started.State) { Owner = Window.GetWindow(this) };
+        var window = new CalibrationWizardWindow(started.Session, started.State, SavePlace) { Owner = Window.GetWindow(this) };
         window.Closed += (_, _) =>
         {
             EndSession(started.Session);
@@ -107,6 +107,8 @@ public sealed class CalibrationView : StackPanel
     }
 
     /// <summary>The start checks, then calibration mode on. null = not started (the owner was told why).</summary>
+    private void SavePlace(ToolWindowPlace place) => _workers.Run((e, now) => e.SaveToolWindowPlace(place, now));
+
     private (CalibrationSession Session, EngineState State)? StartSession()
     {
         if (_state is not { } s) return null;

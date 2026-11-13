@@ -37,15 +37,12 @@ public sealed class CalibrationWizardWindow : Window
     /// <summary>Set when the window closed through "Find the exciter limit…": the limit check should open next.</summary>
     public bool OpenLimitCheck { get; private set; }
 
-    public CalibrationWizardWindow(CalibrationSession session, EngineState state)
+    public CalibrationWizardWindow(CalibrationSession session, EngineState state, Action<ToolWindowPlace> savePlace)
     {
         _session = session;
         _wizard = new CalibrationWizard(state.Calibration);
         _volume = new VolumeRow(session);
         Title = "CabSound: calibrate with a phone meter";
-        Width = 640;
-        SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         _readingRow.Children.Add(_prompt);
         _readingRow.Children.Add(_reading);
@@ -56,7 +53,7 @@ public sealed class CalibrationWizardWindow : Window
 
         var panel = new StackPanel { Margin = new Thickness(16) };
         foreach (var e in new UIElement[] { _title, _instruction, _readingRow, _hint, _choices, _volume, buttons }) panel.Children.Add(e);
-        Content = panel;
+        ToolWindowFrame.Attach(this, panel, state.ToolWindow, savePlace);
 
         _reading.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; EnterReading(); } };
         _back.Click += (_, _) => { _wizard.Back(); Refresh(); };

@@ -117,7 +117,7 @@ public sealed class SoundView : StackPanel
         }
         _session = session;
         _swap.IsEnabled = false;   // the check tracks the jack swap itself while it is open
-        var window = new SpeakerCheckWindow(session, s) { Owner = Window.GetWindow(this) };
+        var window = new SpeakerCheckWindow(session, s, p => _workers.Run((e, now) => e.SaveToolWindowPlace(p, now))) { Owner = Window.GetWindow(this) };
         window.Closed += (_, _) =>
         {
             session.Dispose();
