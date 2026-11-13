@@ -12,96 +12,96 @@ Status: `todo`, `done <date>`, `skipped: reason`, `not scanned: reason`, `nothin
 | StarCraft (Sega 1997) v1.2.1.vpx | 107 | done 2026-11-13 | 36 game effects/voices (SFX_*, FX_SpeciesTracker*) moved to the backbox with the new backglass command + mono 11 mechanical sounds (original backup `App\backups\StarCraft (Sega 1997) v1.2.1.vpx.20261113-135311.bak`; 135323 = between the two steps) + new CabSound sidecar: auto-launch at Plunger, autoplay launch-lane kick at the ball. Left: 9 sounds not in the table (GI click, drop-target/relay sounds, autoplay Plunger). Not yet heard on the cabinet; ROM startrp2 |
 | Harry Potter (Original 2020) LW (nFozzy).vpx | 103 | done 2026-11-13 | mono 81 (backup `App\backups\Harry Potter (Original 2020) LW (nFozzy).vpx.20261113-135750.bak`) + new CabSound sidecar: 9 lines (live slings at sling1/sling2, knocker at Bumper1, cauldron motor at cauldron4, maze plastic roll at rightdivert / the ball). Left: dead RightSlingShot1/LeftSlingShot1/kickbacker subs, magnet IdolMotor, high-score UI clicks, 4 sounds not in table; 24-bit stereo Drain/monster2/Dragon_Roaring. Not yet heard on the cabinet |
 | The Matrix (Original) 0.99.0.vpx | 97 | done 2026-11-13 | mono 14 (backup `App\backups\The Matrix (Original) 0.99.0.vpx.20261113-132540.bak`); sidecar not changed. Left: 83 callouts/effects not in the table (incl. magnet, fx_balldrop). Not yet heard on the cabinet; ROM Matrix |
-| JPs Space Cadet (GE)V1-2.vpx | 96 | todo | stereo 15, unplaced 79, missing 2 |
-| South Park (Sega 1999) Physics Sound Hybrid MOD_1.1.vpx | 96 | todo | stereo 67, unplaced 22, missing 7; ROM sprk_103 |
-| Fireworks Mania.vpx | 91 | todo | stereo 17, stereo-other 8, unplaced 50, missing 16 |
-| GameOfDog1.0.3-LoadedWeoponCabinet.vpx | 91 | todo | stereo 76, stereo-other 3, unplaced 5, missing 7 |
+| JPs Space Cadet (GE)V1-2.vpx | 96 | done 2026-11-13 (auto) | mono 15 (backup `App\backups\JPs Space Cadet (GE)V1-2.vpx.20261113-140050.bak`); new CabSound sidecar (auto): 55 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 24, missing 2. Not yet heard on the cabinet |
+| South Park (Sega 1999) Physics Sound Hybrid MOD_1.1.vpx | 96 | done 2026-11-13 (auto) | mono 67 (backup `App\backups\South Park (Sega 1999) Physics Sound Hybrid MOD_1.1.vpx.20261113-140126.bak`); new CabSound sidecar (auto): 7 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 15, missing 7. Not yet heard on the cabinet |
+| Fireworks Mania.vpx | 91 | done 2026-11-13 (auto) | mono 17 (backup `App\backups\Fireworks Mania.vpx.20261113-140135.bak`); new CabSound sidecar (auto): 4 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 8, unplaced 46, missing 16. Not yet heard on the cabinet |
+| GameOfDog1.0.3-LoadedWeoponCabinet.vpx | 91 | done 2026-11-13 (auto) | mono 76 (backup `App\backups\GameOfDog1.0.3-LoadedWeoponCabinet.vpx.20261113-140151.bak`); new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 3, unplaced 4, missing 7. Not yet heard on the cabinet |
 | Cirqus Voltaire (Bally 1997) VPW Mod v1.1.vpx | 90 | skipped: has sidecar | stereo 84, unplaced 3, loud-roll 3; ROM cv_20h; sidecar .vbs; already sound-updated: CabSound sidecar (2026-11-13) |
-| Stranger Things (Original 2020) LW v3.06.vpx | 87 | todo | stereo 73, unplaced 7, missing 7; ROM STLE |
-| Star Trek LE (Stern 2013) LW.vpx | 84 | todo | stereo 75, unplaced 5, missing 4; ROM st_161h |
-| Shooting The Rapids Deluxe (Original 2026) Tombg.vpx | 78 | todo | stereo 43, stereo-other 1, unplaced 6, missing 28 |
-| The Addams Family (Bally 1992) 2.4.41.vpx | 68 | todo | stereo 61, stereo-other 2, unplaced 5; ROM TAF_L7 |
-| Gilligan's Island (Bally 1991) LW.vpx | 66 | todo | stereo 53, unplaced 6, missing 7; ROM gi_l9 |
-| Star Wars (Data East 1992) LW.vpx | 65 | todo | stereo 59, unplaced 3, missing 3; ROM stwr_107 |
+| Stranger Things (Original 2020) LW v3.06.vpx | 87 | done 2026-11-13 (auto) | mono 73 (backup `App\backups\Stranger Things (Original 2020) LW v3.06.vpx.20261113-140210.bak`); no sidecar (nothing for the auto rules); review: unplaced 7, missing 7. Not yet heard on the cabinet |
+| Star Trek LE (Stern 2013) LW.vpx | 84 | done 2026-11-13 (auto) | mono 75 (backup `App\backups\Star Trek LE (Stern 2013) LW.vpx.20261113-140222.bak`); no sidecar (nothing for the auto rules); review: unplaced 5, missing 4. Not yet heard on the cabinet |
+| Shooting The Rapids Deluxe (Original 2026) Tombg.vpx | 78 | done 2026-11-13 (auto) | mono 43 (backup `App\backups\Shooting The Rapids Deluxe (Original 2026) Tombg.vpx.20261113-140235.bak`); new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 1, unplaced 5, missing 28. Not yet heard on the cabinet |
+| The Addams Family (Bally 1992) 2.4.41.vpx | 68 | done 2026-11-13 (auto) | mono 61 (backup `App\backups\The Addams Family (Bally 1992) 2.4.41.vpx.20261113-140251.bak`); no sidecar (nothing for the auto rules); review: stereo-other 2, unplaced 5. Not yet heard on the cabinet |
+| Gilligan's Island (Bally 1991) LW.vpx | 66 | done 2026-11-13 (auto) | mono 53 (backup `App\backups\Gilligan's Island (Bally 1991) LW.vpx.20261113-140304.bak`); script not readable, no sidecar |
+| Star Wars (Data East 1992) LW.vpx | 65 | done 2026-11-13 (auto) | mono 59 (backup `App\backups\Star Wars (Data East 1992) LW.vpx.20261113-140317.bak`); no sidecar (nothing for the auto rules); review: unplaced 3, missing 3. Not yet heard on the cabinet |
 | Back To The Future - The Pinball (Data East 1990) v1.05.vpx | 63 | skipped: has sidecar | stereo 54, stereo-other 2, unplaced 5, missing 2; ROM bttf_a27; sidecar .vbs; already sound-updated: CabSound fixes in sidecar (2026-11-13) |
-| The Shadow (Bally 1994) VPW Mod v1.0.vpx | 63 | todo | stereo 45, stereo-other 2, unplaced 3, missing 12, loud-roll 1; ROM ts_lx5 |
-| Borderlands (Original 2026) Marty02_LW.vpx | 59 | todo | stereo 26, unplaced 31, missing 1, loud-roll 1 |
-| Indiana Jones The Pinball Adventure (Williams 1993) LW.vpx | 59 | todo | stereo 52, unplaced 5, missing 2; ROM ij_l7 |
-| Champion Pub (Williams 1998) v1.43.vpx | 58 | todo | stereo 24, unplaced 34; ROM cp_16 |
-| King Kong Prototype (Data East 1990)_1.0.1.vpx | 58 | todo | stereo 16, unplaced 2, missing 40; ROM kiko_a10 |
-| Teenage Mutant Ninja Turtles (Data East 1991) v1.2.3e.vpx | 57 | todo | stereo 52, stereo-other 3, unplaced 2; ROM tmnt_200 |
-| Star Trek The Next Generation (Williams 1993) LW 2.0.vpx | 56 | todo | stereo 51, unplaced 2, missing 3; ROM sttng_l7 |
-| Monster Bash (Williams 1998) LW.vpx | 55 | todo | stereo 50, unplaced 5; ROM mb_106b; changed before: backups 2026-11-12 |
-| The Goonies Never Say Die (Original 2021) LW.vpx | 54 | todo | stereo 28, unplaced 21, missing 5 |
+| The Shadow (Bally 1994) VPW Mod v1.0.vpx | 63 | done 2026-11-13 (auto) | mono 45 (backup `App\backups\The Shadow (Bally 1994) VPW Mod v1.0.vpx.20261113-140331.bak`); new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 2, unplaced 2, missing 12, loud-roll 1. Not yet heard on the cabinet |
+| Borderlands (Original 2026) Marty02_LW.vpx | 59 | done 2026-11-13 (auto) | mono 26 (backup `App\backups\Borderlands (Original 2026) Marty02_LW.vpx.20261113-140342.bak`); new CabSound sidecar (auto): 18 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 13, missing 1, loud-roll 1. Not yet heard on the cabinet |
+| Indiana Jones The Pinball Adventure (Williams 1993) LW.vpx | 59 | done 2026-11-13 (auto) | mono 52 (backup `App\backups\Indiana Jones The Pinball Adventure (Williams 1993) LW.vpx.20261113-140357.bak`); no sidecar (nothing for the auto rules); review: unplaced 5, missing 2. Not yet heard on the cabinet |
+| Champion Pub (Williams 1998) v1.43.vpx | 58 | done 2026-11-13 (auto) | mono 24 (backup `App\backups\Champion Pub (Williams 1998) v1.43.vpx.20261113-140410.bak`); new CabSound sidecar (auto): 6 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 28. Not yet heard on the cabinet |
+| King Kong Prototype (Data East 1990)_1.0.1.vpx | 58 | done 2026-11-13 (auto) | mono 16 (backup `App\backups\King Kong Prototype (Data East 1990)_1.0.1.vpx.20261113-140421.bak`); no sidecar (nothing for the auto rules); review: unplaced 2, missing 40. Not yet heard on the cabinet |
+| Teenage Mutant Ninja Turtles (Data East 1991) v1.2.3e.vpx | 57 | done 2026-11-13 (auto) | mono 52 (backup `App\backups\Teenage Mutant Ninja Turtles (Data East 1991) v1.2.3e.vpx.20261113-140438.bak`); no sidecar (nothing for the auto rules); review: stereo-other 3, unplaced 2. Not yet heard on the cabinet |
+| Star Trek The Next Generation (Williams 1993) LW 2.0.vpx | 56 | done 2026-11-13 (auto) | mono 51 (backup `App\backups\Star Trek The Next Generation (Williams 1993) LW 2.0.vpx.20261113-140451.bak`); no sidecar (nothing for the auto rules); review: unplaced 2, missing 3. Not yet heard on the cabinet |
+| Monster Bash (Williams 1998) LW.vpx | 55 | done 2026-11-13 (auto) | mono 50 (backup `App\backups\Monster Bash (Williams 1998) LW.vpx.20261113-140505.bak`); no sidecar (nothing for the auto rules); review: unplaced 5. Not yet heard on the cabinet |
+| The Goonies Never Say Die (Original 2021) LW.vpx | 54 | done 2026-11-13 (auto) | mono 28 (backup `App\backups\The Goonies Never Say Die (Original 2021) LW.vpx.20261113-140518.bak`); new CabSound sidecar (auto): 3 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 18, missing 5. Not yet heard on the cabinet |
 | Medieval Madness (Williams 1997) VPW v1.0.1.vpx | 48 | skipped: has sidecar | stereo 44, stereo-other 3, unplaced 1; ROM mm_10; sidecar .vbs; sidecar has sound edits, not marked CabSound: ball rolling + other changes, 352 lines (2026-11-12) |
-| Time Machine (Data East 1988) v.2.3.1.vpx | 48 | todo | stereo 36, unplaced 9, missing 3; ROM tmac_a24 |
-| John_Wick_Legend.vpx | 45 | todo | stereo 20, unplaced 24, loud-roll 1 |
-| Beachboys.vpx | 44 | todo | stereo 16, unplaced 27, loud-roll 1 |
-| BTILC_2026_Original_1.0.0.vpx | 43 | todo | stereo 27, unplaced 6, missing 10 |
-| RollerGames (Williams 1990)_MrJ_2.0_DefinitiveEdition.vpx | 43 | todo | stereo 33, stereo-other 8, unplaced 2; ROM rollr_l2 |
-| Star Wars Trilogy (Sega 1997) Physics Sound Hybrid MOD 1.2.vpx | 43 | todo | stereo 24, stereo-other 1, unplaced 17, missing 1; ROM swtril43 |
-| Super_Mario_Brothers.vpx | 43 | todo | stereo 24, stereo-other 3, unplaced 16; ROM smb3 |
-| Lethal Weapon 3 (Data East 1992) LW.vpx | 42 | todo | stereo 37, unplaced 5; ROM lw3_208 |
+| Time Machine (Data East 1988) v.2.3.1.vpx | 48 | done 2026-11-13 (auto) | mono 36 (backup `App\backups\Time Machine (Data East 1988) v.2.3.1.vpx.20261113-140537.bak`); new CabSound sidecar (auto): 3 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 6, missing 3. Not yet heard on the cabinet |
+| John_Wick_Legend.vpx | 45 | done 2026-11-13 (auto) | mono 20 (backup `App\backups\John_Wick_Legend.vpx.20261113-140546.bak`); new CabSound sidecar (auto): 19 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 5, loud-roll 1. Not yet heard on the cabinet |
+| Beachboys.vpx | 44 | done 2026-11-13 (auto) | mono 16 (backup `App\backups\Beachboys.vpx.20261113-140555.bak`); new CabSound sidecar (auto): 25 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 2, loud-roll 1. Not yet heard on the cabinet |
+| BTILC_2026_Original_1.0.0.vpx | 43 | done 2026-11-13 (auto) | mono 27 (backup `App\backups\BTILC_2026_Original_1.0.0.vpx.20261113-140610.bak`); no sidecar (nothing for the auto rules); review: unplaced 6, missing 10. Not yet heard on the cabinet |
+| RollerGames (Williams 1990)_MrJ_2.0_DefinitiveEdition.vpx | 43 | done 2026-11-13 (auto) | mono 33 (backup `App\backups\RollerGames (Williams 1990)_MrJ_2.0_DefinitiveEdition.vpx.20261113-140631.bak`); no sidecar (nothing for the auto rules); review: stereo-other 8, unplaced 2. Not yet heard on the cabinet |
+| Star Wars Trilogy (Sega 1997) Physics Sound Hybrid MOD 1.2.vpx | 43 | done 2026-11-13 (auto) | mono 24 (backup `App\backups\Star Wars Trilogy (Sega 1997) Physics Sound Hybrid MOD 1.2.vpx.20261113-140646.bak`); new CabSound sidecar (auto): 13 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 1, unplaced 4, missing 1. Not yet heard on the cabinet |
+| Super_Mario_Brothers.vpx | 43 | done 2026-11-13 (auto) | mono 24 (backup `App\backups\Super_Mario_Brothers.vpx.20261113-140656.bak`); new CabSound sidecar (auto): 8 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 3, unplaced 8. Not yet heard on the cabinet |
+| Lethal Weapon 3 (Data East 1992) LW.vpx | 42 | done 2026-11-13 (auto) | mono 37 (backup `App\backups\Lethal Weapon 3 (Data East 1992) LW.vpx.20261113-140708.bak`); no sidecar (nothing for the auto rules); review: unplaced 5. Not yet heard on the cabinet |
 | TOTAN4k 1.5.vpx | 42 | skipped: has sidecar | stereo 39, unplaced 3; ROM totan_14; sidecar .vbs; sidecar has sound edits, not marked CabSound: AudioFade curve ^2 (was ^10) (2026-11-12) |
-| White Water (Williams 1993) LW.vpx | 42 | todo | stereo 37, unplaced 5; ROM ww_lh6 |
-| Harley Davidson (Sega 1999) LW Burger.vpx | 41 | todo | stereo 28, stereo-other 2, unplaced 6, missing 5; ROM harl_a30 |
+| White Water (Williams 1993) LW.vpx | 42 | done 2026-11-13 (auto) | mono 37 (backup `App\backups\White Water (Williams 1993) LW.vpx.20261113-140720.bak`); new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 4. Not yet heard on the cabinet |
+| Harley Davidson (Sega 1999) LW Burger.vpx | 41 | done 2026-11-13 (auto) | mono 28 (backup `App\backups\Harley Davidson (Sega 1999) LW Burger.vpx.20261113-140731.bak`); new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 2, unplaced 6, missing 5. Not yet heard on the cabinet |
 | DarkestDungeon_3.06.vpx | 39 | done 2026-11-13 | mono 19 (backup `App\backups\DarkestDungeon_3.06.vpx.20261113-132505.bak`); existing sidecar edited (backup `App\backups\DarkestDungeon_3.06.vbs.20261113-132412.bak`): high-score knocker at Bumper2. Left: flipper preload (volume 0), heartbeat, PUP-pack callouts not in table, dead KnockerSolenoid; 24-bit stereo VUKEnter/VUKOut/ShooterLane not converted. Not yet heard on the cabinet |
-| Mass Effect 1.7.vpx | 39 | todo | missing 39; ROM afm_113 |
-| Pinball Magic (Capcom 1995) LW_burger.vpx | 38 | todo | stereo 33, missing 5; ROM pmv112 |
-| Radical (Bally 1990) LW.vpx | 35 | todo | unplaced 35; ROM radcl_l1 |
-| X-Files (Sega 1997) Ejse83 LED Mod (Siggis Mod Table).vpx | 35 | todo | stereo 22, unplaced 7, missing 6; ROM xfiles |
+| Mass Effect 1.7.vpx | 39 | done 2026-11-13 (auto) | mono 0; no sidecar (nothing for the auto rules); review: missing 39. Not yet heard on the cabinet |
+| Pinball Magic (Capcom 1995) LW_burger.vpx | 38 | done 2026-11-13 (auto) | mono 33 (backup `App\backups\Pinball Magic (Capcom 1995) LW_burger.vpx.20261113-140749.bak`); no sidecar (nothing for the auto rules); review: missing 5. Not yet heard on the cabinet |
+| Radical (Bally 1990) LW.vpx | 35 | done 2026-11-13 (auto) | mono 0; new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 34. Not yet heard on the cabinet |
+| X-Files (Sega 1997) Ejse83 LED Mod (Siggis Mod Table).vpx | 35 | done 2026-11-13 (auto) | mono 22 (backup `App\backups\X-Files (Sega 1997) Ejse83 LED Mod (Siggis Mod Table).vpx.20261113-140805.bak`); new CabSound sidecar (auto): 2 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 5, missing 6. Not yet heard on the cabinet |
 | AC-DC LUCI Premium VR (Stern 2013) v1.1.3 LW.vpx | 34 | skipped: has sidecar | stereo 33, unplaced 1; ROM acd_170h; sidecar .vbs; already sound-updated: CabSound fixes in sidecar (2026-11-13) |
-| Bram Stokers Dracula (Williams 1993) VPW 1.0.vpx | 34 | todo | stereo 29, missing 5; ROM drac_l1 |
-| Creature From The Black Lagoon (Bally 1992) LW.vpx | 33 | todo | stereo 27, unplaced 5, missing 1; ROM cftbl_l4 |
-| Nightmare Before Christmas (2024) LW.vpx | 33 | todo | stereo 10, unplaced 3, missing 20 |
+| Bram Stokers Dracula (Williams 1993) VPW 1.0.vpx | 34 | done 2026-11-13 (auto) | mono 29 (backup `App\backups\Bram Stokers Dracula (Williams 1993) VPW 1.0.vpx.20261113-140820.bak`); no sidecar (nothing for the auto rules); review: missing 5. Not yet heard on the cabinet |
+| Creature From The Black Lagoon (Bally 1992) LW.vpx | 33 | done 2026-11-13 (auto) | mono 27 (backup `App\backups\Creature From The Black Lagoon (Bally 1992) LW.vpx.20261113-140827.bak`); no sidecar (nothing for the auto rules); review: unplaced 5, missing 1. Not yet heard on the cabinet |
+| Nightmare Before Christmas (2024) LW.vpx | 33 | done 2026-11-13 (auto) | mono 10 (backup `App\backups\Nightmare Before Christmas (2024) LW.vpx.20261113-140840.bak`); no sidecar (nothing for the auto rules); review: unplaced 3, missing 20. Not yet heard on the cabinet |
 | The Walking Dead LE Premium (Stern 2014) night 1.1.vpx | 33 | skipped: has sidecar | stereo 32, unplaced 1; ROM twd_160h; sidecar .vbs; already sound-updated: CabSound SSF fixes in sidecar (2026-11-13) |
-| Tron Legacy (Stern 2011) LW 2.1.vpx | 32 | todo | stereo 15, stereo-other 3, unplaced 9, missing 5; ROM trn_174h |
-| Goldeneye (Sega 1996) LW.vpx | 30 | todo | stereo 20, unplaced 4, missing 6; ROM gldneye |
+| Tron Legacy (Stern 2011) LW 2.1.vpx | 32 | done 2026-11-13 (auto) | mono 15 (backup `App\backups\Tron Legacy (Stern 2011) LW 2.1.vpx.20261113-140854.bak`); new CabSound sidecar (auto): 2 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 3, unplaced 7, missing 5. Not yet heard on the cabinet |
+| Goldeneye (Sega 1996) LW.vpx | 30 | done 2026-11-13 (auto) | mono 20 (backup `App\backups\Goldeneye (Sega 1996) LW.vpx.20261113-140910.bak`); no sidecar (nothing for the auto rules); review: unplaced 4, missing 6. Not yet heard on the cabinet |
 | Tales from the Crypt (Data East 1993) LW.vpx | 30 | skipped: has sidecar | stereo 20, unplaced 10; ROM tftc_400; sidecar .vbs; already sound-updated: CabSound fixes in sidecar (2026-11-13) |
 | Attack from Mars (Bally 1995) LW 2.02.vpx | 28 | skipped: has sidecar | stereo 13, stereo-other 15; ROM afm_113b; sidecar .vbs; already sound-updated: CabSound fixes in sidecar (2026-11-13) |
-| STAR FOX BATTLE FOR LYLAT v2.vpx | 28 | todo | stereo 21, unplaced 3, missing 4 |
-| BLIZZARDOFOZZ_v1.0.3a.vpx | 27 | todo | stereo 22, unplaced 5 |
-| Rollercoaster Tycoon (Stern 2002) VPW 2.4.vpx | 27 | todo | stereo 6, missing 21; ROM rctycn |
-| World Cup Soccer (Bally 1994) VPW v1.2.vpx | 27 | todo | stereo 19, unplaced 8; ROM wcs_l2 |
+| STAR FOX BATTLE FOR LYLAT v2.vpx | 28 | done 2026-11-13 (auto) | mono 21 (backup `App\backups\STAR FOX BATTLE FOR LYLAT v2.vpx.20261113-140927.bak`); no sidecar (nothing for the auto rules); review: unplaced 3, missing 4. Not yet heard on the cabinet |
+| BLIZZARDOFOZZ_v1.0.3a.vpx | 27 | done 2026-11-13 (auto) | mono 22 (backup `App\backups\BLIZZARDOFOZZ_v1.0.3a.vpx.20261113-140946.bak`); no sidecar (nothing for the auto rules); review: unplaced 5. Not yet heard on the cabinet |
+| Rollercoaster Tycoon (Stern 2002) VPW 2.4.vpx | 27 | done 2026-11-13 (auto) | mono 6 (backup `App\backups\Rollercoaster Tycoon (Stern 2002) VPW 2.4.vpx.20261113-141006.bak`); no sidecar (nothing for the auto rules); review: missing 21. Not yet heard on the cabinet |
+| World Cup Soccer (Bally 1994) VPW v1.2.vpx | 27 | done 2026-11-13 (auto) | mono 19 (backup `App\backups\World Cup Soccer (Bally 1994) VPW v1.2.vpx.20261113-141022.bak`); no sidecar (nothing for the auto rules); review: unplaced 8. Not yet heard on the cabinet |
 | NBA Fastbreak (Bally 1997) LW.vpx | 26 | done 2026-11-13 | mono 10 (backup `App\backups\NBA Fastbreak (Bally 1997) LW.vpx.20261113-132516.bak`); existing sidecar edited (backup `App\backups\NBA Fastbreak (Bally 1997) LW.vbs.20261113-132412.bak`): 13 ball-event sounds at the ball (bumper 3, drain, 5 kicker holes, wire ramp, 3 ramp helpers), now with VolumeDial 0.8. Left: LUT clicks, old ball-ball collision code. Not yet heard on the cabinet; ROM nbaf_31 |
-| Tom and Jerry (Original 2019) LW.vpx | 25 | todo | stereo 18, stereo-other 2, unplaced 4, missing 1; ROM tomjerry |
-| Ice Cold Beer (Taito 1983) Six Pack mod.vpx | 24 | todo | stereo 17, unplaced 7 |
-| Torpedo Alley (Data East 1988) Physics Sound Hybrid MOD 1.1.2.vpx | 23 | todo | stereo 17, unplaced 2, missing 4; ROM torp_e21 |
-| Baywatch (Sega 1995) LW.vpx | 21 | todo | stereo 14, missing 7; ROM baywatch |
-| No Fear (Williams 1995) VPW v1.1.1.vpx | 19 | todo | stereo 14, missing 5; ROM nf_23x |
-| Pirates of the Caribbean Siggis Mod 1.0.vpx | 19 | todo | stereo 16, unplaced 3; ROM potc_600as |
-| Twilight Zone (Bally 1993) VPW Edition v1.0.vpx | 19 | todo | stereo 18, unplaced 1; ROM tz_94ch |
-| Crystal Palace Hotel (Original 2026) V1.1.vpx | 18 | todo | stereo 9, unplaced 9 |
-| Nudge Test and Calibration.vpx | 18 | todo | no front/rear, stereo 2, unplaced 10, missing 5 |
-| Starship Troopers (Sega 1997) VPW Mod v2.0.vpx | 18 | todo | stereo 11, unplaced 1, missing 6; ROM startrp2 |
-| Terminator 2 (Williams 1991) LW.vpx | 18 | todo | stereo 18; ROM t2_l8 |
-| Jurassic Park (Data East 1993) VPW 1.0.vpx | 17 | todo | stereo 16, unplaced 1; ROM jupk_600 |
-| Scared Stiff (Bally 1996) VPW v1.1.vpx | 17 | todo | stereo 7, missing 10; ROM SS_15 |
-| Swords of Fury (Williams 1988) LW.vpx | 17 | todo | stereo 13, missing 4; ROM swrds_l2 |
-| Transformers Pro (Stern 2011) v.2.4.vpx | 16 | todo | stereo 13, missing 3; ROM tf_180 |
-| World Poker Tour (Stern 2006) v.2.4.1.vpx | 16 | todo | stereo 16; ROM wpt_140a |
-| Futurama (Original 2024) v1.2.2.vpx | 15 | todo | stereo 15 |
-| Last Action Hero (Data East 1993) VPW 2.0.vpx | 15 | todo | stereo 11, unplaced 1, missing 3; ROM lah_113 |
-| Godzilla (Sega 1998) VPW 1.3.vpx | 14 | todo | stereo 11, missing 3; ROM godzilla |
-| Simpsons Pinball Party, The (Stern 2003) LW.vpx | 14 | todo | stereo 13, unplaced 1; ROM simpprty |
+| Tom and Jerry (Original 2019) LW.vpx | 25 | done 2026-11-13 (auto) | mono 18 (backup `App\backups\Tom and Jerry (Original 2019) LW.vpx.20261113-141035.bak`); new CabSound sidecar (auto): 2 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 2, unplaced 2, missing 1. Not yet heard on the cabinet |
+| Ice Cold Beer (Taito 1983) Six Pack mod.vpx | 24 | done 2026-11-13 (auto) | mono 17 (backup `App\backups\Ice Cold Beer (Taito 1983) Six Pack mod.vpx.20261113-141042.bak`); no sidecar (nothing for the auto rules); review: unplaced 7. Not yet heard on the cabinet |
+| Torpedo Alley (Data East 1988) Physics Sound Hybrid MOD 1.1.2.vpx | 23 | done 2026-11-13 (auto) | mono 17 (backup `App\backups\Torpedo Alley (Data East 1988) Physics Sound Hybrid MOD 1.1.2.vpx.20261113-141051.bak`); no sidecar (nothing for the auto rules); review: unplaced 2, missing 4. Not yet heard on the cabinet |
+| Baywatch (Sega 1995) LW.vpx | 21 | done 2026-11-13 (auto) | mono 14 (backup `App\backups\Baywatch (Sega 1995) LW.vpx.20261113-141103.bak`); no sidecar (nothing for the auto rules); review: missing 7. Not yet heard on the cabinet |
+| No Fear (Williams 1995) VPW v1.1.1.vpx | 19 | done 2026-11-13 (auto) | mono 14 (backup `App\backups\No Fear (Williams 1995) VPW v1.1.1.vpx.20261113-141116.bak`); no sidecar (nothing for the auto rules); review: missing 5. Not yet heard on the cabinet |
+| Pirates of the Caribbean Siggis Mod 1.0.vpx | 19 | done 2026-11-13 (auto) | mono 16 (backup `App\backups\Pirates of the Caribbean Siggis Mod 1.0.vpx.20261113-141123.bak`); new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 2. Not yet heard on the cabinet |
+| Twilight Zone (Bally 1993) VPW Edition v1.0.vpx | 19 | done 2026-11-13 (auto) | mono 18 (backup `App\backups\Twilight Zone (Bally 1993) VPW Edition v1.0.vpx.20261113-141136.bak`); no sidecar (nothing for the auto rules); review: unplaced 1. Not yet heard on the cabinet |
+| Crystal Palace Hotel (Original 2026) V1.1.vpx | 18 | done 2026-11-13 (auto) | mono 9 (backup `App\backups\Crystal Palace Hotel (Original 2026) V1.1.vpx.20261113-141151.bak`); new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: unplaced 8. Not yet heard on the cabinet |
+| Nudge Test and Calibration.vpx | 18 | done 2026-11-13 (auto) | mono 2 (backup `App\backups\Nudge Test and Calibration.vpx.20261113-141159.bak`); no sidecar (no placing PlaySoundAt in the script); review: NO FRONT-REAR, unplaced 10, missing 5. Not yet heard on the cabinet |
+| Starship Troopers (Sega 1997) VPW Mod v2.0.vpx | 18 | done 2026-11-13 (auto) | mono 11 (backup `App\backups\Starship Troopers (Sega 1997) VPW Mod v2.0.vpx.20261113-141207.bak`); no sidecar (nothing for the auto rules); review: unplaced 1, missing 6. Not yet heard on the cabinet |
+| Terminator 2 (Williams 1991) LW.vpx | 18 | done 2026-11-13 (auto) | mono 18 (backup `App\backups\Terminator 2 (Williams 1991) LW.vpx.20261113-141220.bak`); no sidecar (nothing for the auto rules); review: nothing left. Not yet heard on the cabinet |
+| Jurassic Park (Data East 1993) VPW 1.0.vpx | 17 | done 2026-11-13 (auto) | mono 16 (backup `App\backups\Jurassic Park (Data East 1993) VPW 1.0.vpx.20261113-141235.bak`); no sidecar (nothing for the auto rules); review: unplaced 1. Not yet heard on the cabinet |
+| Scared Stiff (Bally 1996) VPW v1.1.vpx | 17 | done 2026-11-13 (auto) | mono 7 (backup `App\backups\Scared Stiff (Bally 1996) VPW v1.1.vpx.20261113-141252.bak`); no sidecar (nothing for the auto rules); review: missing 10. Not yet heard on the cabinet |
+| Swords of Fury (Williams 1988) LW.vpx | 17 | done 2026-11-13 (auto) | mono 13 (backup `App\backups\Swords of Fury (Williams 1988) LW.vpx.20261113-141304.bak`); no sidecar (nothing for the auto rules); review: missing 4. Not yet heard on the cabinet |
+| Transformers Pro (Stern 2011) v.2.4.vpx | 16 | done 2026-11-13 (auto) | mono 13 (backup `App\backups\Transformers Pro (Stern 2011) v.2.4.vpx.20261113-141318.bak`); no sidecar (nothing for the auto rules); review: missing 3. Not yet heard on the cabinet |
+| World Poker Tour (Stern 2006) v.2.4.1.vpx | 16 | done 2026-11-13 (auto) | mono 16 (backup `App\backups\World Poker Tour (Stern 2006) v.2.4.1.vpx.20261113-141333.bak`); no sidecar (nothing for the auto rules); review: nothing left. Not yet heard on the cabinet |
+| Futurama (Original 2024) v1.2.2.vpx | 15 | done 2026-11-13 (auto) | mono 15 (backup `App\backups\Futurama (Original 2024) v1.2.2.vpx.20261113-141346.bak`); no sidecar (nothing for the auto rules); review: nothing left. Not yet heard on the cabinet |
+| Last Action Hero (Data East 1993) VPW 2.0.vpx | 15 | done 2026-11-13 (auto) | mono 11 (backup `App\backups\Last Action Hero (Data East 1993) VPW 2.0.vpx.20261113-141406.bak`); no sidecar (nothing for the auto rules); review: unplaced 1, missing 3. Not yet heard on the cabinet |
+| Godzilla (Sega 1998) VPW 1.3.vpx | 14 | done 2026-11-13 (auto) | mono 11 (backup `App\backups\Godzilla (Sega 1998) VPW 1.3.vpx.20261113-141421.bak`); no sidecar (nothing for the auto rules); review: missing 3. Not yet heard on the cabinet |
+| Simpsons Pinball Party, The (Stern 2003) LW.vpx | 14 | done 2026-11-13 (auto) | mono 13 (backup `App\backups\Simpsons Pinball Party, The (Stern 2003) LW.vpx.20261113-141434.bak`); no sidecar (nothing for the auto rules); review: unplaced 1. Not yet heard on the cabinet |
 | America's Most Haunted (Spooky Pinball 2014) HD LW.vpx | 13 | skipped: has sidecar | stereo 1, stereo-other 4, loud-roll 8; sidecar .vbs; already sound-updated: CabSound/SSF fixes in sidecar (2026-11-13) |
-| Dr. Dude (Bally 1990) LW.vpx | 13 | todo | stereo 13; ROM dd_l2 |
+| Dr. Dude (Bally 1990) LW.vpx | 13 | done 2026-11-13 (auto) | mono 13 (backup `App\backups\Dr. Dude (Bally 1990) LW.vpx.20261113-141446.bak`); no sidecar (nothing for the auto rules); review: nothing left. Not yet heard on the cabinet |
 | Ghostbusters (Stern 2016) LW.vpx | 13 | done 2026-11-13 | mono 10 (backup `App\backups\Ghostbusters (Stern 2016) LW.vpx.20261113-132526.bak`); sidecar not changed. Left: VR coin-door manual clicks. Not yet heard on the cabinet |
 | Cactus Canyon (Bally 1998) LW.vpx | 12 | skipped: has sidecar | stereo 12; ROM cc_13; sidecar .vbs; already sound-updated: SSF fixes in sidecar (2026-11-12) |
-| Mission Impossible LE (Original 2022) Marty02 v2.6 SorbeppeMOD 1.0.vpx | 11 | todo | stereo-other 1, unplaced 5, missing 4, loud-roll 1 |
-| Metallica Premium Monsters (Stern 2013) VPW 2.0.2.vpx | 9 | todo | stereo 9; ROM mtl_180hc |
-| Ripley's Believe It or Not! (Stern 2004) LW.vpx | 8 | todo | stereo 8; ROM ripleys |
-| Theatre of Magic (Bally 1995) LW.vpx | 8 | todo | stereo 4, unplaced 4; ROM tom_14hb |
-| Hook (Data East 1992) LW.vpx | 7 | todo | stereo 2, missing 5; ROM Hook_501 |
-| Lord of the Rings (Stern 2003) VPW 1.6.vpx | 5 | todo | stereo 5; ROM lotr |
-| No Good Gofers (Williams 1997) LW.vpx | 5 | todo | missing 5; ROM ngg_13 |
-| Rocky Legends.vpx | 5 | todo | unplaced 1, missing 4 |
+| Mission Impossible LE (Original 2022) Marty02 v2.6 SorbeppeMOD 1.0.vpx | 11 | done 2026-11-13 (auto) | mono 0; new CabSound sidecar (auto): 4 ball-event sounds at the ball, 0 hit-volume fixes; review: stereo-other 1, unplaced 1, missing 4, loud-roll 1. Not yet heard on the cabinet |
+| Metallica Premium Monsters (Stern 2013) VPW 2.0.2.vpx | 9 | done 2026-11-13 (auto) | mono 9 (backup `App\backups\Metallica Premium Monsters (Stern 2013) VPW 2.0.2.vpx.20261113-141506.bak`); no sidecar (nothing for the auto rules); review: nothing left. Not yet heard on the cabinet |
+| Ripley's Believe It or Not! (Stern 2004) LW.vpx | 8 | done 2026-11-13 (auto) | mono 8 (backup `App\backups\Ripley's Believe It or Not! (Stern 2004) LW.vpx.20261113-141519.bak`); script not readable, no sidecar |
+| Theatre of Magic (Bally 1995) LW.vpx | 8 | done 2026-11-13 (auto) | mono 4 (backup `App\backups\Theatre of Magic (Bally 1995) LW.vpx.20261113-141530.bak`); no sidecar (no placing PlaySoundAt in the script); review: unplaced 4. Not yet heard on the cabinet |
+| Hook (Data East 1992) LW.vpx | 7 | done 2026-11-13 (auto) | mono 2 (backup `App\backups\Hook (Data East 1992) LW.vpx.20261113-141541.bak`); new CabSound sidecar (auto): 1 ball-event sounds at the ball, 0 hit-volume fixes; review: missing 5. Not yet heard on the cabinet |
+| Lord of the Rings (Stern 2003) VPW 1.6.vpx | 5 | done 2026-11-13 (auto) | mono 5 (backup `App\backups\Lord of the Rings (Stern 2003) VPW 1.6.vpx.20261113-141555.bak`); no sidecar (nothing for the auto rules); review: nothing left. Not yet heard on the cabinet |
+| No Good Gofers (Williams 1997) LW.vpx | 5 | done 2026-11-13 (auto) | mono 0; no sidecar (nothing for the auto rules); review: missing 5. Not yet heard on the cabinet |
+| Rocky Legends.vpx | 5 | done 2026-11-13 (auto) | mono 0; no sidecar (nothing for the auto rules); review: unplaced 1, missing 4. Not yet heard on the cabinet |
 | Apollo 13 (Sega 1995) LW.vpx | 4 | skipped: has sidecar | stereo 3, unplaced 1; ROM apollo13; sidecar .vbs; changed before: backups 2026-11-13; already sound-updated: CabSound fixes in sidecar + mono backup (2026-11-13) |
-| Dark Chaos (apophis 2025) 2.0.vpx | 3 | todo | missing 3 |
-| Fish Tales (Williams 1992) VPW 1.1.vpx | 3 | todo | stereo 1, unplaced 2; ROM ft_l5 |
+| Dark Chaos (apophis 2025) 2.0.vpx | 3 | done 2026-11-13 (auto) | mono 0; no sidecar (nothing for the auto rules); review: missing 3. Not yet heard on the cabinet |
+| Fish Tales (Williams 1992) VPW 1.1.vpx | 3 | done 2026-11-13 (auto) | mono 1 (backup `App\backups\Fish Tales (Williams 1992) VPW 1.1.vpx.20261113-141631.bak`); no sidecar (nothing for the auto rules); review: unplaced 2. Not yet heard on the cabinet |
 | Batman66_1.1.0.vpx | 2 | done 2026-11-13 | mono 18 + sidecar (hit volume, bumpers, kickers placed, missing sounds, knocker, roll x3); left on purpose: VR bats, coin. Not yet heard on the cabinet; sidecar .vbs; changed before: CabSound sidecar; backups 2026-11-13 |
-| Centaur (Bally 1981) v2.1.1.vpx | 2 | todo | stereo 1, missing 1; ROM Centaur |
-| Tales of the Arabian Nights (Williams 1996) LW.vpx | 1 | todo | missing 1; ROM totan_14 |
+| Centaur (Bally 1981) v2.1.1.vpx | 2 | done 2026-11-13 (auto) | mono 1 (backup `App\backups\Centaur (Bally 1981) v2.1.1.vpx.20261113-141648.bak`); no sidecar (nothing for the auto rules); review: missing 1. Not yet heard on the cabinet |
+| Tales of the Arabian Nights (Williams 1996) LW.vpx | 1 | done 2026-11-13 (auto) | mono 0; no sidecar (nothing for the auto rules); review: missing 1. Not yet heard on the cabinet |
 | Batman - The Dark Knight (Stern 2008) LW.vpx | 0 | skipped: has sidecar | ok; ROM bdk_294; sidecar .vbs; changed before: backups 2026-11-13; already sound-updated: CabSound sidecar + mono backup (2026-11-13) |
 | JP's VPX7 Rev3 Elasticity_Test.vpx | 0 | nothing to do | ok |
 | Screen Size Calibration.vpx | 0 | nothing to do | ok |

@@ -22,7 +22,9 @@ Fixes the sound of VPX tables for this SSF cabinet, one table per approval. Tool
      First lines: `' CabSound sidecar <date>: ...` listing the changes. Keep the file's line endings (CRLF).
      This gawk needs `\\\\1` for a gensub backreference (test first).
    - Compile check: copy, insert `Err.Raise 999` after `Option Explicit`, `cscript //nologo <copy>`; must print
-     "compiled OK" (no `//B`, or errors are hidden).
+     "compiled OK" (no `//B`, or errors are hidden). `Option Explicit` may be indented or start with a stray CR: match
+     `^[ \t\r]*Option Explicit`. A *runtime* error also proves it compiled (VBScript compiles the whole file first);
+     only a "compilation error" means the sidecar is broken.
    - Run `table-check.bat check` again: only the findings you chose to keep may remain.
 5. **Log**: set status `done <date>` (or `skipped: reason`), what changed, backup paths, "not yet heard on the cabinet".
    Then offer the next table.
