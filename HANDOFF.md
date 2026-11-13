@@ -4,15 +4,20 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 
 ## Start here (session of 2026-11-12, second part, stopped at this point)
 - Branch `step-f/menu`. **Calibration wizard + exciter limit check: BUILT, committed, PUBLISHED 2026-11-12 12:24, nothing seen or
-  heard on the cabinet.** Then the menu "Save / reset" page (below). 696 tests, App and Probe build with 0 warnings. Working tree: only the unused
-  `System.Speech` line in `CabSound.Platform.csproj` is uncommitted (kept for the in-app voice check; leave it).
+  heard on the cabinet.** Then the menu "Save / reset" page (below), then the speaker check (next section). 758 tests.
+  Working tree clean at the 16:09 publish (the `System.Speech` line is committed; the speaker check uses it).
 - **Published 2026-11-12 12:24** (owner's OK): wizard, exciter limit check, menu "Save / reset" page, enhancements check.
   Backups `App\backups\*.20261112-122410.bak` (exe, json, CabSound.txt). CabSound was force-closed with JAWS open in
   VPX; the new build started, found the table, and wrote the same CabSound.txt.
 - **Next action: the owner's cabinet checks below.** Not done: a fresh-context code review (only the author's own
   read; see "Calibration wizard" below).
 
-## Speaker check ("in-app voice check"): BUILT 2026-11-12 evening, NOT published, never seen or heard
+## Speaker check ("in-app voice check"): BUILT 2026-11-12, PUBLISHED 16:09, never seen or heard
+- **Published 2026-11-12 16:09** (owner's OK; no table running; CabSound ignored the normal close and was
+  force-closed). 758 tests passed before the publish. Backups `App\backups\*.20261112-160943.bak` (exe, json,
+  CabSound.txt). New build started clean (Equalizer APO: Active, "Table: System"); `CabSound.txt` unchanged, jack
+  swap still OFF. **Next action: the owner's six cabinet checks below.**
+
 Spec `docs/superpowers/specs/2026-11-12-speaker-check-design.md`, plan `docs/superpowers/plans/2026-11-12-speaker-check.md`
 (owner approved both in chat; built in the session, one commit per task). 758 tests, App + Probe build 0 warnings.
 - **New for the owner:** Sound tab → **"Check the speakers…"** with the last result under it. Three steps: Prepare
