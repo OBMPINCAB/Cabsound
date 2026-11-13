@@ -1,5 +1,5 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using CabSound.Core;
@@ -8,10 +8,11 @@ using CabSound.Platform;
 namespace CabSound.App;
 
 /// <summary>
-/// "Check the speakers": a thin shell over <see cref="SpeakerCheck"/>. The same test sound plays on one
-/// speaker at a time, in a random order; the owner clicks where he heard it. The result explains what is
-/// crossed and can switch the jack swap when front and rear are exchanged (then the check runs again).
-/// A finished run is logged and its verdict saved; closing saves nothing else.
+/// "Check the speakers": a thin shell over <see cref="SpeakerCheck"/>. The test sound plays on one named
+/// speaker at a time until the owner presses Next; he marks it right place, wrong place (and where) or not
+/// heard. The result explains what is crossed and can switch the jack swap when front and rear are
+/// exchanged (then the check runs again). A finished run is logged and its verdict saved; closing saves
+/// nothing else.
 /// </summary>
 public sealed class SpeakerCheckWindow : Window
 {
@@ -21,7 +22,14 @@ public sealed class SpeakerCheckWindow : Window
     private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
     private readonly TextBlock _verdict = new() { FontSize = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
     private readonly TextBlock _lines = new() { Opacity = 0.8, Margin = new Thickness(0, 0, 0, 12) };
+    private readonly TextBlock _now = new() { FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) };
+    private readonly StackPanel _marks = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+    private readonly RadioButton _right = Mark("Right place");
+    private readonly RadioButton _wrong = Mark("Wrong place");
+    private readonly RadioButton _notHeard = Mark("Not heard");
+    private readonly TextBlock _where = new() { Text = "Where did you hear it?", Margin = new Thickness(0, 0, 0, 8) };
     private readonly Grid _places = new() { Margin = new Thickness(0, 0, 0, 12) };
+    private readonly Dictionary<Speaker, Button> _placeButtons = [];
     private readonly StackPanel _listenRow = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
     private readonly TextBlock _count = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly Button _back = new() { Content = "Back", Width = 90, Margin = new Thickness(0, 0, 8, 0) };
@@ -42,25 +50,30 @@ public sealed class SpeakerCheckWindow : Window
     public SpeakerCheckWindow(CalibrationSession session, EngineState state)
     {
         _session = session;
-        _check = new SpeakerCheck(state.Calibration, Shuffled());
+        _check = new SpeakerCheck(state.Calibration);
         _swapped = state.Sound.JacksSwapped;
         Title = "CabSound: check the speakers";
         Width = 640;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
+        _right.Click += (_, _) => { _check.MarkRight(); Refresh(); };
+        _wrong.Click += (_, _) => { _check.MarkWrong(); Refresh(); };
+        _notHeard.Click += (_, _) => { _check.MarkNotHeard(); Refresh(); };
+        foreach (var mark in new[] { _right, _wrong, _notHeard }) _marks.Children.Add(mark);
+
         BuildPlaces();
         var playAgain = new Button { Content = "Play again", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 0, 12, 0) };
-        playAgain.Click += (_, _) => Play(force: true);
-        var notHeard = new Button { Content = "Not heard", Padding = new Thickness(12, 0, 12, 0) };
-        notHeard.Click += (_, _) => { _check.Heard(null); Refresh(); };
-        foreach (var e in new UIElement[] { playAgain, notHeard, _count }) _listenRow.Children.Add(e);
+        playAgain.Click += (_, _) => { _check.Play(); Play(force: true); };
+        var stop = new Button { Content = "Stop", Padding = new Thickness(12, 0, 12, 0) };
+        stop.Click += (_, _) => { _check.Stop(); Refresh(); };
+        foreach (var e in new UIElement[] { playAgain, stop, _count }) _listenRow.Children.Add(e);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         foreach (var b in new[] { _back, _next, _fix, _switchBack, _again, _close }) buttons.Children.Add(b);
 
         var panel = new StackPanel { Margin = new Thickness(16) };
-        foreach (var e in new UIElement[] { _title, _text, _verdict, _lines, _places, _listenRow, new VolumeRow(session), buttons }) panel.Children.Add(e);
+        foreach (var e in new UIElement[] { _title, _text, _verdict, _lines, _now, _marks, _where, _places, _listenRow, new VolumeRow(session), buttons }) panel.Children.Add(e);
         Content = panel;
 
         _back.Click += (_, _) => { _check.Back(); Refresh(); };
@@ -80,23 +93,25 @@ public sealed class SpeakerCheckWindow : Window
         base.OnClosed(e);
     }
 
-    /// <summary>The cabinet from above: backbox at the top, the player at the bottom.</summary>
+    private static RadioButton Mark(string text) => new() { Content = text, GroupName = "mark", Margin = new Thickness(0, 0, 24, 0) };
+
+    /// <summary>The cabinet from above: backbox at the top, the player at the bottom. Shown for "Wrong place".</summary>
     private void BuildPlaces()
     {
         foreach (var width in new[] { 150, 150 }) _places.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
         _places.ColumnDefinitions.Add(new ColumnDefinition());
-        var rows = new (Speaker Left, Speaker Right, string Note)[]
+        var rows = new (Speaker Left, Speaker Right)[]
         {
-            (Speaker.BackboxLeft, Speaker.BackboxRight, ""),
-            (Speaker.RearLeft, Speaker.RearRight, "(near the backbox)"),
-            (Speaker.FrontLeft, Speaker.FrontRight, "(near you)"),
+            (Speaker.BackboxLeft, Speaker.BackboxRight),
+            (Speaker.RearLeft, Speaker.RearRight),
+            (Speaker.FrontLeft, Speaker.FrontRight),
         };
         for (var r = 0; r < rows.Length; r++)
         {
             _places.RowDefinitions.Add(new RowDefinition());
             Place(rows[r].Left, r, 0);
             Place(rows[r].Right, r, 1);
-            var note = new TextBlock { Text = rows[r].Note, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            var note = new TextBlock { Text = Note(rows[r].Left), Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
             Grid.SetRow(note, r);
             Grid.SetColumn(note, 2);
             _places.Children.Add(note);
@@ -106,22 +121,24 @@ public sealed class SpeakerCheckWindow : Window
     private void Place(Speaker speaker, int row, int column)
     {
         var button = new Button { Content = Speakers.Name(speaker), Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(0, 10, 0, 10), HorizontalAlignment = HorizontalAlignment.Stretch };
-        button.Click += (_, _) => { _check.Heard(speaker); Refresh(); };
+        button.Click += (_, _) => { _check.HeardAt(speaker); Refresh(); };
         Grid.SetRow(button, row);
         Grid.SetColumn(button, column);
         _places.Children.Add(button);
+        _placeButtons[speaker] = button;
     }
 
-    private static Speaker[] Shuffled()
+    /// <summary>Which end of the playfield an exciter is at; empty for the backbox.</summary>
+    private static string Note(Speaker speaker) => speaker switch
     {
-        var order = Speakers.All.ToArray();
-        Random.Shared.Shuffle(order);
-        return order;
-    }
+        Speaker.FrontLeft or Speaker.FrontRight => "(near you)",
+        Speaker.RearLeft or Speaker.RearRight => "(near the backbox)",
+        _ => "",
+    };
 
     private void RunAgain()
     {
-        _check.Again(Shuffled());
+        _check.Again();
         _reported = false;
         Refresh();
     }
@@ -152,25 +169,44 @@ public sealed class SpeakerCheckWindow : Window
         var verdict = _check.Verdict;
         if (verdict is not null && !_reported) Report(verdict);
 
-        _title.Text = prepare ? "Step 1 of 3: Prepare" : listen ? "Step 2 of 3: Where do you hear it?" : "Step 3 of 3: Result";
+        _title.Text = prepare ? "Step 1 of 3: Prepare" : listen ? "Step 2 of 3: Listen to each speaker" : "Step 3 of 3: Result";
         _text.Text = prepare
             ? "Stand at the playing position. Popper may stay open, but keep it quiet.\n\n"
               + "The test sound (three clacks and a word) now plays on both backbox speakers. "
               + "Set the volume below so it is clear, then press Next."
             : listen
-                ? "The same sound plays on one speaker. Click the place where you hear it. It repeats until you answer."
+                ? "This speaker plays until you press Next. Mark what you hear. "
+                  + "Judge the place by the clacks; the word can be heard all over the cabinet."
                 : verdict!.Advice + (_switchedHere && verdict.Kind == VerdictKind.AllCorrect
                     ? "\n\nThe jack swap setting was switched and stays that way." : "");
         _verdict.Text = verdict is null ? "" : char.ToUpperInvariant(verdict.Summary[0]) + verdict.Summary[1..] + ".";
         _lines.Text = verdict is null ? "" : string.Join("\n", verdict.Lines);
-        _count.Text = listen ? $"Speaker {_check.Number} of {Speakers.All.Count}" : "";
+
+        if (listen)
+        {
+            _now.Text = $"Now playing: {Speakers.Name(_check.Current)} {Note(_check.Current)}".TrimEnd()
+                        + (_check.Stopped ? "  (stopped)" : "");
+            _count.Text = $"Speaker {_check.Number} of {Speakers.All.Count}";
+            _right.IsChecked = _check.Mark == SpeakerMark.Right;
+            _wrong.IsChecked = _check.Mark == SpeakerMark.Wrong;
+            _notHeard.IsChecked = _check.Mark == SpeakerMark.NotHeard;
+            foreach (var (speaker, button) in _placeButtons)
+            {
+                button.IsEnabled = speaker != _check.Current;
+                button.FontWeight = speaker == _check.WrongPlace ? FontWeights.Bold : FontWeights.Normal;
+            }
+        }
 
         Show(_verdict, result);
         Show(_lines, result);
-        Show(_places, listen);
+        Show(_now, listen);
+        Show(_marks, listen);
+        Show(_where, listen && _check.Mark == SpeakerMark.Wrong);
+        Show(_places, listen && _check.Mark == SpeakerMark.Wrong);
         Show(_listenRow, listen);
         Show(_back, listen);
-        Show(_next, prepare);
+        Show(_next, prepare || listen);
+        _next.IsEnabled = _check.CanGoNext;
         Show(_fix, result && !_switchedHere && verdict!.Kind == VerdictKind.FrontRearExchanged);
         Show(_switchBack, result && _switchedHere && verdict!.Kind != VerdictKind.AllCorrect);
         Show(_again, result);
@@ -189,7 +225,10 @@ public sealed class SpeakerCheckWindow : Window
         _session.SaveSpeakerCheck(verdict.Summary);
     }
 
-    /// <summary>Starts the sound for the step (silence on the result). The same step again only restarts it when forced.</summary>
+    /// <summary>
+    /// Starts the sound for the step (silence on the result and after Stop). The same step again only
+    /// restarts it when forced.
+    /// </summary>
     private void Play(bool force)
     {
         var channels = _check.PlayingOn;
