@@ -31,9 +31,9 @@ for where the last session stopped.
   windows made turnable (Rotate, own bar), built 2026-11-12 evening, published 20:13 (HANDOFF.md). Next: the owner's cabinet checks; then the troubleshooting screen spec; step G after that.
 
 ## Cabinet facts (verified)
-- **Owner's choice 2026-11-12 (supersedes every "`Sound3D = 5`" line below): VPX `Sound3D = 4`**, "7.1 surround
-  (front is rear, back is side, backbox is front)". Owner: it sounds the best. Do NOT set it back to 5 and do not
-  treat 4 as a fault. Jack swap stays OFF.
+- **Owner's choice, latest 2026-11-12 (supersedes the earlier same-day choice of 4): VPX `Sound3D = 5`**
+  ("7.1 Surround Sound Feedback (enhanced)"). Earlier on 2026-11-12 the owner had picked 4 ("front is rear") because
+  it sounded best; they then asked for 5 again. Do not change it without asking. Jack swap stays OFF.
 - PC: C:\vPinball (VisualPinball, PinUPSystem, FuturePinball). VPX settings:
   %APPDATA%\VPinballX\VPinballX.ini. Popper DB: C:\vPinball\PinUPSystem\PUPDatabase.db.
 - PinVol: C:\Users\PINBALL\Desktop\PinVol-20251008 (171 table rows; most at BG -10 / +10 / +10).
