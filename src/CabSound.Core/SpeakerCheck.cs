@@ -2,21 +2,22 @@ namespace CabSound.Core;
 
 public enum SpeakerStep { Prepare, Listen, Result }
 
+/// <summary>What the owner said about the speaker that is playing.</summary>
+public enum SpeakerMark { None, Right, Wrong, NotHeard }
+
 /// <summary>
-/// The speaker check's steps: the test sound plays on one speaker at a time, in the given order, and the
-/// owner says where he heard it (or "not heard"). After the sixth answer the verdict is ready
-/// (<see cref="SpeakerVerdict"/>). The order comes from outside (random in the app) so the place can't be
-/// guessed. The groups play at their calibrated balance. No Windows code, no timers.
+/// The speaker check's steps: the test sound plays on one named speaker at a time, in a fixed order
+/// (<see cref="Speakers.All"/>), until the owner moves on. He marks it right place, wrong place (and then
+/// where he heard it) or not heard; nothing moves by itself. After the sixth the verdict is ready
+/// (<see cref="SpeakerVerdict"/>). The groups play at their calibrated balance. No Windows code, no timers.
 /// </summary>
 public sealed class SpeakerCheck
 {
-    private readonly Dictionary<Speaker, Speaker?> _heard = [];
-    private IReadOnlyList<Speaker> _order;
+    private readonly Dictionary<Speaker, (SpeakerMark Mark, Speaker? Place)> _answers = [];
     private int _index;
 
-    public SpeakerCheck(GroupLevels calibration, IReadOnlyList<Speaker> order)
+    public SpeakerCheck(GroupLevels calibration)
     {
-        _order = Checked(order);
         var highest = Math.Max(calibration.Backglass, Math.Max(calibration.Rear, calibration.Front));
         Trial = new GroupLevels(calibration.Backglass - highest, calibration.Rear - highest, calibration.Front - highest, 0);
     }
@@ -27,62 +28,97 @@ public sealed class SpeakerCheck
     public int Number => _index + 1;
 
     /// <summary>The speaker playing; valid while listening.</summary>
-    public Speaker Current => _order[_index];
+    public Speaker Current => Speakers.All[_index];
 
     /// <summary>The calibration with its highest group at 0: what a table at 0 / 0 / 0 gets, before the headroom.</summary>
     public GroupLevels Trial { get; }
+
+    /// <summary>The mark of the speaker playing; None outside the Listen step.</summary>
+    public SpeakerMark Mark => Step == SpeakerStep.Listen ? Answer.Mark : SpeakerMark.None;
+
+    /// <summary>Where the speaker playing was heard instead; null unless it is marked wrong and a place was picked.</summary>
+    public Speaker? WrongPlace => Mark == SpeakerMark.Wrong ? Answer.Place : null;
+
+    /// <summary>Next does something: always on Prepare; while listening only with a complete answer.</summary>
+    public bool CanGoNext => Step switch
+    {
+        SpeakerStep.Prepare => true,
+        SpeakerStep.Listen => Mark is SpeakerMark.Right or SpeakerMark.NotHeard || WrongPlace is not null,
+        _ => false,
+    };
+
+    /// <summary>Stop was pressed on this speaker (silence until Play or another speaker).</summary>
+    public bool Stopped { get; private set; }
 
     /// <summary>The card channels that sound now: both backbox speakers to set the volume, then one speaker; null = silence.</summary>
     public int[]? PlayingOn => Step switch
     {
         SpeakerStep.Prepare => [Speakers.Channel(Speaker.BackboxLeft), Speakers.Channel(Speaker.BackboxRight)],
-        SpeakerStep.Listen => [Speakers.Channel(Current)],
+        SpeakerStep.Listen when !Stopped => [Speakers.Channel(Current)],
         _ => null,
     };
 
     /// <summary>Non-null on Result only.</summary>
-    public SpeakerVerdict? Verdict => Step == SpeakerStep.Result ? SpeakerVerdict.From(_heard) : null;
+    public SpeakerVerdict? Verdict => Step == SpeakerStep.Result
+        ? SpeakerVerdict.From(Speakers.All.ToDictionary(s => s, s => _answers[s].Mark == SpeakerMark.Right ? s : _answers[s].Place))
+        : null;
 
-    /// <summary>Prepare → the first speaker. Does nothing in the other steps.</summary>
+    public void MarkRight() => Set(SpeakerMark.Right, null);
+
+    public void MarkNotHeard() => Set(SpeakerMark.NotHeard, null);
+
+    /// <summary>Wrong place; a place already picked for this speaker is kept.</summary>
+    public void MarkWrong() => Set(SpeakerMark.Wrong, WrongPlace);
+
+    /// <summary>Wrong place, and where it was heard. The speaker's own place is not an answer here.</summary>
+    public void HeardAt(Speaker place)
+    {
+        if (Step == SpeakerStep.Listen && place != Current) Set(SpeakerMark.Wrong, place);
+    }
+
+    public void Stop()
+    {
+        if (Step == SpeakerStep.Listen) Stopped = true;
+    }
+
+    public void Play() => Stopped = false;
+
+    /// <summary>Prepare → the first speaker (marks kept). Listening → the next speaker or the result, once the answer is complete.</summary>
     public void Next()
     {
-        if (Step == SpeakerStep.Prepare) StartRun();
+        if (!CanGoNext) return;
+        if (Step == SpeakerStep.Prepare) Go(SpeakerStep.Listen, 0);
+        else if (_index < Speakers.All.Count - 1) Go(SpeakerStep.Listen, _index + 1);
+        else Go(SpeakerStep.Result, _index);
     }
 
-    /// <summary>Where the playing speaker was heard (null = not heard); then the next one, or the result.</summary>
-    public void Heard(Speaker? place)
-    {
-        if (Step != SpeakerStep.Listen) return;
-        _heard[Current] = place;
-        if (_index < _order.Count - 1) _index++;
-        else Step = SpeakerStep.Result;
-    }
-
-    /// <summary>The previous speaker again (its answer is asked anew); at the first speaker, back to Prepare.</summary>
+    /// <summary>The previous speaker with its mark; at the first speaker, back to Prepare.</summary>
     public void Back()
     {
         if (Step != SpeakerStep.Listen) return;
-        if (_index == 0) Step = SpeakerStep.Prepare;
-        else _heard.Remove(_order[--_index]);
+        if (_index == 0) Go(SpeakerStep.Prepare, 0);
+        else Go(SpeakerStep.Listen, _index - 1);
     }
 
-    /// <summary>From the result: a new run in a new order.</summary>
-    public void Again(IReadOnlyList<Speaker> order)
+    /// <summary>From the result: a new run, all marks gone.</summary>
+    public void Again()
     {
         if (Step != SpeakerStep.Result) return;
-        _order = Checked(order);
-        StartRun();
+        _answers.Clear();
+        Go(SpeakerStep.Listen, 0);
     }
 
-    private void StartRun()
+    private (SpeakerMark Mark, Speaker? Place) Answer => _answers.GetValueOrDefault(Current);
+
+    private void Set(SpeakerMark mark, Speaker? place)
     {
-        _heard.Clear();
-        _index = 0;
-        Step = SpeakerStep.Listen;
+        if (Step == SpeakerStep.Listen) _answers[Current] = (mark, place);
     }
 
-    private static IReadOnlyList<Speaker> Checked(IReadOnlyList<Speaker> order) =>
-        order.Count == Speakers.All.Count && order.Distinct().Count() == order.Count
-            ? order.ToList()
-            : throw new ArgumentException("The order must hold each of the six speakers once", nameof(order));
+    private void Go(SpeakerStep step, int index)
+    {
+        Step = step;
+        _index = index;
+        Stopped = false;
+    }
 }
