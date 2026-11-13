@@ -31,6 +31,11 @@ public static class TableSoundCheck
     private static readonly Regex OuterPlay = new("""\b(?<fn>Play\w*Sound\w*|PlaySound\w*)\s*\(?\s*$""", Ci);
     private static readonly Regex SubStart = new("""^\s*(?:Public\s+|Private\s+)?(?:Sub|Function)\s+(?<name>\w+)""", Ci);
     private static readonly Regex SubEnd = new("""^\s*End\s+(?:Sub|Function)\b""", Ci);
+    // The same call with a name held in a string Const (Const SFlipperOn = "FlipperUp"): fn only, the name is a lookahead
+    // so "PlaySound SoundFX(SFlipperOn" yields both PlaySound and SoundFX.
+    private static readonly Regex ConstRef = new("""\b(?<fn>\w*(?:sound|snd)\w*)(?=\s*\(?\s*(?<id>[A-Za-z_]\w*)\b(?!\s*&))""", Ci);
+    private static readonly Regex ConstString = new("""^\s*(?:Public\s+|Private\s+)?Const\s+(?<id>\w+)\s*=\s*"(?<value>[^"]+)"\s*$""", Ci);
+    private static readonly Regex OneLineEnd = new("""\bEnd\s+(?:Sub|Function)\s*$""", Ci);
     private static readonly Regex HitAdded = new("""\bVol\s*\([^()]*\)\s*\+\s*\w""", Ci);
     private static readonly Regex VolTimes = new("""\bVol\s*\((?:[^()]|\([^()]*\))*\)\s*\*\s*(?<k>\d+(?:\.\d+)?)""", Ci);
 
@@ -44,23 +49,31 @@ public static class TableSoundCheck
         foreach (var s in sounds) byName.TryAdd(s.Name, s);
         var lines = JoinContinuations(CodeLines(script));
         var placingSubs = PlacingSubs(lines);
+        var dead = DeadLines(lines);
+        var consts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var l in lines)
+            if (ConstString.Match(l) is { Success: true } c) consts.TryAdd(c.Groups["id"].Value, c.Groups["value"].Value);
 
         for (var i = 0; i < lines.Length; i++)
         {
             var code = lines[i];
-            if (code.Length == 0) continue;
+            if (code.Length == 0 || dead[i]) continue;
             void Add(FindingKind k, string sound = "") => findings.Add(new(k, sound, i + 1, code.Trim()));
 
             if (HitAdded.IsMatch(code)) Add(FindingKind.HitVolumeAdded);
             if (VolTimes.Matches(code).Any(m => double.Parse(m.Groups["k"].Value, System.Globalization.CultureInfo.InvariantCulture) >= 5))
                 Add(FindingKind.LoudRoll);
 
-            foreach (Match m in SoundRef.Matches(code))
+            var refs = SoundRef.Matches(code).Select(m => (m.Index, Fn: m.Groups["fn"].Value, Name: m.Groups["name"].Value, Built: m.Groups["amp"].Success))
+                .Concat(ConstRef.Matches(code).Where(m => consts.ContainsKey(m.Groups["id"].Value))
+                    .Select(m => (m.Index, Fn: m.Groups["fn"].Value, Name: consts[m.Groups["id"].Value], Built: false)))
+                .OrderBy(r => r.Index);
+            foreach (var m in refs)
             {
-                var fn = m.Groups["fn"].Value;
+                var fn = m.Fn;
                 if (fn.Equals("StopSound", StringComparison.OrdinalIgnoreCase)) continue;
-                var name = m.Groups["name"].Value;
-                var built = m.Groups["amp"].Success;
+                var name = m.Name;
+                var built = m.Built;
                 var sound = built ? sounds.FirstOrDefault(s => s.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))
                                   : byName.GetValueOrDefault(name);
                 if (sound is null) { Add(FindingKind.MissingSound, built ? name + "*" : name); continue; }
@@ -120,19 +133,51 @@ public static class TableSoundCheck
         return line;
     }
 
-    /// <summary>Subs/Functions of the script whose body uses a fade (they place their sound front/rear).</summary>
+    /// <summary>Sub/Function blocks: name, first and last line (0-based, inclusive). "Sub X: ...: End Sub" on one line counts.</summary>
+    private static List<(string Name, int Start, int End)> SubBlocks(string[] lines)
+    {
+        var blocks = new List<(string, int, int)>();
+        string? current = null;
+        var from = 0;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var start = SubStart.Match(lines[i]);
+            if (start.Success)
+            {
+                current = start.Groups["name"].Value;
+                from = i;
+                if (OneLineEnd.IsMatch(lines[i])) { blocks.Add((current, i, i)); current = null; }
+            }
+            else if (current is not null && SubEnd.IsMatch(lines[i])) { blocks.Add((current, from, i)); current = null; }
+        }
+        return blocks;
+    }
+
+    /// <summary>Lines inside every definition of a Sub/Function except its last one (VBScript runs the last).</summary>
+    private static bool[] DeadLines(string[] lines)
+    {
+        var dead = new bool[lines.Length];
+        foreach (var group in SubBlocks(lines).GroupBy(b => b.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (var (_, start, end) in group.SkipLast(1))
+                for (var i = start; i <= end; i++) dead[i] = true;
+        return dead;
+    }
+
+    /// <summary>Subs/Functions that place their sound front/rear: the body uses a fade, or calls another sub that does.</summary>
     private static HashSet<string> PlacingSubs(string[] lines)
     {
-        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string? current = null;
-        var fades = false;
-        foreach (var l in lines)
+        var bodies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, start, end) in SubBlocks(lines))
+            bodies[name] = string.Join("\n", lines[start..(end + 1)]); // the last definition wins, as in VBScript
+
+        var result = new HashSet<string>(bodies.Where(b => b.Value.Contains("Fade", StringComparison.OrdinalIgnoreCase)).Select(b => b.Key),
+            StringComparer.OrdinalIgnoreCase);
+        for (var grew = true; grew;)
         {
-            var start = SubStart.Match(l);
-            if (start.Success) { current = start.Groups["name"].Value; fades = false; continue; }
-            if (current is null) continue;
-            if (l.Contains("Fade", StringComparison.OrdinalIgnoreCase)) fades = true;
-            if (SubEnd.IsMatch(l)) { if (fades) result.Add(current); current = null; }
+            var calling = bodies.Keys.Where(k => !result.Contains(k) &&
+                result.Any(p => Regex.IsMatch(bodies[k], $@"\b{Regex.Escape(p)}\b", Ci))).ToList();
+            result.UnionWith(calling);
+            grew = calling.Count > 0;
         }
         return result;
     }

@@ -5,6 +5,7 @@ using CabSound.Core;
 //   scan [folder ...]      every table in the folders (default: VPX + Future Pinball tables): full list + details file. Changes nothing.
 //   check <table.vpx>      one table's details. Changes nothing.
 //   mono <table.vpx>       stereo table sounds -> mono. Backup first; patched copy verified (streams + VPX loads it) before it replaces the table.
+//   backglass <table.vpx> <name|prefix*> ...   those Table-output sounds -> Backglass output (callouts/effects to the backbox). Same safety steps.
 // Options: --backups <dir> (default App\backups), --vpx <VPinballX64.exe>.
 const string DefaultTables = @"C:\vPinball\VisualPinball\Tables";
 const string DefaultFpTables = @"C:\vPinball\FuturePinball\Tables";
@@ -28,6 +29,7 @@ try
         ["scan", .. var folders] => Scan(folders.Count > 0 ? folders : [DefaultTables, DefaultFpTables]),
         ["check", var table] => Check(table),
         ["mono", var table] => Mono(table),
+        ["backglass", var table, .. var patterns] when patterns.Count > 0 => Backglass(table, patterns),
         _ => Usage(),
     };
 }
@@ -39,7 +41,7 @@ catch (Exception e)
 
 int Usage()
 {
-    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | mono <table.vpx>   [--backups dir] [--vpx exe]");
+    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | mono <table.vpx> | backglass <table.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
     return 2;
 }
 
@@ -97,11 +99,7 @@ int Check(string table)
 int Mono(string table)
 {
     table = Path.GetFullPath(table);
-    var running = Process.GetProcesses().Select(p => p.ProcessName)
-        .Where(n => n.StartsWith("VPinballX", StringComparison.OrdinalIgnoreCase) || n.StartsWith("PinUp", StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
-    if (running.Count > 0) throw new InvalidOperationException("close these first: " + string.Join(", ", running));
-
-    var contents = VpxFile.Read(table);
+    var contents = ReadClosed(table);
     var replace = new Dictionary<string, VpxSound>();
     foreach (var (stream, sound) in contents.Sounds.Where(s => s.Sound.CanMakeMono))
     {
@@ -112,7 +110,37 @@ int Mono(string table)
     foreach (var (_, s) in contents.Sounds.Where(s => s.Sound.Output == SoundOutput.Table && s.Sound.Channels == 2 && !s.Sound.CanMakeMono))
         Console.WriteLine($"{s.Name}: skipped ({s.Bits}-bit)");
     if (replace.Count == 0) { Console.WriteLine("No stereo 16-bit table sounds: nothing to do."); return 0; }
+    return Patch(table, contents, replace, "now mono");
+}
 
+// Callouts and game effects set to Table output play on the exciters; Backglass output plays them on the backbox.
+int Backglass(string table, IReadOnlyList<string> patterns)
+{
+    table = Path.GetFullPath(table);
+    var contents = ReadClosed(table);
+    var replace = new Dictionary<string, VpxSound>();
+    foreach (var (stream, sound) in contents.Sounds.Where(s => s.Sound.Output == SoundOutput.Table && VpxSound.NameMatches(s.Sound.Name, patterns)))
+    {
+        replace[stream] = sound.WithOutput(SoundOutput.Backglass);
+        Console.WriteLine($"{sound.Name}: Table -> Backglass");
+    }
+    foreach (var p in patterns.Where(p => !contents.Sounds.Any(s => VpxSound.NameMatches(s.Sound.Name, [p]))))
+        Console.WriteLine($"(no sound matches {p})");
+    if (replace.Count == 0) { Console.WriteLine("No Table-output sound matches: nothing to do."); return 0; }
+    return Patch(table, contents, replace, "now on the backbox");
+}
+
+VpxFile.Contents ReadClosed(string table)
+{
+    var running = Process.GetProcesses().Select(p => p.ProcessName)
+        .Where(n => n.StartsWith("VPinballX", StringComparison.OrdinalIgnoreCase) || n.StartsWith("PinUp", StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
+    if (running.Count > 0) throw new InvalidOperationException("close these first: " + string.Join(", ", running));
+    return VpxFile.Read(table);
+}
+
+// Patched copy in %TEMP%; only the given sound streams may change; VPX must open it; then backup + replace.
+int Patch(string table, VpxFile.Contents contents, Dictionary<string, VpxSound> replace, string what)
+{
     var work = Path.Combine(Path.GetTempPath(), "CabSound.TableCheck", Path.GetFileNameWithoutExtension(table));
     if (Directory.Exists(work)) Directory.Delete(work, true);
     Directory.CreateDirectory(work);
@@ -135,7 +163,7 @@ int Mono(string table)
         var hash = VpxFile.FileHash(patched);
         File.Copy(patched, table, overwrite: true);
         if (VpxFile.FileHash(table) != hash) throw new IOException($"table copy does not match the patched copy; restore from {backup}");
-        Console.WriteLine($"Done: {replace.Count} sounds now mono in {Path.GetFileName(table)}.");
+        Console.WriteLine($"Done: {replace.Count} sounds {what} in {Path.GetFileName(table)}.");
         return 0;
     }
     finally { Directory.Delete(work, true); }

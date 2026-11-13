@@ -65,6 +65,18 @@ public sealed class VpxSound
         return ms.ToArray();
     }
 
+    /// <summary>Same sound with another output: Backglass = plain stereo on the backbox (for callouts and game effects).</summary>
+    public VpxSound WithOutput(SoundOutput output)
+    {
+        var tail = (byte[])_tail.Clone();
+        tail[0] = (byte)output;
+        return new VpxSound(Name, Path, _dummy, _format, Data, tail);
+    }
+
+    /// <summary>Case-insensitive; a pattern ending in * matches names starting with the rest.</summary>
+    public static bool NameMatches(string name, IEnumerable<string> patterns) => patterns.Any(p =>
+        p.EndsWith('*') ? name.StartsWith(p[..^1], StringComparison.OrdinalIgnoreCase) : name.Equals(p, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>(L+R)/2 per sample; name, path and the sound's volume/pan/fade settings stay. Peaks are absolute sample values.</summary>
     public (VpxSound Mono, int PeakIn, int PeakOut) MakeMono()
     {

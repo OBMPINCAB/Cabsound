@@ -85,6 +85,51 @@ public class TableSoundCheckTests
     }
 
     [Fact]
+    public void SoundNameInAConst_IsChecked()
+    {
+        var script = Placed + "Const SFlipperOn = \"FlipperUp\"\nConst SMissing = \"nope\"\n" +
+                     "PlaySound SoundFX (SFlipperOn,DOFContactors):LeftFlipper.RotateToEnd\n" +   // line 6: unplaced
+                     "PlaySoundAt SFlipperOn, LeftFlipper\n" +                                    // placed
+                     "PlaySound SMissing\n";                                                      // line 8: missing
+
+        var f = Run(script, Table("FlipperUp"));
+
+        Assert.Equal([(FindingKind.UnplacedSound, "FlipperUp", 6), (FindingKind.MissingSound, "nope", 8)], f.Select(x => (x.Kind, x.Sound, x.Line)));
+    }
+
+    [Fact]
+    public void ConstThatStartsABuiltName_IsNotChecked()
+    {
+        var script = Placed + "Const Cartridge_Cabinet_Sounds = \"SY_TNA_REV02\"\n" +
+                     "PlaySoundAt (Cartridge_Cabinet_Sounds & \"_Start_Button\"), StartButtonPosition\n";
+
+        Assert.Empty(Run(script, Table("SY_TNA_REV02_Start_Button")));
+    }
+
+    [Fact]
+    public void SubDefinedTwice_OnlyTheLastCounts()
+    {
+        // VBScript runs the last definition; the first one is dead code.
+        var script = Placed +
+            "Sub RandomSoundRubber()\n  PlaySound \"fx_rubber2\", 0, 1\nEnd Sub\n" +
+            "Sub RandomSoundRubber()\n  PlaySound \"rubber_hit_1\", 0, Vol(ActiveBall)+1, 0\nEnd Sub\n";
+
+        var f = Run(script, Table("rubber_hit_1"));
+
+        Assert.Equal([(FindingKind.HitVolumeAdded, 8), (FindingKind.UnplacedSound, 8)], f.Select(x => (x.Kind, x.Line)));
+    }
+
+    [Fact]
+    public void WrapperCallingAPlacingWrapper_CountsAsPlaced()
+    {
+        var script = Placed + "Sub PlaySoundAtBall(s)\n  PlaySoundAt s, ActiveBall\nEnd Sub\n" +
+                     "Sub PlaySoundAtBallVol(s, v)\n  PlaySoundAtBall s\nEnd Sub\n" +
+                     "PlaySoundAtBall \"fx_target\"\nPlaySoundAtBallVol \"fx_target\", 2\n";
+
+        Assert.Empty(Run(script, Table("fx_target")));
+    }
+
+    [Fact]
     public void ContinuedStatement_FadeOnNextLine_CountsAsPlaced()
     {
         var script = Placed + "PlaySound \"RampLoop\" & x, -1, _\n    1, AudioPan(b), 0, 0, 1, 0, AudioFade(b)\n";

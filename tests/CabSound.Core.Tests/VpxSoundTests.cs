@@ -86,6 +86,29 @@ public class VpxSoundTests
     }
 
     [Fact]
+    public void WithOutput_ChangesOnlyTheOutputByte()
+    {
+        var bytes = Stream("SFX_GunFire", "gun.wav", 2, 16, Pcm16(1, 2, 3, 4), output: 0);
+
+        var moved = VpxSound.Parse(bytes).WithOutput(SoundOutput.Backglass);
+
+        Assert.Equal(SoundOutput.Backglass, moved.Output);
+        Assert.Equal(Stream("SFX_GunFire", "gun.wav", 2, 16, Pcm16(1, 2, 3, 4), output: 1), moved.Write());
+        Assert.False(moved.CanMakeMono); // backglass sounds stay stereo
+    }
+
+    [Theory]
+    [InlineData("SFX_GunFire", true)]
+    [InlineData("sfx_gunfire", true)]   // case-insensitive
+    [InlineData("FX_SpeciesTrackerLaunch", true)]
+    [InlineData("fx_autoplunger", false)]
+    [InlineData("SFX", false)]
+    public void NameMatches_ExactOrPrefixWithStar(string name, bool expected)
+    {
+        Assert.Equal(expected, VpxSound.NameMatches(name, ["SFX_*", "FX_SpeciesTrackerLaunch"]));
+    }
+
+    [Fact]
     public void Parse_BadTail_Throws()
     {
         var bytes = Stream("s", "s.wav", 1, 16, Pcm16(1));
