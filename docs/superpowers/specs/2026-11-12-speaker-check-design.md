@@ -1,5 +1,8 @@
 # Speaker check ("in-app voice check") — design (2026-11-12)
 
+> Step 2 was changed on 2026-11-12 (named speaker, fixed order, the owner's pace): see
+> `2026-11-12-speaker-check-own-pace-design.md`.
+
 Owner's decisions in chat on 2026-11-12: build it; "ask and fix" (not "only play"); test sound = clacks + a
 spoken word. Everything else below is Claude's proposal until the owner approves this document.
 

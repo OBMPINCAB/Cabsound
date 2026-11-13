@@ -12,6 +12,39 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - **Next action: the owner's cabinet checks below.** Not done: a fresh-context code review (only the author's own
   read; see "Calibration wizard" below).
 
+## Speaker check at the owner's pace + turning cabinet windows: BUILT 2026-11-12 evening, NOT published
+Spec `docs/superpowers/specs/2026-11-12-speaker-check-own-pace-design.md`, plan
+`docs/superpowers/plans/2026-11-12-speaker-check-own-pace.md` (owner approved both). 781 tests, App + Probe 0 warnings.
+- **Why:** owner after the 16:09 publish: the blind check "goes too fast"; wants his own pace, then say right / wrong /
+  not heard. Also: the windows must be turnable to read them standing at the front of the cabinet.
+- **Speaker check step 2 now:** names the speaker ("Now playing: Front left (near you)"), fixed order (backbox L R, front
+  L R, rear L R), plays until Next. Radio buttons Right place / Wrong place / Not heard; "Wrong place" shows the six
+  place buttons ("Where did you hear it?", its own place greyed). Next is grey until the answer is complete. Back keeps
+  the mark. Stop silences, Play again restarts. Sound slower: clacks 300 ms apart, 3 s gap. Verdict and jack swap fix
+  unchanged ("Front and rear exchanged" needs the four exciters marked Wrong with the other end picked).
+- **Turning windows:** speaker check, calibration wizard, exciter limit check have no Windows title bar but an own bar
+  (title, **Rotate** = 90° clockwise, **X** = Cancel), turned with the content; drag the bar to move. One shared
+  rotation + place (`CabSound.json` `ToolWindow`), saved when a window closes; place no longer on a screen → centre of
+  the main screen. Esc still does not close.
+- **Code:** Core `SpeakerCheck` (`SpeakerMark`, `MarkRight/MarkWrong/MarkNotHeard/HeardAt`, `Stop/Play`, `CanGoNext`),
+  `SpeakerCheckSound` timing, `ToolWindowLayout`, `ToolWindowPlace`, engine `SaveToolWindowPlace`; App `ToolWindowFrame`,
+  the three windows, `SoundView`, `CalibrationView`.
+- **Decided while building:** radio buttons act on Click; a stopped speaker shows "(stopped)"; the frame remembers the
+  last place in the running app too (wizard → limit check opens before the engine state catches up); plain grey border.
+- **Not unit-tested:** the windows and `ToolWindowFrame`. **Never started**, not even on this PC (the published
+  CabSound was running; a second one would hook the same keys and write the same Equalizer APO file).
+- **Known limits:** Windows' message boxes stay upright; the mouse moves the screen's way on a turned window; a
+  drop-down or tooltip inside a turned window not seen yet; the place is in WPF units = pixels at 100 % scaling.
+- **Cabinet checks (owner), replace speaker check checks 3 and 4 below:**
+  1. Each speaker is named and plays until Next; nothing moves by itself; the pace feels right.
+  2. Six times "Right place" ends "All correct".
+  3. Jack swap ticked first: mark the four exciters "Wrong place" with the place heard → "Front and rear exchanged",
+     the fix unticks it, the next run is all correct.
+  4. Back shows the earlier mark; Stop silences; Play again restarts.
+  5. Each of the three windows: Rotate turns it 90° per press; buttons, sliders and typing a reading still work.
+  6. Drag one to the playfield screen, close, open again: same place and rotation; the other two open there too.
+  7. X = Cancel: table sound and volume as before. Text readable from the playing position (say if too small).
+
 ## Speaker check ("in-app voice check"): BUILT 2026-11-12, PUBLISHED 16:09, never seen or heard
 - **Published 2026-11-12 16:09** (owner's OK; no table running; CabSound ignored the normal close and was
   force-closed). 758 tests passed before the publish. Backups `App\backups\*.20261112-160943.bak` (exe, json,
