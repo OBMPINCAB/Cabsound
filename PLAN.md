@@ -121,7 +121,8 @@
 - ~~E. App screens~~ done (2026-11-10, owner-checked): window from the tray with Now Playing (levels, night mode, global/night), Tables (search, edit, copy, reset), Calibration. Undo = last window gesture only. Branch `step-e/screens`.
 - **F. Full on-screen menu** + display settings (rotation, position, size, opacity, monitor). Code done + reviewed (branch `step-f/menu`, 320 tests); awaiting owner cabinet checks (HANDOFF.md).
 - **G. Controls screen:** press-to-assign, conflict warnings.
-- **H. First-run wizard** polish (import, amp-up step, undo).
+- ~~H. First-run wizard~~ dropped by the owner 2026-11-13 (CabSound is already set up on the cabinet).
+- **Order from 2026-11-13 (owner):** housekeeping → J → G → I.
 - **I. Sound Setup:** level matching (sets calibration), crossovers, buzz finder — needs a quiet room. Then full config.txt ownership + safe mode, night-mode EQ.
 - **J. Tune with Claude** report export. EQ presets if still wanted.
 
