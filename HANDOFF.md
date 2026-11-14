@@ -13,7 +13,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   can't find the .bat): `stereo` (read-only report), `unmono` (stereo back), `check` (read-only findings),
   `table` / `backglass` (move sounds between Table output and the backbox), `restore`. All patches: VPX/Popper closed,
   verified copy, backup in App\backups, replace. Helpers `tools/ps/vpx-sounds.ps1`, `tools/ps/vpx-items.ps1` (read-only).
-- **Done 2026-11-14 (72 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
+- **Done 2026-11-14 (77 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
   Batman 66, Apollo 13, Batman Dark Knight, Baywatch*, Beach Boys*, Blizzard of Ozz, Borderlands*, Dracula, BTILC,
   Centaur, Champion Pub*, Creature*, Crystal Palace*, Darkest Dungeon, Dr. Dude, Elvira, Fireworks Mania,
   Fish Tales, Futurama, GameOfDog, Ghostbusters, Gilligan's Island* (new sidecar: ramp arm + turntable motor placed),
@@ -35,13 +35,18 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   post, VUKs), The Matrix. Note: the tool also refuses while PinUpMenuSetup (Popper setup) is open.
   Then The Shadow* (balldropa -> balldrop, ramp stops), Theatre of Magic, Time Machine* (kickback, ramp stops; script has
   mixed line breaks: edit by text), Tom and Jerry* (knocker), Torpedo Alley* (sinking ship). New roll-clips: Shadow 2.
+  Then Transformers Pro, Tron Legacy* (disc loop, target bank, launch rollover), Twilight Zone, White Water* (VUK,
+  Bigfoot diverter), World Cup Soccer. New roll-clips: White Water 3.
+  Checked 2026-11-14 (owner asked): the missing-sound check ignores case (byName OrdinalIgnoreCase); a line is flagged
+  if ANY sound on it is missing (e.g. InitExitSnd 2nd sound "Solenoid"). Lesson for loops placed with a helper: keep
+  UseExisting when the original PlaySound had it (Tron spindisc), else a re-trigger can double the loop.
   Owner to listen: John Wick Fx_wick1-11 (on Table output; voices -> backbox?).
   (* = sidecar script fixes too; details and backups per row in the log.)
   New after unmono: `roll-clips` on GameOfDog (16) and Gilligan's (11) rolling sounds; not changed (played like this
   before the mono step); owner to listen, then decide on lowering the rolling volume in the script.
   Scratch helper for line edits + compile check: scratchpad `patch.ps1` (not in the repo; rebuild if lost).
-- **Next action:** next batch from the report, in its order: **Transformers Pro, Tron Legacy, Twilight Zone, White Water,
-  World Cup Soccer** (8 tables left in the report: then World Poker Tour, X-Files; then its "Nothing to restore" list). Check VPX/Popper are closed right before each patch step
+- **Next action:** last batch from the report: **World Poker Tour, X-Files**; then the report's "Nothing to restore" list
+  (tables never made mono: check only, no stereo step). Check VPX/Popper are closed right before each patch step
   (2026-11-14: VPX was opened mid-apply). The report file is not regenerated: done tables still appear in it;
   `stereo "<table>"` says "nothing left to restore" for them.
 - **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
