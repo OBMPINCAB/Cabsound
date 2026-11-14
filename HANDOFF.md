@@ -13,7 +13,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   can't find the .bat): `stereo` (read-only report), `unmono` (stereo back), `check` (read-only findings),
   `table` / `backglass` (move sounds between Table output and the backbox), `restore`. All patches: VPX/Popper closed,
   verified copy, backup in App\backups, replace. Helpers `tools/ps/vpx-sounds.ps1`, `tools/ps/vpx-items.ps1` (read-only).
-- **Done 2026-11-14 (42 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
+- **Done 2026-11-14 (47 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
   Batman 66, Apollo 13, Batman Dark Knight, Baywatch*, Beach Boys*, Blizzard of Ozz, Borderlands*, Dracula, BTILC,
   Centaur, Champion Pub*, Creature*, Crystal Palace*, Darkest Dungeon, Dr. Dude, Elvira, Fireworks Mania,
   Fish Tales, Futurama, GameOfDog, Ghostbusters, Gilligan's Island* (new sidecar: ramp arm + turntable motor placed),
@@ -23,14 +23,15 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   the table's Fleep sounds: rollovers, standups, ramp ends, cage), Last Action Hero* (crane motor placed), Lethal Weapon 3*
   (spinners placed; new roll-clips 5 plastic rolling, not changed), Lord of the Rings, Metallica, Monster Bash* (the
   2026-11-12 "SSF fixes.txt" now applied as a sidecar; 9 old mono sounds stay), NBA Fastbreak, Nightmare Before
-  Christmas* (knocker placed), No Fear, Nudge Test.
+  Christmas* (knocker placed), No Fear, Nudge Test, Pinball Magic, Pirates, Red and Ted's (new roll-clips 6, not
+  changed), Ripley's, Rollercoaster Tycoon.
   Owner to listen: John Wick Fx_wick1-11 (on Table output; voices -> backbox?).
   (* = sidecar script fixes too; details and backups per row in the log.)
   New after unmono: `roll-clips` on GameOfDog (16) and Gilligan's (11) rolling sounds; not changed (played like this
   before the mono step); owner to listen, then decide on lowering the rolling volume in the script.
   Scratch helper for line edits + compile check: scratchpad `patch.ps1` (not in the repo; rebuild if lost).
-- **Next action:** next batch from the report, in its order: **Pinball Magic, Pirates of the Caribbean, Red and Ted's
-  (owner's "by hand" list), Ripley's, Rollercoaster Tycoon** (about 39 tables left). Check VPX/Popper are closed right before each patch step
+- **Next action:** next batch from the report, in its order: **RollerGames, Scared Stiff, Shooting The Rapids,
+  Simpsons Pinball Party, South Park** (about 34 tables left). Check VPX/Popper are closed right before each patch step
   (2026-11-14: VPX was opened mid-apply). The report file is not regenerated: done tables still appear in it;
   `stereo "<table>"` says "nothing left to restore" for them.
 - **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
