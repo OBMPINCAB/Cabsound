@@ -19,7 +19,8 @@ for where the last session stopped.
   (`table` = backbox sounds back to Table output, for impact effects: the backbox does not drive sub/shaker)
   (see HANDOFF.md). Stereo is fine for SSF (measured 2026-11-14); `unmono` undoes the old mono step per table.
   Loop in **batches of 5 tables** (one plan, one owner's OK per batch; 2026-11-14): skill `.claude/skills/table-sound-fix`,
-  log `docs/tables-sound-log.md`. 17 tables done 2026-11-14 (HANDOFF.md "Start here"); Batman 66 heard: good.
+  log `docs/tables-sound-log.md`. Table loop complete 2026-11-14 (stereo back on 79 tables, sidecar fixes; HANDOFF.md
+  "Start here"); open: Mass Effect (owner), the owner's ear on the cabinet. Batman 66 heard: good.
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).
 
 ## Layout
