@@ -57,6 +57,18 @@ public class TableSoundCheckTests
         Assert.Equal((FindingKind.RollUnplaced, "fx_ballrolling", 4), (m.Kind, m.Sound, m.Line));
     }
 
+    [Theory]
+    [InlineData("rollover", FindingKind.MissingSound)]       // a switch, not ball rolling
+    [InlineData("fx_TrollDown", FindingKind.MissingSound)]
+    [InlineData("fx_scroll", FindingKind.MissingSound)]
+    [InlineData("plasticroll", FindingKind.RollMissing)]
+    [InlineData("fx_ballrolling0", FindingKind.RollMissing)]
+    [InlineData("WireRoll", FindingKind.RollMissing)]
+    public void RollNames_NotRolloverTrollOrScroll(string name, FindingKind expected)
+    {
+        Assert.Equal(expected, Assert.Single(Run(Placed + $"PlaySoundAt \"{name}\", ball\n")).Kind);
+    }
+
     [Fact]
     public void RollClips_OnlyForRollSounds()
     {

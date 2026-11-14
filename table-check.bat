@@ -2,7 +2,8 @@
 rem CabSound TableCheck: sound/SSF checks for VPX tables.
 rem   table-check scan              all tables (report file in this folder; changes nothing)
 rem   table-check check "<table.vpx>"
-rem   table-check mono "<table.vpx>"   (backup in App\backups first; VPX and Popper must be closed)
+rem   table-check stereo ["<table.vpx>"]   what the old mono step changed (all tables: docs\tables-stereo-report.md; changes nothing)
+rem   table-check unmono "<table.vpx>"   give those sounds their stereo back (backup in App\backups first; VPX and Popper must be closed)
 rem   table-check backglass "<table.vpx>" SFX_* "Some Callout"   (those sounds to the backbox; same safety steps)
 rem   table-check restore "<table.vpx>" "<backup.vpx>" name prefix*   (audio of those sounds back from the backup, e.g. stereo; output kept)
 cd /d "%~dp0"

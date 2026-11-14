@@ -40,6 +40,7 @@ public static class TableSoundCheck
     private static readonly Regex ConstString = new("""^\s*(?:Public\s+|Private\s+)?Const\s+(?<id>\w+)\s*=\s*"(?<value>[^"]+)"\s*$""", Ci);
     private static readonly Regex OneLineEnd = new("""\bEnd\s+(?:Sub|Function)\s*$""", Ci);
     private static readonly Regex HitAdded = new("""\bVol\s*\([^()]*\)\s*\+\s*\w""", Ci);
+    private static readonly Regex RollName = new("""(?<!sc|t)roll(?!over)""", Ci);
     private static readonly Regex VolTimes = new("""\bVol\s*\((?:[^()]|\([^()]*\))*\)\s*\*\s*(?<k>\d+(?:\.\d+)?)""", Ci);
 
     public static IReadOnlyList<SoundFinding> Run(string script, IReadOnlyList<SoundInfo> sounds)
@@ -109,8 +110,9 @@ public static class TableSoundCheck
         return findings;
     }
 
-    /// <summary>A ball rolling sound (BallRoll_*, fx_ballrolling, ramp rolls): its name contains "roll".</summary>
-    private static bool IsRoll(string name) => name.Contains("roll", StringComparison.OrdinalIgnoreCase);
+    /// <summary>A ball rolling sound (BallRoll_*, fx_ballrolling, ramp/wire/plastic rolls): "roll" in the name, but not
+    /// rollover (a switch), troll or scroll.</summary>
+    private static bool IsRoll(string name) => RollName.IsMatch(name);
 
     /// <summary>Script lines with comments removed (a ' outside a string starts a comment; "" inside a string toggles twice).</summary>
     public static string[] CodeLines(string script) =>

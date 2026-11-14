@@ -65,7 +65,7 @@ public class StereoRestoreTests
 
         var item = Assert.Single(StereoRestore.Plan(One("Sound1", VpxSound.Parse(mono)), One("Sound1", before)));
 
-        Assert.Equal((RestoreVerdict.LeftAlone, "changed since the mono step"), (item.Verdict, item.Reason));
+        Assert.Equal((RestoreVerdict.LeftAlone, "not what the mono step made: changed another way, before or since"), (item.Verdict, item.Reason));
     }
 
     [Fact]
@@ -79,6 +79,32 @@ public class StereoRestoreTests
 
         Assert.Equal((RestoreVerdict.LeftAlone, "not at the same place in the table"), (moved.Verdict, moved.Reason));
         Assert.Equal((RestoreVerdict.LeftAlone, "not at the same place in the table"), (renamed.Verdict, renamed.Reason));
+    }
+
+    [Fact]
+    public void PlanAll_SoundChangedBeforeTheMonoStep_MatchesTheLaterBackup()
+    {
+        var first = StereoTable("frankhit", 100, 200);
+        var second = StereoTable("frankhit", 900, 800); // changed by hand on another day, then the mono step ran
+        var other = StereoTable("drain");
+        var now = new List<(string, VpxSound)> { ("Sound1", second.MakeMono().Mono), ("Sound2", other.MakeMono().Mono) };
+
+        var items = StereoRestore.PlanAll(now, [("A.bak", [("Sound1", first), ("Sound2", other)]), ("B.bak", [("Sound1", second), ("Sound2", other)])]);
+
+        Assert.Equal([("frankhit", RestoreVerdict.Restore, "B.bak"), ("drain", RestoreVerdict.Restore, "A.bak")],
+            items.Select(i => (i.Name, i.Verdict, i.Source)));
+    }
+
+    [Fact]
+    public void PlanAll_NoBackupMatches_LeftAloneOnce()
+    {
+        var before = StereoTable("drain");
+        var mono = before.MakeMono().Mono.Write();
+        mono[^20] ^= 0x55;
+
+        var item = Assert.Single(StereoRestore.PlanAll([("Sound1", VpxSound.Parse(mono))], [("A.bak", [("Sound1", before)]), ("B.bak", [("Sound1", before)])]));
+
+        Assert.Equal((RestoreVerdict.LeftAlone, "not what the mono step made: changed another way, before or since"), (item.Verdict, item.Reason));
     }
 
     [Fact]
@@ -98,7 +124,7 @@ public class StereoRestoreTests
             Item("sling", new(-3, -0.95, false)),
             Item("loud", new(-1, 0.9, true)),
             Item("sc_boom", new(-6, 0.5, false), SoundOutput.Backglass),
-            new("S", "drain", SoundOutput.Table, RestoreVerdict.LeftAlone, "changed since the mono step", null),
+            new("S", "drain", SoundOutput.Table, RestoreVerdict.LeftAlone, "not what the mono step made: changed another way, before or since", null),
         ]);
         var b = new TableStereo("B.vpx", null, []);
 
@@ -107,9 +133,9 @@ public class StereoRestoreTests
         Assert.StartsWith("# Table stereo report", md);
         Assert.Contains("## A.vpx", md);
         Assert.Contains("Made mono: 3 sounds", md);
-        Assert.Contains("Left alone: drain (changed since the mono step)", md);
+        Assert.Contains("Left alone: drain (not what the mono step made: changed another way, before or since)", md);
         Assert.Contains("Opposite phase (weak in VPX, stereo or mono): sling", md);
-        Assert.Contains("Clips when VPX adds L+R (keep mono?): loud", md);
+        Assert.Contains("Over full scale when VPX adds L+R (it played like this before the mono step; listen): loud", md);
         Assert.Contains("On the backbox, will get stereo back: sc_boom", md);
         Assert.True(md.IndexOf("## Nothing to restore") > md.IndexOf("## A.vpx"));
         Assert.Contains("B.vpx: never made mono by CabSound", md);

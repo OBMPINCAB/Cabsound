@@ -5,8 +5,9 @@ namespace CabSound.Core;
 
 public enum RestoreVerdict { Restore, LeftAlone }
 
-/// <summary>One sound the 2026-11-13 mono step changed. Before = facts of the backup's stereo audio; Reason "" for Restore.</summary>
-public sealed record RestoreItem(string Stream, string Name, SoundOutput Output, RestoreVerdict Verdict, string Reason, AudioFacts? Before);
+/// <summary>One sound the 2026-11-13 mono step changed. Before = facts of the backup's stereo audio; Reason "" for Restore;
+/// Source = the backup file the stereo comes from (PlanAll).</summary>
+public sealed record RestoreItem(string Stream, string Name, SoundOutput Output, RestoreVerdict Verdict, string Reason, AudioFacts? Before, string Source = "");
 
 /// <summary>One table: its oldest backup (null = never changed by CabSound) and what to restore. NotReason = could not read.</summary>
 public sealed record TableStereo(string File, string? Backup, IReadOnlyList<RestoreItem> Items, string? NotReason = null);
@@ -21,13 +22,8 @@ public static class StereoRestore
     private static readonly Regex Stamp = new(@"^\.(?<s>\d{8}-\d{6})", RegexOptions.CultureInvariant);
 
     /// <summary>The oldest "&lt;tableFile&gt;.yyyyMMdd-HHmmss....bak" in the list, or null.</summary>
-    public static string? OldestBackup(string tableFile, IEnumerable<string> backupNames) => backupNames
-        .Where(b => b.StartsWith(tableFile, StringComparison.OrdinalIgnoreCase) && b.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
-        .Select(b => (Name: b, M: Stamp.Match(b[tableFile.Length..])))
-        .Where(x => x.M.Success)
-        .OrderBy(x => x.M.Groups["s"].Value, StringComparer.Ordinal)
-        .Select(x => x.Name)
-        .FirstOrDefault();
+    public static string? OldestBackup(string tableFile, IEnumerable<string> backupNames) =>
+        Backups(tableFile, backupNames).FirstOrDefault();
 
     public static IReadOnlyList<RestoreItem> Plan(IReadOnlyList<(string Stream, VpxSound Sound)> now, IReadOnlyList<(string Stream, VpxSound Sound)> backup)
     {
@@ -42,10 +38,35 @@ public static class StereoRestore
             if (sound.Channels != 1) continue; // still (or again) stereo: nothing of ours to undo
             items.Add(sound.Data.AsSpan().SequenceEqual(before.MakeMono().Mono.Data)
                 ? Item(sound, RestoreVerdict.Restore, "")
-                : Item(sound, RestoreVerdict.LeftAlone, "changed since the mono step"));
+                : Item(sound, RestoreVerdict.LeftAlone, "not what the mono step made: changed another way, before or since"));
         }
         return items;
     }
+
+    /// <summary>Plan against every backup, oldest first: per sound the first backup it matches wins (a sound changed by
+    /// hand on another day before the mono step matches a later backup); with no match, the first "left alone" stays.</summary>
+    public static IReadOnlyList<RestoreItem> PlanAll(IReadOnlyList<(string Stream, VpxSound Sound)> now,
+        IReadOnlyList<(string Backup, IReadOnlyList<(string Stream, VpxSound Sound)> Sounds)> backupsOldestFirst)
+    {
+        var byStream = new Dictionary<string, RestoreItem>(StringComparer.OrdinalIgnoreCase);
+        var order = new List<string>();
+        foreach (var (name, sounds) in backupsOldestFirst)
+            foreach (var item in Plan(now, sounds).Select(i => i with { Source = name }))
+            {
+                if (!byStream.TryGetValue(item.Stream, out var had)) { byStream[item.Stream] = item; order.Add(item.Stream); }
+                else if (had.Verdict == RestoreVerdict.LeftAlone && item.Verdict == RestoreVerdict.Restore) byStream[item.Stream] = item;
+            }
+        return order.Select(s => byStream[s]).ToList();
+    }
+
+    /// <summary>Every "&lt;tableFile&gt;.yyyyMMdd-HHmmss....bak" in the list, oldest first.</summary>
+    public static IReadOnlyList<string> Backups(string tableFile, IEnumerable<string> backupNames) => backupNames
+        .Where(b => b.StartsWith(tableFile, StringComparison.OrdinalIgnoreCase) && b.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+        .Select(b => (Name: b, M: Stamp.Match(b[tableFile.Length..])))
+        .Where(x => x.M.Success)
+        .OrderBy(x => x.M.Groups["s"].Value, StringComparer.Ordinal)
+        .Select(x => x.Name)
+        .ToList();
 
     public static string Markdown(IReadOnlyList<TableStereo> tables, DateOnly? date = null)
     {
@@ -92,7 +113,7 @@ public static class StereoRestore
         var clips = restore.Where(i => i.Before?.SumClips == true).ToList();
         var backbox = restore.Where(i => i.Output == SoundOutput.Backglass).ToList();
         if (opposite.Count > 0) sb.AppendLine($"- Opposite phase (weak in VPX, stereo or mono): {Names(opposite)}");
-        if (clips.Count > 0) sb.AppendLine($"- Clips when VPX adds L+R (keep mono?): {Names(clips)}");
+        if (clips.Count > 0) sb.AppendLine($"- Over full scale when VPX adds L+R (it played like this before the mono step; listen): {Names(clips)}");
         if (backbox.Count > 0) sb.AppendLine($"- On the backbox, will get stereo back: {Names(backbox)}");
         return sb.ToString();
     }

@@ -4,7 +4,8 @@ using CabSound.Core;
 // CabSound TableCheck: sound/SSF checks for VPX tables.
 //   scan [folder ...]      every table in the folders (default: VPX + Future Pinball tables): full list + details file. Changes nothing.
 //   check <table.vpx>      one table's details. Changes nothing.
-//   mono <table.vpx>       stereo table sounds -> mono. Backup first; patched copy verified (streams + VPX loads it) before it replaces the table.
+//   stereo [table.vpx]     what the 2026-11-13 mono step changed and what unmono would undo (all tables: docs\tables-stereo-report.md). Changes nothing.
+//   unmono <table.vpx>     give those sounds their stereo back from the oldest backup. Backup first; patched copy verified (streams + VPX loads it) before it replaces the table.
 //   backglass <table.vpx> <name|prefix*> ...   those Table-output sounds -> Backglass output (callouts/effects to the backbox). Same safety steps.
 // Options: --backups <dir> (default App\backups), --vpx <VPinballX64.exe>.
 const string DefaultTables = @"C:\vPinball\VisualPinball\Tables";
@@ -28,7 +29,9 @@ try
     {
         ["scan", .. var folders] => Scan(folders.Count > 0 ? folders : [DefaultTables, DefaultFpTables]),
         ["check", var table] => Check(table),
-        ["mono", var table] => Mono(table),
+        ["stereo"] => StereoAll(),
+        ["stereo", var table] => StereoOne(table),
+        ["unmono", var table] => Unmono(table),
         ["backglass", var table, .. var patterns] when patterns.Count > 0 => Backglass(table, patterns),
         ["restore", var table, var backupVpx, .. var patterns] when patterns.Count > 0 => Restore(table, backupVpx, patterns),
         _ => Usage(),
@@ -42,7 +45,7 @@ catch (Exception e)
 
 int Usage()
 {
-    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | mono <table.vpx> | backglass <table.vpx> <name|prefix*> ... | restore <table.vpx> <backup.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
+    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | stereo [table.vpx] | unmono <table.vpx> | backglass <table.vpx> <name|prefix*> ... | restore <table.vpx> <backup.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
     return 2;
 }
 
@@ -97,21 +100,62 @@ int Check(string table)
     return 0;
 }
 
-int Mono(string table)
+// What the mono step changed in one table, against its backups, oldest first (sounds = the table's sounds now).
+// Before: backup file -> stream -> sound, for unmono.
+(TableStereo Report, Dictionary<string, Dictionary<string, VpxSound>> Before) StereoOf(string path, IReadOnlyList<(string Stream, VpxSound Sound)> sounds)
+{
+    var file = Path.GetFileName(path);
+    var backupNames = Directory.Exists(backups) ? Directory.GetFiles(backups).Select(Path.GetFileName).OfType<string>() : [];
+    var names = StereoRestore.Backups(file, backupNames);
+    if (names.Count == 0) return (new TableStereo(file, null, []), []);
+    var old = names.Select(n => (Backup: n, Sounds: VpxFile.Read(Path.Combine(backups, n)).Sounds)).ToList();
+    var items = StereoRestore.PlanAll(sounds, old.Select(o => (o.Backup, o.Sounds)).ToList());
+    return (new TableStereo(file, names[0], items), old.ToDictionary(o => o.Backup, o => o.Sounds.ToDictionary(s => s.Stream, s => s.Sound)));
+}
+
+int StereoAll()
+{
+    var tables = Directory.EnumerateFiles(DefaultTables, "*.vpx").Order(StringComparer.OrdinalIgnoreCase).ToList();
+    var results = new List<TableStereo>();
+    foreach (var (f, n) in tables.Select((f, n) => (f, n + 1)))
+    {
+        Console.Error.Write($"\r{n}/{tables.Count} {Path.GetFileName(f),-70}");
+        try { results.Add(StereoOf(f, VpxFile.Read(f).Sounds).Report); }
+        catch (Exception e) { results.Add(new TableStereo(Path.GetFileName(f), null, [], "could not read: " + e.Message)); }
+    }
+    Console.Error.WriteLine();
+    var report = Path.Combine(Environment.CurrentDirectory, "docs", "tables-stereo-report.md");
+    File.WriteAllText(report, StereoRestore.Markdown(results));
+    var restore = results.Where(r => r.Items.Any(i => i.Verdict == RestoreVerdict.Restore)).ToList();
+    Console.WriteLine($"{results.Count} tables: {restore.Count} with sounds to restore ({restore.Sum(r => r.Items.Count(i => i.Verdict == RestoreVerdict.Restore))} sounds).");
+    Console.WriteLine("Report: " + report);
+    return 0;
+}
+
+int StereoOne(string table)
+{
+    table = Path.GetFullPath(table);
+    Console.WriteLine(StereoRestore.Detail(StereoOf(table, VpxFile.Read(table).Sounds).Report));
+    return 0;
+}
+
+// Undo the mono step: the sounds it changed get the audio of the oldest backup back; output (e.g. backbox) stays.
+int Unmono(string table)
 {
     table = Path.GetFullPath(table);
     var contents = ReadClosed(table);
+    var (report, before) = StereoOf(table, contents.Sounds);
+    if (report.Backup is null) { Console.WriteLine("Never made mono by CabSound: nothing to do."); return 0; }
+    var now = contents.Sounds.ToDictionary(s => s.Stream, s => s.Sound);
     var replace = new Dictionary<string, VpxSound>();
-    foreach (var (stream, sound) in contents.Sounds.Where(s => s.Sound.CanMakeMono))
+    foreach (var item in report.Items)
     {
-        var (mono, peakIn, peakOut) = sound.MakeMono();
-        replace[stream] = mono;
-        Console.WriteLine($"{sound.Name}: stereo -> mono, peak {peakIn} -> {peakOut}");
+        if (item.Verdict == RestoreVerdict.LeftAlone) { Console.WriteLine($"Left alone: {item.Name} ({item.Reason})"); continue; }
+        replace[item.Stream] = now[item.Stream].WithAudioFrom(before[item.Source][item.Stream]);
+        Console.WriteLine($"{item.Name}: mono -> stereo from {item.Source} ({item.Output} output kept)");
     }
-    foreach (var (_, s) in contents.Sounds.Where(s => s.Sound.Output == SoundOutput.Table && s.Sound.Channels == 2 && !s.Sound.CanMakeMono))
-        Console.WriteLine($"{s.Name}: skipped ({s.Bits}-bit)");
-    if (replace.Count == 0) { Console.WriteLine("No stereo 16-bit table sounds: nothing to do."); return 0; }
-    return Patch(table, contents, replace, "now mono");
+    if (replace.Count == 0) { Console.WriteLine("Nothing left to restore."); return 0; }
+    return Patch(table, contents, replace, "given their stereo back");
 }
 
 // Callouts and game effects set to Table output play on the exciters; Backglass output plays them on the backbox.
