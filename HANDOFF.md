@@ -20,8 +20,9 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   (from Git Bash, cmd //c can't find the .bat). Then `stereo "<table>"` must say "nothing left to restore".
 - Notes: Monster Bash keeps 9 sounds mono (already mono on 13 Nov from an earlier, unknown change; left alone).
   Clip flags in the report ("over full scale when VPX adds L+R") played like this before the mono step: listen.
-  Open question still: do backbox effects drive sub/shaker (Fireworks Mania)? Owner default: impact effects on the
-  table, voices/music on the backbox.
+  **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table;
+  only voices/callouts/music on the backbox. Tables where effects were moved to the backbox need a look (StarCraft,
+  Space Cadet, Fireworks Mania; GameOfDog had them there already).
 - Deferred minors from the final review: a mono'd sound later replaced by non-wav / other stereo vanishes from the
   report; re-released table with the same name lists many "not at the same place"; unreadable backup reported against
   the table; no 3-backup PlanAll test; `restore` command has no Core test.

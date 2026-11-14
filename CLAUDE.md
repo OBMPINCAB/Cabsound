@@ -44,7 +44,7 @@ for where the last session stopped.
 - PinVol: C:\Users\PINBALL\Desktop\PinVol-20251008 (171 table rows; most at BG -10 / +10 / +10).
 - Equalizer APO: C:\Program Files\EqualizerAPO\config\config.txt (Include: PinVolSSF.txt).
 - Audio: USB 7.1 card → Cleveland Software Design SSF amp. C/SUB jack NOT connected: amp makes
-  sub + shaker from its inputs (own knobs). VPX audio: `Sound3D = 5` ("7.1 Surround Sound
+  sub + shaker from its inputs (own knobs); backbox (L R) sounds do NOT drive sub/shaker (owner, 2026-11-14). VPX audio: `Sound3D = 5` ("7.1 Surround Sound
   Feedback (enhanced)"), set 2026-11-10; the old 4 ("front is rear") put flippers on the rear exciters.
   Found back on 4 on 2026-11-11 12:28 (cause unknown; VPX rewrites the file when it closes); set to 5 again, backup
   App\backups\VPinballX.ini.20261111-123219.bak. VPinballX.ini is ANSI, not UTF-8: edit it byte-safe (Latin-1), VPX closed.

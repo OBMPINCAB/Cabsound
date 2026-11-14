@@ -55,7 +55,7 @@
   backbox real stereo back.
 - Owner's earlier default stays: impact effects belong on the table (exciters + shaker); voices/music on the backbox.
   Tables where effects went to the backbox are listed for a later check (open question: does the backbox still
-  drive sub/shaker?).
+  drive sub/shaker?). **Answered 2026-11-14 (owner): no, backbox sounds do not drive the sub/shaker.**
 
 ## Approvals
 - Report: no OK needed (read-only).
