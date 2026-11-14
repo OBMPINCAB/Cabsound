@@ -2,33 +2,33 @@
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
-## Start here: stereo restore, table by table (2026-11-14)
-- Branch `tools/table-check` (off `step-f/menu`), all committed, kept as-is (owner: not merged, not pushed). 871 tests.
+## Start here: stereo pass, batches of 5 tables (2026-11-14, end of session)
+- Branch `tools/table-check` (off `step-f/menu`), all committed, kept as-is (owner: not merged, not pushed). 876 tests.
 - Spec `docs/superpowers/specs/2026-11-14-table-stereo-restore-design.md`, plan `docs/superpowers/plans/2026-11-14-table-stereo-restore.md`.
+  Loop: skill `table-sound-fix` (now **batches of 5**: one plan, one OK per batch; owner 2026-11-14). Log `docs/tables-sound-log.md`.
 - **Measured:** VPX 10.8 places stereo (and 24-bit / float) table sounds exactly like mono; Windows plays L+R. The
   2026-11-13 mono step gave no SSF gain and made 2066 sounds in 80 tables ~6 dB quieter (memory `vpx-stereo-ssf`).
   Never make sounds mono again.
-- `table-check.bat stereo` writes `docs/tables-stereo-report.md` (per table: sounds to restore, source backup, flags).
-  `unmono "<table.vpx>"` restores them (per sound the first backup whose mono matches; output kept; same safe patch
-  path: VPX/Popper closed, verified copy, backup, replace). `mono` command removed.
-- Scanner: no stereo finding any more; new `silent`, `opp-phase`, `roll-missing`, `roll-unplaced`, `roll-clips`
-  (rollover/troll/scroll excluded).
-- **Done:** Batman 66 (18 sounds, backup `App\backups\Batman66_1.1.0.vpx.20261114-052942.bak`). **Owner heard it on the
-  cabinet 2026-11-14: good.**
-- **Next action:** owner's OK per table for `unmono` (79 tables left in the report), log `stereo restored <date>` in
-  `docs/tables-sound-log.md`. Run from PowerShell: `& "C:\vPinball\CabSound\table-check.bat" unmono "<table.vpx>"`
-  (from Git Bash, cmd //c can't find the .bat). Then `stereo "<table>"` must say "nothing left to restore".
+- Commands (from PowerShell: `& "C:\vPinball\CabSound\table-check.bat" <cmd> "<table.vpx>"`; from Git Bash cmd //c
+  can't find the .bat): `stereo` (read-only report), `unmono` (stereo back), `check` (read-only findings),
+  `table` / `backglass` (move sounds between Table output and the backbox), `restore`. All patches: VPX/Popper closed,
+  verified copy, backup in App\backups, replace. Helpers `tools/ps/vpx-sounds.ps1`, `tools/ps/vpx-items.ps1` (read-only).
+- **Done 2026-11-14 (17 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
+  Batman 66, Apollo 13, Batman Dark Knight, Baywatch*, Beach Boys*, Blizzard of Ozz, Borderlands*, Dracula, BTILC,
+  Centaur, Champion Pub*, Creature*, Crystal Palace*, Darkest Dungeon, Dr. Dude, Elvira, Fireworks Mania.
+  (* = sidecar script fixes too; details and backups per row in the log.)
+- **Next action:** next batch from the report, in its order: **Fish Tales, Futurama, GameOfDog, Ghostbusters,
+  Gilligan's Island** (about 64 tables left). The report file is not regenerated: done tables still appear in it;
+  `stereo "<table>"` says "nothing left to restore" for them. Ghostbusters is on the owner's "by hand" list: take care.
+- **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
+  voices/callouts/music on the backbox. New `table` command (Core `SoundOutputMove`, 5 tests) moves sounds back.
+  Reviewed: Fireworks Mania (9 explosions back on the table), Space Cadet (nothing moved: sc_* are electronic blips on
+  top of the table's own mech sounds), StarCraft (SFX_hit, SFX_GunFire back). **Waiting for the owner's ear:** Fireworks
+  Mania 13 game sounds, StarCraft 22 unit deaths + SpeciesTracker (lists in the log rows).
+- Known gaps of `check` (spec): it does not judge the right object for a placement, nor table vs backbox. Read the
+  flagged lines. Idea from this session: StarCraft `SFX_hit` (BWalls_Hit) could be placed at the ball.
 - Notes: Monster Bash keeps 9 sounds mono (already mono on 13 Nov from an earlier, unknown change; left alone).
   Clip flags in the report ("over full scale when VPX adds L+R") played like this before the mono step: listen.
-  **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table;
-  only voices/callouts/music on the backbox. Tables where effects were moved to the backbox need a look (StarCraft,
-  Space Cadet, Fireworks Mania; GameOfDog had them there already). New command (2026-11-14, Core `SoundOutputMove`,
-  5 tests, 876 pass): `table-check.bat table "<table.vpx>" <name|prefix*> ...` moves backbox sounds back to Table
-  output; `backglass` uses the same Core code. Tried on a scratch copy of Fireworks Mania (doomboom 1-3): OK.
-  **Fireworks Mania done:** 9 explosions back on the table; 13 unclear game sounds wait for the owner's ear (log row).
-  Space Cadet: nothing moved (sc_* are electronic blips on top of the table's own mech sounds). StarCraft: SFX_hit and
-  SFX_GunFire back on the table; unit deaths + SpeciesTracker wait for the owner's ear. Then back to the stereo pass
-  (next in the report: Fish Tales).
 - Deferred minors from the final review: a mono'd sound later replaced by non-wav / other stereo vanishes from the
   report; re-released table with the same name lists many "not at the same place"; unreadable backup reported against
   the table; no 3-backup PlanAll test; `restore` command has no Core test.

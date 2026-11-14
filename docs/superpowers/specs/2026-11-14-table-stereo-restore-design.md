@@ -60,6 +60,9 @@
 ## Approvals
 - Report: no OK needed (read-only).
 - `unmono`: **per table**, owner's OK each (owner approved the spec 2026-11-14 with "per table").
+  **Changed 2026-11-14 (owner, after 20 tables one by one): batches of 5 tables.** One plan for the batch (per table:
+  stereo restore, `check` findings, proposed script/output changes), one OK for the batch; the owner can leave tables
+  or single changes out. Each table still gets its own backup, verify and `check`; one log commit per batch.
 
 ## Testing
 - TDD in Core: byte-equal match finds mono'd sounds; other changes left alone; correlation and clip flags on
