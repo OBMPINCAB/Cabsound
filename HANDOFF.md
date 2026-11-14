@@ -13,7 +13,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   can't find the .bat): `stereo` (read-only report), `unmono` (stereo back), `check` (read-only findings),
   `table` / `backglass` (move sounds between Table output and the backbox), `restore`. All patches: VPX/Popper closed,
   verified copy, backup in App\backups, replace. Helpers `tools/ps/vpx-sounds.ps1`, `tools/ps/vpx-items.ps1` (read-only).
-- **Done 2026-11-14 (62 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
+- **Done 2026-11-14 (67 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
   Batman 66, Apollo 13, Batman Dark Knight, Baywatch*, Beach Boys*, Blizzard of Ozz, Borderlands*, Dracula, BTILC,
   Centaur, Champion Pub*, Creature*, Crystal Palace*, Darkest Dungeon, Dr. Dude, Elvira, Fireworks Mania,
   Fish Tales, Futurama, GameOfDog, Ghostbusters, Gilligan's Island* (new sidecar: ramp arm + turntable motor placed),
@@ -31,13 +31,15 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   changed): Shooting The Rapids 13, South Park 14, Star Trek LE 5, Stranger Things 1, Super Mario 5.
   **Starship Troopers: the table is GONE from the Tables folder** (no .vpx/.ini/.directb2s; only the 13 Nov backup in
   App\backups). Owner 2026-11-14: leave it out, do not restore.
+  Then TMNT, Terminator 2, The Addams Family* (diverter + Thing grab placed), The Goonies* (14 lines: knockers, pop-up
+  post, VUKs), The Matrix. Note: the tool also refuses while PinUpMenuSetup (Popper setup) is open.
   Owner to listen: John Wick Fx_wick1-11 (on Table output; voices -> backbox?).
   (* = sidecar script fixes too; details and backups per row in the log.)
   New after unmono: `roll-clips` on GameOfDog (16) and Gilligan's (11) rolling sounds; not changed (played like this
   before the mono step); owner to listen, then decide on lowering the rolling volume in the script.
   Scratch helper for line edits + compile check: scratchpad `patch.ps1` (not in the repo; rebuild if lost).
-- **Next action:** next batch from the report, in its order: **TMNT, Terminator 2, The Addams Family, The Goonies,
-  The Matrix (owner's "by hand" list)** (18 tables left in the report, then its "Nothing to restore" list). Check VPX/Popper are closed right before each patch step
+- **Next action:** next batch from the report, in its order: **The Shadow, Theatre of Magic, Time Machine, Tom and Jerry,
+  Torpedo Alley** (13 tables left in the report, then its "Nothing to restore" list). Check VPX/Popper are closed right before each patch step
   (2026-11-14: VPX was opened mid-apply). The report file is not regenerated: done tables still appear in it;
   `stereo "<table>"` says "nothing left to restore" for them.
 - **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
