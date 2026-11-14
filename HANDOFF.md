@@ -2,6 +2,17 @@
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
+## Stereo restore: BUILT 2026-11-14, branch `tools/table-check`, committed; no real table changed yet
+- Spec `docs/superpowers/specs/2026-11-14-table-stereo-restore-design.md`, plan `docs/superpowers/plans/2026-11-14-table-stereo-restore.md`.
+- **Measured:** VPX 10.8 places stereo (and 24-bit / float) table sounds exactly like mono; Windows plays L+R. The
+  2026-11-13 mono step gave no SSF gain and made ~2066 sounds in 80 tables ~6 dB quieter (memory `vpx-stereo-ssf`).
+- `table-check.bat stereo` writes `docs/tables-stereo-report.md` (per table: what to restore, flags). `unmono <table>`
+  restores those sounds from the backups (per sound the first backup whose mono matches; output kept; same safe patch
+  path). `mono` command removed. Dry run on a scratch Batman 66 copy: 18 restored, then nothing left.
+- Scanner: no stereo finding any more; new `silent`, `opp-phase`, `roll-missing`, `roll-unplaced`, `roll-clips`.
+- **Next action:** owner's OK per table for `unmono` (suggested first: Batman 66), then listen on the cabinet; log
+  `stereo restored <date>`. Monster Bash: 9 sounds left alone (already mono on 13 Nov from an earlier change).
+
 ## Table sound scanner: BUILT 2026-11-13, branch `tools/table-check` (off `step-f/menu`), NOT committed
 - Owner wants the Batman 66 sound/SSF fixes applied to many tables, one table at a time with approval.
 - `table-check.bat scan` (read-only, ~30 s for 102 tables): every .vpx/.fpt in the VPX + FP Tables folders, worst first,

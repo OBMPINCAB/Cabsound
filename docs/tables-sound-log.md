@@ -2,6 +2,9 @@
 
 One row per table, in the order of the scan of 2026-11-13 (worst first). Loop: `.claude/skills/table-sound-fix`.
 Status: `todo`, `done <date>`, `skipped: reason`, `not scanned: reason`, `nothing to do`. Issues = scanner findings at that scan.
+**2026-11-14:** the `mono` notes below made sounds ~6 dB quieter for no SSF gain (stereo is placed like mono). Per table,
+after the owner's OK, `table-check.bat unmono` gives them their stereo back; then add `stereo restored <date>` to Notes.
+What each table would get back: `docs/tables-stereo-report.md`.
 
 | Table | Issues | Status | Notes |
 |---|---|---|---|

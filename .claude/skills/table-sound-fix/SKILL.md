@@ -7,17 +7,24 @@ description: Use when the owner wants VPX table sounds / SSF fixed table by tabl
 
 Fixes the sound of VPX tables for this SSF cabinet, one table per approval. Tools: `table-check.bat`
 (`tools/CabSound.TableCheck`). Log: `docs/tables-sound-log.md` (every table and its status). Background: CLAUDE.md
-"Cabinet facts", memory note `vpx-sound-patching`.
+"Cabinet facts", memory notes `vpx-sound-patching` and `vpx-stereo-ssf`.
+
+**Stereo is fine for SSF** (measured 2026-11-14: VPX 10.8 places stereo, 24-bit and float table sounds exactly like
+mono; it plays L+R). Never make sounds mono. The old mono step (2026-11-13) only made sounds ~6 dB quieter: undo it
+per table with `unmono` after the owner's OK (report: `table-check.bat stereo`, `docs/tables-stereo-report.md`).
 
 ## Loop (one table per round)
 1. **Pick**: the first table in the log with status `todo`, worst first (the log keeps the scan order) unless the owner
    names one. Run `table-check.bat check "<table.vpx>"`.
+   Also `table-check.bat stereo "<table.vpx>"`: sounds the old mono step changed (restore them with this round).
 2. **Read** the flagged script lines with context (sidecar `.vbs` if present, else the embedded script; get it with
    VPX `-ExtractVBS` on a COPY in the scratchpad, never in the Tables folder). Check what each flagged line really does.
-3. **Plan** for the owner, short: what is wrong, what you will change (mono: which sounds; script: each change with line),
+   New findings (2026-11-14): `silent` (no audio), `opp-phase` (L and R cancel when VPX adds them), `roll-missing`,
+   `roll-unplaced`, `roll-clips` (ball rolling sounds; rollover/troll/scroll are not rolling).
+3. **Plan** for the owner, short: what is wrong, what you will change (unmono: which sounds get stereo back; script: each change with line),
    what you will NOT change and why, risk. Ask: apply / skip / change.
 4. **Apply after the OK only**, VPX and Popper closed:
-   - Mono: `table-check.bat mono "<table.vpx>"` (backs up, verifies, replaces).
+   - Stereo back: `table-check.bat unmono "<table.vpx>"` (backs up, verifies, replaces; output and settings kept).
    - Script: new sidecar `<table>.vbs` next to the .vpx, from the embedded script (tables with a sidecar are skipped).
      First lines: `' CabSound sidecar <date>: ...` listing the changes. Keep the file's line endings (CRLF).
      This gawk needs `\\\\1` for a gensub backreference (test first).
@@ -26,11 +33,11 @@ Fixes the sound of VPX tables for this SSF cabinet, one table per approval. Tool
      `^[ \t\r]*Option Explicit`. A *runtime* error also proves it compiled (VBScript compiles the whole file first);
      only a "compilation error" means the sidecar is broken.
    - Run `table-check.bat check` again: only the findings you chose to keep may remain.
-5. **Log**: set status `done <date>` (or `skipped: reason`), what changed, backup paths, "not yet heard on the cabinet".
+5. **Log**: set status `done <date>` (or `skipped: reason`), what changed (`stereo restored <date>` for unmono), backup paths, "not yet heard on the cabinet".
    Then offer the next table.
 
-## Auto mode (owner asked 2026-11-13: "auto fixing all")
-Only judgement-free changes, per table, no per-table OK: skip tables with a sidecar; `mono`; a new sidecar only with
+## Auto mode (owner asked 2026-11-13: "auto fixing all"; mono dropped 2026-11-14)
+Only judgement-free changes, per table, no per-table OK: skip tables with a sidecar; a new sidecar only with
 (1) `Vol(x)+Y` -> `Vol(x) * Y` and (2) in `_Hit`/`_UnHit` subs a bare `PlaySound "x"` / `PlaySound SoundFX(...)` ->
 `PlaySoundAt ..., ActiveBall` (only if the table has a placing 2-argument `PlaySoundAt`; never Backglass sounds);
 installed only after the compile check. Status `done <date> (auto)` with "review: ..." = what still needs a person
@@ -44,16 +51,17 @@ installed only after the compile check. Status `done <date> (auto)` with "review
 - Missing sound: point at an existing sound that fits (e.g. `fx_plunger` -> `plunger`), else comment the call out.
 - Knocker on the backglass: use a Table-output knocker sound at an object near the top of the playfield.
 - Callouts / game effects set to Table output (they play on the exciters): `table-check.bat backglass "<table>" SFX_* ...`
-  moves them to the backbox (StarCraft). Run it BEFORE `mono`, so they keep their stereo.
-  If `mono` already ran (all `(auto)` tables): after `backglass`, give the moved sounds their stereo back with
-  `table-check.bat restore "<table>" "<pre-mono backup .vpx>" <same patterns>` (owner, 2026-11-14; Fireworks Mania).
-  Mechanical (Table-output) sounds stay mono. Owner's open question: do backbox effects still drive sub/shaker?
+  moves them to the backbox (StarCraft).
+  After `backglass` on a table the old mono step changed, `unmono` gives all its mono'd sounds their stereo back
+  (backbox ones included). `restore <table> <backup> <patterns>` still works for single sounds.
+  Owner's default (2026-11-14): impact effects stay on the table (exciters + shaker), voices/music to the backbox.
+  Open question: do backbox effects still drive sub/shaker?
 - Before placing at an object, check it has X/Y (not a Wall/Ramp/Rubber): list item types from the GameItem streams
   (int type first; NAME record = int byte length + UTF-16). Undefined helper subs only fail at runtime: grep for them.
 - Review pass on `(auto)` tables (2026-11-14, Space Cadet): the auto rule also put game effects (e.g. `sc_*`) at the
   ball. Check each auto sidecar's placements; game effects go to the backbox (`backglass`) and the sidecar is rebuilt
   from the embedded script without those placements (back up the old sidecar first).
-- Rolling volume x10 -> x3. Bumper stereo with mono variants present: use the mono variants.
+- Rolling volume x10 -> x3.
 - Leave alone: cabinet sounds (nudge, coin, start button, shaker, tilt), VR-only sounds, backglass callouts/music.
 
 ## Rules
