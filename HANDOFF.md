@@ -1,18 +1,30 @@
-# CabSound — handoff (2026-11-12)
+# CabSound — handoff (2026-11-14)
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
-## Stereo restore: BUILT 2026-11-14, branch `tools/table-check`, committed; no real table changed yet
+## Start here: stereo restore, table by table (2026-11-14)
+- Branch `tools/table-check` (off `step-f/menu`), all committed, kept as-is (owner: not merged, not pushed). 871 tests.
 - Spec `docs/superpowers/specs/2026-11-14-table-stereo-restore-design.md`, plan `docs/superpowers/plans/2026-11-14-table-stereo-restore.md`.
 - **Measured:** VPX 10.8 places stereo (and 24-bit / float) table sounds exactly like mono; Windows plays L+R. The
-  2026-11-13 mono step gave no SSF gain and made ~2066 sounds in 80 tables ~6 dB quieter (memory `vpx-stereo-ssf`).
-- `table-check.bat stereo` writes `docs/tables-stereo-report.md` (per table: what to restore, flags). `unmono <table>`
-  restores those sounds from the backups (per sound the first backup whose mono matches; output kept; same safe patch
-  path). `mono` command removed. Dry run on a scratch Batman 66 copy: 18 restored, then nothing left.
-- Scanner: no stereo finding any more; new `silent`, `opp-phase`, `roll-missing`, `roll-unplaced`, `roll-clips`.
-- **Next action:** owner's OK per table for `unmono` (suggested first: Batman 66), then listen on the cabinet; log
-  `stereo restored <date>`. Monster Bash: 9 sounds left alone (already mono on 13 Nov from an earlier change).
-
+  2026-11-13 mono step gave no SSF gain and made 2066 sounds in 80 tables ~6 dB quieter (memory `vpx-stereo-ssf`).
+  Never make sounds mono again.
+- `table-check.bat stereo` writes `docs/tables-stereo-report.md` (per table: sounds to restore, source backup, flags).
+  `unmono "<table.vpx>"` restores them (per sound the first backup whose mono matches; output kept; same safe patch
+  path: VPX/Popper closed, verified copy, backup, replace). `mono` command removed.
+- Scanner: no stereo finding any more; new `silent`, `opp-phase`, `roll-missing`, `roll-unplaced`, `roll-clips`
+  (rollover/troll/scroll excluded).
+- **Done:** Batman 66 (18 sounds, backup `App\backups\Batman66_1.1.0.vpx.20261114-052942.bak`). **Owner heard it on the
+  cabinet 2026-11-14: good.**
+- **Next action:** owner's OK per table for `unmono` (79 tables left in the report), log `stereo restored <date>` in
+  `docs/tables-sound-log.md`. Run from PowerShell: `& "C:\vPinball\CabSound\table-check.bat" unmono "<table.vpx>"`
+  (from Git Bash, cmd //c can't find the .bat). Then `stereo "<table>"` must say "nothing left to restore".
+- Notes: Monster Bash keeps 9 sounds mono (already mono on 13 Nov from an earlier, unknown change; left alone).
+  Clip flags in the report ("over full scale when VPX adds L+R") played like this before the mono step: listen.
+  Open question still: do backbox effects drive sub/shaker (Fireworks Mania)? Owner default: impact effects on the
+  table, voices/music on the backbox.
+- Deferred minors from the final review: a mono'd sound later replaced by non-wav / other stereo vanishes from the
+  report; re-released table with the same name lists many "not at the same place"; unreadable backup reported against
+  the table; no 3-backup PlanAll test; `restore` command has no Core test.
 ## Table sound scanner: BUILT 2026-11-13, branch `tools/table-check` (off `step-f/menu`), NOT committed
 - Owner wants the Batman 66 sound/SSF fixes applied to many tables, one table at a time with approval.
 - `table-check.bat scan` (read-only, ~30 s for 102 tables): every .vpx/.fpt in the VPX + FP Tables folders, worst first,
