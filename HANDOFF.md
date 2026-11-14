@@ -26,7 +26,9 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   5 tests, 876 pass): `table-check.bat table "<table.vpx>" <name|prefix*> ...` moves backbox sounds back to Table
   output; `backglass` uses the same Core code. Tried on a scratch copy of Fireworks Mania (doomboom 1-3): OK.
   **Fireworks Mania done:** 9 explosions back on the table; 13 unclear game sounds wait for the owner's ear (log row).
-  Next: Space Cadet, StarCraft (list backbox sounds, sort effects vs voices, owner's OK).
+  Space Cadet: nothing moved (sc_* are electronic blips on top of the table's own mech sounds). StarCraft: SFX_hit and
+  SFX_GunFire back on the table; unit deaths + SpeciesTracker wait for the owner's ear. Then back to the stereo pass
+  (next in the report: Fish Tales).
 - Deferred minors from the final review: a mono'd sound later replaced by non-wav / other stereo vanishes from the
   report; re-released table with the same name lists many "not at the same place"; unreadable backup reported against
   the table; no 3-backup PlanAll test; `restore` command has no Core test.
