@@ -13,20 +13,23 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   can't find the .bat): `stereo` (read-only report), `unmono` (stereo back), `check` (read-only findings),
   `table` / `backglass` (move sounds between Table output and the backbox), `restore`. All patches: VPX/Popper closed,
   verified copy, backup in App\backups, replace. Helpers `tools/ps/vpx-sounds.ps1`, `tools/ps/vpx-items.ps1` (read-only).
-- **Done 2026-11-14 (32 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
+- **Done 2026-11-14 (37 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
   Batman 66, Apollo 13, Batman Dark Knight, Baywatch*, Beach Boys*, Blizzard of Ozz, Borderlands*, Dracula, BTILC,
   Centaur, Champion Pub*, Creature*, Crystal Palace*, Darkest Dungeon, Dr. Dude, Elvira, Fireworks Mania,
   Fish Tales, Futurama, GameOfDog, Ghostbusters, Gilligan's Island* (new sidecar: ramp arm + turntable motor placed),
   Godzilla, Goldeneye* (magnets placed + 3 silent sounds pointed at existing), Harley Davidson* (centre post + bike
   motor placed), Harry Potter, Hook, Ice Cold Beer, Indiana Jones, John Wick* (ramp rolling x3, knocker placed),
-  JPs Space Cadet (stereo now too), Jurassic Park* (duplicate T-Rex swallow removed).
+  JPs Space Cadet (stereo now too), Jurassic Park* (duplicate T-Rex swallow removed), King Kong* (33 silent sounds ->
+  the table's Fleep sounds: rollovers, standups, ramp ends, cage), Last Action Hero* (crane motor placed), Lethal Weapon 3*
+  (spinners placed; new roll-clips 5 plastic rolling, not changed), Lord of the Rings, Metallica.
   Owner to listen: John Wick Fx_wick1-11 (on Table output; voices -> backbox?).
   (* = sidecar script fixes too; details and backups per row in the log.)
   New after unmono: `roll-clips` on GameOfDog (16) and Gilligan's (11) rolling sounds; not changed (played like this
   before the mono step); owner to listen, then decide on lowering the rolling volume in the script.
   Scratch helper for line edits + compile check: scratchpad `patch.ps1` (not in the repo; rebuild if lost).
-- **Next action:** next batch from the report, in its order: **King Kong Prototype, Last Action Hero, Lethal Weapon 3,
-  Lord of the Rings, Metallica** (about 49 tables left). Check VPX/Popper are closed right before each patch step
+- **Next action:** next batch from the report, in its order: **Monster Bash (keeps its 9 old mono sounds, see Notes),
+  NBA Fastbreak (owner's "by hand" list), Nightmare Before Christmas, No Fear, Nudge Test and Calibration**
+  (about 44 tables left). Check VPX/Popper are closed right before each patch step
   (2026-11-14: VPX was opened mid-apply). The report file is not regenerated: done tables still appear in it;
   `stereo "<table>"` says "nothing left to restore" for them.
 - **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
