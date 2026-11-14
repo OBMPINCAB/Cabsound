@@ -49,9 +49,12 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   Then World Poker Tour, X-Files* (trap door, file-cabinet motor). **STEREO PASS COMPLETE (79 tables, 2026-11-14):**
   every table in `docs/tables-stereo-report.md` has its stereo back, except Starship Troopers (gone) and Monster Bash's
   9 old mono sounds.
-- **Next action:** the report's "Nothing to restore" list (21 tables never made mono: `check` only, no stereo step).
-  Skip tables with a sidecar not written by this loop (JAWS, Cirqus Voltaire, BTTF, ...: see the log). Test/calibration
-  tables (Elasticity_Test, Screen Size Calibration) need nothing. Then: the owner's ear on the cabinet (roll-clips list,
+- **Never-mono tables (21):** 12 have their own sidecar (skipped by the rules), 2 are test tables. Done 2026-11-14:
+  Dark Chaos (nothing: GLF bus names are a check false positive), Mission Impossible* (music clip to the backbox, duplicate
+  shotgun, knocker, rolling x3), No Good Gofers* (metalhit2 -> Metal_Touch), Radical* (34 placements, pre-SSF script).
+  **Mass Effect: NOT changed, owner to answer**: its Fleep mech sounds are not in the table (slings/flippers/bumpers
+  likely silent; WIP script). Fix would be its own task.
+- **Next action:** the last 2 never-mono tables: **Rocky Legends, Tales of the Arabian Nights**. Then: the owner's ear on the cabinet (roll-clips list,
   Fireworks Mania/StarCraft/John Wick open questions). Check VPX/Popper/PinUpMenuSetup are closed right before each
   patch step (2026-11-14: VPX was opened mid-apply).
 - **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
