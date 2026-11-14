@@ -34,7 +34,7 @@ public class TableSoundReportTests
         {
             TableScan.NotScanned("Future.fpt", "Future Pinball table"),
             Scanned("Clean.vpx"),
-            Scanned("Bad.vpx", new(FindingKind.StereoTableSound, "a"), new(FindingKind.StereoTableSound, "b"), new(FindingKind.MissingSound, "x", 5)),
+            Scanned("Bad.vpx", new(FindingKind.SilentAudio, "a"), new(FindingKind.RollClips, "b"), new(FindingKind.MissingSound, "x", 5)),
             Scanned("Worse.vpx", new(FindingKind.HitVolumeAdded, "", 1), new(FindingKind.HitVolumeAdded, "", 2), new(FindingKind.NoFrontRear, ""), new(FindingKind.UnplacedSound, "k", 3)),
         };
 
@@ -44,14 +44,15 @@ public class TableSoundReportTests
         Assert.Equal(["Worse.vpx", "Bad.vpx", "Clean.vpx", "Future.fpt"], order);
         Assert.Contains(lines, l => l.StartsWith("4 tables: 3 scanned (2 with issues), 1 not scanned"));
         Assert.Contains(lines, l => l.Contains("Future.fpt") && l.Contains("NOT SCANNED: Future Pinball table"));
-        Assert.Contains(lines, l => l.Contains("Bad.vpx") && l.Contains("stereo 2") && l.Contains("missing 1"));
+        Assert.Contains(lines, l => l.Contains("Bad.vpx") && l.Contains("silent 1") && l.Contains("roll-clips 1") && l.Contains("missing 1"));
+        Assert.DoesNotContain(lines, l => l.Contains("stereo"));
     }
 
     [Fact]
     public void Detail_GroupsByKind_WithLinesAndFixes()
     {
         var t = TableScan.Scanned("Bad.vpx",
-            [new(FindingKind.StereoTableSound, "sling"), new(FindingKind.StereoTableSound, "rubber"),
+            [new(FindingKind.OppositePhase, "sling"), new(FindingKind.OppositePhase, "rubber"),
              new(FindingKind.MissingSound, "fx_plunger", 412, "PlaySoundAt \"fx_plunger\", Plunger")],
             sounds: 40, rom: "tz_94h", sidecar: true, changed: "");
 
@@ -60,7 +61,7 @@ public class TableSoundReportTests
         Assert.Contains("Bad.vpx", text);
         Assert.Contains("script: sidecar .vbs", text);
         Assert.Contains("ROM: tz_94h", text);
-        Assert.Contains("Stereo table sounds (2): sling, rubber", text);
+        Assert.Contains("Stereo sounds that cancel out in VPX (L+R) (2): sling, rubber", text);
         Assert.Contains("line 412: PlaySoundAt \"fx_plunger\", Plunger", text);
         Assert.Contains("Fix:", text);
     }

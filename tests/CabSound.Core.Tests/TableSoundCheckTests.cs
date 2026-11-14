@@ -13,13 +13,56 @@ public class TableSoundCheckTests
 
     private const string Placed = "Sub PlaySoundAt(s, o)\n  PlaySound s, 1, 1, AudioPan(o), 0, 0, 0, 1, AudioFade(o)\nEnd Sub\n";
 
-    [Fact]
-    public void StereoTableSounds_ListedOnce_WithConvertibility()
-    {
-        var f = Run(Placed, Table("sling", 2), Table("bats", 2, 24), Bg("music"), Table("flip"));
+    private static SoundInfo WithAudio(string name, double peakDb = -6, double? corr = 0.9, bool sumClips = false, SoundOutput output = SoundOutput.Table) =>
+        new(name, output, 2, 16, true, new AudioFacts(peakDb, corr, sumClips));
 
-        Assert.Equal([(FindingKind.StereoTableSound, "sling"), (FindingKind.StereoNotConverted, "bats")],
-            f.Select(x => (x.Kind, x.Sound)));
+    [Fact]
+    public void Stereo_NoLongerAFinding()
+    {
+        Assert.Empty(Run(Placed + "PlaySoundAt \"sling\", s\n", Table("sling", 2), Table("bats", 2, 24), Bg("music"), WithAudio("rub")));
+    }
+
+    [Fact]
+    public void OppositePhase_FlaggedAtMinus08_NotAtMinus05()
+    {
+        var f = Run(Placed, WithAudio("flat", corr: -0.8), WithAudio("wide", corr: -0.5), WithAudio("bgflat", corr: -0.9, output: SoundOutput.Backglass));
+
+        Assert.Equal([(FindingKind.OppositePhase, "flat")], f.Select(x => (x.Kind, x.Sound)));
+    }
+
+    [Fact]
+    public void SilentAudio_Flagged_BelowMinus60_NotAtMinus50()
+    {
+        var f = Run(Placed, WithAudio("zero", peakDb: double.NegativeInfinity, corr: null), WithAudio("faint", peakDb: -61),
+            WithAudio("quiet", peakDb: -50), WithAudio("bgzero", peakDb: double.NegativeInfinity, corr: null, output: SoundOutput.Backglass));
+
+        Assert.Equal(["zero", "faint", "bgzero"], f.Where(x => x.Kind == FindingKind.SilentAudio).Select(x => x.Sound));
+    }
+
+    [Fact]
+    public void RollMissing_InsteadOfMissing()
+    {
+        var f = Run(Placed + "PlaySoundAt \"BallRoll_\" & b, ball\n", Table("other"));
+
+        var m = Assert.Single(f);
+        Assert.Equal((FindingKind.RollMissing, "BallRoll_*", 4), (m.Kind, m.Sound, m.Line));
+    }
+
+    [Fact]
+    public void RollUnplaced_InsteadOfUnplaced()
+    {
+        var f = Run(Placed + "PlaySound \"fx_ballrolling\", -1, v\nPlaySoundAt \"fx_ballrolling\", ball\n", Table("fx_ballrolling"));
+
+        var m = Assert.Single(f);
+        Assert.Equal((FindingKind.RollUnplaced, "fx_ballrolling", 4), (m.Kind, m.Sound, m.Line));
+    }
+
+    [Fact]
+    public void RollClips_OnlyForRollSounds()
+    {
+        var f = Run(Placed, WithAudio("RampRoll", sumClips: true), WithAudio("sling", sumClips: true));
+
+        Assert.Equal([(FindingKind.RollClips, "RampRoll")], f.Select(x => (x.Kind, x.Sound)));
     }
 
     [Fact]

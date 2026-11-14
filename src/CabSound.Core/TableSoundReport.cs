@@ -49,8 +49,11 @@ public static class TableSoundReport
     [
         (FindingKind.HitVolumeAdded, "hit-vol", "Hit volume added, not multiplied", "Vol(ball)*VolTable instead of +, so soft hits are quiet (then raise the table volume)."),
         (FindingKind.NoFrontRear, "no front/rear", "No front/rear placement at all", "Add AudioFade to the PlaySound helpers (pre-SSF script)."),
-        (FindingKind.StereoTableSound, "stereo", "Stereo table sounds", "Make them mono (mono command; only sound streams change, table hash stays)."),
-        (FindingKind.StereoNotConverted, "stereo-other", "Stereo table sounds the scanner can't convert", "Usually VR or rare sounds; check by hand if they matter."),
+        (FindingKind.OppositePhase, "opp-phase", "Stereo sounds that cancel out in VPX (L+R)", "Check by ear; use one channel instead (by hand)."),
+        (FindingKind.SilentAudio, "silent", "Sounds with no audio (below -60 dB)", "Replace with a working sound or comment the call out."),
+        (FindingKind.RollMissing, "roll-missing", "Ball rolling sounds the table doesn't have (silent)", "Point at the table's rolling sounds."),
+        (FindingKind.RollUnplaced, "roll-unplaced", "Ball rolling played without a position (all exciters)", "Add AudioPan/AudioFade of the ball."),
+        (FindingKind.RollClips, "roll-clips", "Stereo rolling sound clips when VPX adds L+R", "Lower its volume in the script."),
         (FindingKind.UnplacedSound, "unplaced", "Table sounds played without a position (all exciters)", "PlaySoundAtVol at the kicker/gate/object instead."),
         (FindingKind.MissingSound, "missing", "Sounds the script plays but the table doesn't have (silent)", "Point at an existing sound, or comment the call out."),
         (FindingKind.KnockerOnBackglass, "knocker-bg", "Knocker plays on the backbox", "Use a Table-output knocker sound placed on the playfield."),
@@ -98,7 +101,7 @@ public static class TableSoundReport
         {
             var f = t.Findings.Where(x => x.Kind == kind).ToList();
             if (f.Count == 0) continue;
-            if (kind is FindingKind.StereoTableSound or FindingKind.StereoNotConverted)
+            if (kind is FindingKind.OppositePhase or FindingKind.SilentAudio or FindingKind.RollClips)
                 sb.AppendLine($"- {title} ({f.Count}): {string.Join(", ", f.Select(x => x.Sound))}");
             else
             {

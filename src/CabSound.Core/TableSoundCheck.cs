@@ -7,8 +7,11 @@ public sealed record SoundInfo(string Name, SoundOutput Output, int Channels, in
 
 public enum FindingKind
 {
-    StereoTableSound,    // stereo 16-bit table sound: make it mono
-    StereoNotConverted,  // stereo table sound in a format the scanner can't convert (e.g. 24-bit)
+    OppositePhase,       // stereo table sound whose L and R cancel: VPX plays L+R, so it is weak (stereo is fine otherwise)
+    SilentAudio,         // the sound's audio is all zeros or below -60 dB
+    RollMissing,         // a ball rolling sound the script plays but the table doesn't have (silent)
+    RollUnplaced,        // a ball rolling sound played without a front/rear position (all exciters)
+    RollClips,           // stereo rolling sound whose L+R goes past full scale (VPX sums L+R)
     MissingSound,        // the script plays a sound the table doesn't have (silent)
     HitVolumeAdded,      // Vol(ball)+X: every hit at full volume; should be Vol(ball)*X
     UnplacedSound,       // table sound played without a front/rear position (all exciters equally)
@@ -42,8 +45,13 @@ public static class TableSoundCheck
     public static IReadOnlyList<SoundFinding> Run(string script, IReadOnlyList<SoundInfo> sounds)
     {
         var findings = new List<SoundFinding>();
-        foreach (var s in sounds.Where(s => s.Output == SoundOutput.Table && s.Channels == 2))
-            findings.Add(new(s.IsWav && s.Bits == 16 ? FindingKind.StereoTableSound : FindingKind.StereoNotConverted, s.Name));
+        foreach (var s in sounds.Where(s => s.Audio is not null))
+        {
+            var table = s.Output == SoundOutput.Table;
+            if (table && s.Audio!.Correlation <= -0.8) findings.Add(new(FindingKind.OppositePhase, s.Name));
+            if (s.Audio!.PeakDb < -60) findings.Add(new(FindingKind.SilentAudio, s.Name));
+            if (table && s.Audio.SumClips && IsRoll(s.Name)) findings.Add(new(FindingKind.RollClips, s.Name));
+        }
 
         var byName = new Dictionary<string, SoundInfo>(StringComparer.OrdinalIgnoreCase);
         foreach (var s in sounds) byName.TryAdd(s.Name, s);
@@ -76,7 +84,7 @@ public static class TableSoundCheck
                 var built = m.Built;
                 var sound = built ? sounds.FirstOrDefault(s => s.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))
                                   : byName.GetValueOrDefault(name);
-                if (sound is null) { Add(FindingKind.MissingSound, built ? name + "*" : name); continue; }
+                if (sound is null) { Add(IsRoll(name) ? FindingKind.RollMissing : FindingKind.MissingSound, built ? name + "*" : name); continue; }
 
                 if (sound.Output == SoundOutput.Backglass && name.Contains("knock", StringComparison.OrdinalIgnoreCase))
                     Add(FindingKind.KnockerOnBackglass, sound.Name);
@@ -90,7 +98,8 @@ public static class TableSoundCheck
                 else if (!fn.StartsWith("Play", StringComparison.OrdinalIgnoreCase)) continue;
 
                 var placed = code[m.Index..].Contains("fade", StringComparison.OrdinalIgnoreCase) || placingSubs.Contains(fn);
-                if (!placed && sound.Output == SoundOutput.Table && !CabinetSound.IsMatch(sound.Name)) Add(FindingKind.UnplacedSound, sound.Name);
+                if (!placed && sound.Output == SoundOutput.Table && !CabinetSound.IsMatch(sound.Name))
+                    Add(IsRoll(sound.Name) ? FindingKind.RollUnplaced : FindingKind.UnplacedSound, sound.Name);
             }
         }
 
@@ -99,6 +108,9 @@ public static class TableSoundCheck
         if (anyPlaySound && !anyFade) findings.Add(new(FindingKind.NoFrontRear, ""));
         return findings;
     }
+
+    /// <summary>A ball rolling sound (BallRoll_*, fx_ballrolling, ramp rolls): its name contains "roll".</summary>
+    private static bool IsRoll(string name) => name.Contains("roll", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Script lines with comments removed (a ' outside a string starts a comment; "" inside a string toggles twice).</summary>
     public static string[] CodeLines(string script) =>
