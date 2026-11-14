@@ -24,6 +24,12 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   (mono + mechanical sidecar rules only, see the skill); results go into the log as `done ... (auto)` + "review: ...".
   Nothing heard on the cabinet yet. Next: review pass in a fresh chat, a few tables at a time; 24-bit mono support
   (VUKEnter/VUKOut etc.) is an open idea.
+- **2026-11-14 review pass started** (log rows `done ... (review)`): Space Cadet, South Park, Fireworks Mania, GameOfDog.
+  Found: auto mode had put game effects at the ball (Space Cadet sc_*, Fireworks Mania). New `restore <table> <backup.vpx>
+  <patterns>` command (audio back from a backup, output kept; `VpxSound.WithAudioFrom`, 2 tests, 841 pass): used to give
+  7 backbox game sounds in Fireworks Mania their stereo back. **Owner to check on the cabinet first (Fireworks Mania):**
+  are backbox effects loud enough (backbox often at -10), and do they still drive the sub/shaker? If not, impact effects
+  should stay on the table (mono) and only voices/music go to the backbox. Next table in the review: Stranger Things.
 
 ## Start here (session of 2026-11-12, second part, stopped at this point)
 - Branch `step-f/menu`. **Calibration wizard + exciter limit check: BUILT, committed, PUBLISHED 2026-11-12 12:24, nothing seen or

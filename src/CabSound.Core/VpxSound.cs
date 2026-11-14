@@ -73,6 +73,15 @@ public sealed class VpxSound
         return new VpxSound(Name, Path, _dummy, _format, Data, tail);
     }
 
+    /// <summary>This sound with the audio (format + data) of an older copy of it, e.g. stereo from a backup;
+    /// output and volume/pan/fade settings stay as they are now.</summary>
+    public VpxSound WithAudioFrom(VpxSound older)
+    {
+        if (!older.Name.Equals(Name, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"{older.Name} is not {Name}", nameof(older));
+        return new VpxSound(Name, Path, older._dummy, older._format, older.Data, _tail);
+    }
+
     /// <summary>Case-insensitive; a pattern ending in * matches names starting with the rest.</summary>
     public static bool NameMatches(string name, IEnumerable<string> patterns) => patterns.Any(p =>
         p.EndsWith('*') ? name.StartsWith(p[..^1], StringComparison.OrdinalIgnoreCase) : name.Equals(p, StringComparison.OrdinalIgnoreCase));

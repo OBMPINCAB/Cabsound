@@ -97,6 +97,26 @@ public class VpxSoundTests
         Assert.False(moved.CanMakeMono); // backglass sounds stay stereo
     }
 
+    [Fact]
+    public void WithAudioFrom_TakesOldAudioKeepsCurrentOutput()
+    {
+        var oldStereo = VpxSound.Parse(Stream("gameloop", "loop.wav", 2, 16, Pcm16(1, 2, 3, 4), output: 0));
+        var nowMonoOnBackbox = VpxSound.Parse(Stream("gameloop", "loop.wav", 1, 16, Pcm16(1, 3), output: 1));
+
+        var restored = nowMonoOnBackbox.WithAudioFrom(oldStereo);
+
+        Assert.Equal(Stream("gameloop", "loop.wav", 2, 16, Pcm16(1, 2, 3, 4), output: 1), restored.Write());
+    }
+
+    [Fact]
+    public void WithAudioFrom_OtherSound_Throws()
+    {
+        var other = VpxSound.Parse(Stream("endgame", "end.wav", 2, 16, Pcm16(1, 2), output: 0));
+        var now = VpxSound.Parse(Stream("gameloop", "loop.wav", 1, 16, Pcm16(1), output: 1));
+
+        Assert.Throws<ArgumentException>(() => now.WithAudioFrom(other));
+    }
+
     [Theory]
     [InlineData("SFX_GunFire", true)]
     [InlineData("sfx_gunfire", true)]   // case-insensitive

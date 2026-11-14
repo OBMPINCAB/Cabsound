@@ -45,8 +45,14 @@ installed only after the compile check. Status `done <date> (auto)` with "review
 - Knocker on the backglass: use a Table-output knocker sound at an object near the top of the playfield.
 - Callouts / game effects set to Table output (they play on the exciters): `table-check.bat backglass "<table>" SFX_* ...`
   moves them to the backbox (StarCraft). Run it BEFORE `mono`, so they keep their stereo.
+  If `mono` already ran (all `(auto)` tables): after `backglass`, give the moved sounds their stereo back with
+  `table-check.bat restore "<table>" "<pre-mono backup .vpx>" <same patterns>` (owner, 2026-11-14; Fireworks Mania).
+  Mechanical (Table-output) sounds stay mono. Owner's open question: do backbox effects still drive sub/shaker?
 - Before placing at an object, check it has X/Y (not a Wall/Ramp/Rubber): list item types from the GameItem streams
   (int type first; NAME record = int byte length + UTF-16). Undefined helper subs only fail at runtime: grep for them.
+- Review pass on `(auto)` tables (2026-11-14, Space Cadet): the auto rule also put game effects (e.g. `sc_*`) at the
+  ball. Check each auto sidecar's placements; game effects go to the backbox (`backglass`) and the sidecar is rebuilt
+  from the embedded script without those placements (back up the old sidecar first).
 - Rolling volume x10 -> x3. Bumper stereo with mono variants present: use the mono variants.
 - Leave alone: cabinet sounds (nudge, coin, start button, shaker, tilt), VR-only sounds, backglass callouts/music.
 

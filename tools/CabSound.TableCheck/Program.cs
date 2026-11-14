@@ -30,6 +30,7 @@ try
         ["check", var table] => Check(table),
         ["mono", var table] => Mono(table),
         ["backglass", var table, .. var patterns] when patterns.Count > 0 => Backglass(table, patterns),
+        ["restore", var table, var backupVpx, .. var patterns] when patterns.Count > 0 => Restore(table, backupVpx, patterns),
         _ => Usage(),
     };
 }
@@ -41,7 +42,7 @@ catch (Exception e)
 
 int Usage()
 {
-    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | mono <table.vpx> | backglass <table.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
+    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | mono <table.vpx> | backglass <table.vpx> <name|prefix*> ... | restore <table.vpx> <backup.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
     return 2;
 }
 
@@ -128,6 +129,25 @@ int Backglass(string table, IReadOnlyList<string> patterns)
         Console.WriteLine($"(no sound matches {p})");
     if (replace.Count == 0) { Console.WriteLine("No Table-output sound matches: nothing to do."); return 0; }
     return Patch(table, contents, replace, "now on the backbox");
+}
+
+// Undo a mono step for some sounds: their audio comes back from a backup .vpx; output (e.g. backbox) stays as it is now.
+int Restore(string table, string backupVpx, IReadOnlyList<string> patterns)
+{
+    table = Path.GetFullPath(table);
+    var contents = ReadClosed(table);
+    var old = VpxFile.Read(Path.GetFullPath(backupVpx)).Sounds.ToDictionary(s => s.Stream, s => s.Sound);
+    var replace = new Dictionary<string, VpxSound>();
+    foreach (var (stream, sound) in contents.Sounds.Where(s => VpxSound.NameMatches(s.Sound.Name, patterns)))
+    {
+        if (!old.TryGetValue(stream, out var before) || !before.Name.Equals(sound.Name, StringComparison.OrdinalIgnoreCase))
+        { Console.WriteLine($"{sound.Name}: not in the backup at {stream}, skipped"); continue; }
+        if (before.Channels == sound.Channels && before.Data.SequenceEqual(sound.Data)) continue;
+        replace[stream] = sound.WithAudioFrom(before);
+        Console.WriteLine($"{sound.Name}: {sound.Channels} ch -> {before.Channels} ch from backup ({sound.Output} output kept)");
+    }
+    if (replace.Count == 0) { Console.WriteLine("Nothing differs from the backup: nothing to do."); return 0; }
+    return Patch(table, contents, replace, "restored from the backup");
 }
 
 VpxFile.Contents ReadClosed(string table)
