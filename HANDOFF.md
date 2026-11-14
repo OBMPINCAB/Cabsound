@@ -22,7 +22,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
 - Checks: stereo 16-bit Table sounds, stereo it can't convert, missing sounds, `Vol(ball)+X`, table sounds with no fade
   (cabinet sounds nudge/coin/start/shaker/tilt excluded), no fade anywhere (pre-SSF), knocker on Backglass, roll x>=5.
   Text checks only: they flag, the fix is decided per table.
-- `mono <table>`: refuses while VPX/Popper run; patched copy in %TEMP%, checks only the intended sound streams changed,
+- `mono <table>` (REMOVED 2026-11-14, see above; same safety path now used by `unmono`): refused while VPX/Popper run; patched copy in %TEMP%, checks only the intended sound streams changed,
   runs VPX -ExtractVBS on the copy (no hash error, same script), then backup + replace. Output on Batman 66 was
   byte-identical to the manual patch.
 - Script fixes (sidecar .vbs) are still by hand per table. Batman 66 done 2026-11-13 (mono + sidecar), not yet heard on the cabinet.
@@ -33,7 +33,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   that already have a sidecar (12 Nov ones too); by hand: Spider-Man, Elvira, Red and Ted's, StarCraft, Harry Potter,
   Darkest Dungeon, NBA Fastbreak, Ghostbusters, The Matrix. Then the owner asked for **auto mode** on all the rest
   (mono + mechanical sidecar rules only, see the skill); results go into the log as `done ... (auto)` + "review: ...".
-  Nothing heard on the cabinet yet. Next: review pass in a fresh chat, a few tables at a time; 24-bit mono support
+  Nothing heard on the cabinet yet. Next: review pass in a fresh chat, a few tables at a time; (24-bit mono support: obsolete, stereo is fine 2026-11-14)
   (VUKEnter/VUKOut etc.) is an open idea.
 - **2026-11-14 review pass started** (log rows `done ... (review)`): Space Cadet, South Park, Fireworks Mania, GameOfDog.
   Found: auto mode had put game effects at the ball (Space Cadet sc_*, Fireworks Mania). New `restore <table> <backup.vpx>

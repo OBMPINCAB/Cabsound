@@ -5,7 +5,7 @@ using CabSound.Core;
 //   scan [folder ...]      every table in the folders (default: VPX + Future Pinball tables): full list + details file. Changes nothing.
 //   check <table.vpx>      one table's details. Changes nothing.
 //   stereo [table.vpx]     what the 2026-11-13 mono step changed and what unmono would undo (all tables: docs\tables-stereo-report.md). Changes nothing.
-//   unmono <table.vpx>     give those sounds their stereo back from the oldest backup. Backup first; patched copy verified (streams + VPX loads it) before it replaces the table.
+//   unmono <table.vpx>     give those sounds their stereo back from the backups (per sound the first whose mono matches). Backup first; patched copy verified (streams + VPX loads it) before it replaces the table.
 //   backglass <table.vpx> <name|prefix*> ...   those Table-output sounds -> Backglass output (callouts/effects to the backbox). Same safety steps.
 // Options: --backups <dir> (default App\backups), --vpx <VPinballX64.exe>.
 const string DefaultTables = @"C:\vPinball\VisualPinball\Tables";
@@ -139,7 +139,7 @@ int StereoOne(string table)
     return 0;
 }
 
-// Undo the mono step: the sounds it changed get the audio of the oldest backup back; output (e.g. backbox) stays.
+// Undo the mono step: the sounds it changed get the audio of the backup they match back; output (e.g. backbox) stays.
 int Unmono(string table)
 {
     table = Path.GetFullPath(table);

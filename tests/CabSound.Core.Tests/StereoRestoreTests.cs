@@ -108,6 +108,18 @@ public class StereoRestoreTests
     }
 
     [Fact]
+    public void Markdown_NamesTheBackupsTheStereoComesFrom()
+    {
+        var t = new TableStereo("M.vpx", "M.vpx.20261112-210423.bak",
+            [new("S", "frankhit", SoundOutput.Table, RestoreVerdict.Restore, "", null, "M.vpx.20261113-140505.bak")]);
+
+        var md = StereoRestore.Markdown([t]);
+
+        Assert.Contains("Stereo from: `M.vpx.20261113-140505.bak`", md);
+        Assert.DoesNotContain("20261112", md);
+    }
+
+    [Fact]
     public void Plan_NeverStereo_NotListed()
     {
         var mono = StereoTable("flip").MakeMono().Mono;

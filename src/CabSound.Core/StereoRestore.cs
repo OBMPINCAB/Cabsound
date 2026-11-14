@@ -105,7 +105,8 @@ public static class StereoRestore
         string Names(IEnumerable<RestoreItem> items) => string.Join(", ", items.Select(i => i.Name));
         sb.AppendLine($"## {t.File}");
         sb.AppendLine();
-        sb.AppendLine($"Backup: `{t.Backup}`");
+        var sources = restore.Select(i => i.Source).Where(s => s.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        sb.AppendLine(sources.Count > 0 ? "Stereo from: " + string.Join(", ", sources.Select(s => $"`{s}`")) : $"Backup: `{t.Backup}`");
         sb.AppendLine();
         if (restore.Count > 0) sb.AppendLine($"- Made mono: {restore.Count} sounds (about 6 dB quieter than before). Restore: {Names(restore)}.");
         foreach (var i in t.Items.Where(i => i.Verdict == RestoreVerdict.LeftAlone)) sb.AppendLine($"- Left alone: {i.Name} ({i.Reason})");
