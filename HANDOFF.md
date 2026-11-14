@@ -54,7 +54,9 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   shotgun, knocker, rolling x3), No Good Gofers* (metalhit2 -> Metal_Touch), Radical* (34 placements, pre-SSF script).
   **Mass Effect: NOT changed, owner to answer**: its Fleep mech sounds are not in the table (slings/flippers/bumpers
   likely silent; WIP script). Fix would be its own task.
-- **Next action:** the last 2 never-mono tables: **Rocky Legends, Tales of the Arabian Nights**. Then: the owner's ear on the cabinet (roll-clips list,
+  Then Rocky Legends* (knocker) and Tales of the Arabian Nights* (lock kick fx_kicker2 -> fx_kicker). **TABLE LOOP
+  COMPLETE (2026-11-14):** every table worked through except Mass Effect (owner to answer) and the 12 own-sidecar tables.
+- **Next action:** the owner's ear on the cabinet (roll-clips list,
   Fireworks Mania/StarCraft/John Wick open questions). Check VPX/Popper/PinUpMenuSetup are closed right before each
   patch step (2026-11-14: VPX was opened mid-apply).
 - **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
