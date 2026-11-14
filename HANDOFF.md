@@ -30,7 +30,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   (stereo now too), Stranger Things* (knocker), Super Mario* (8 solenoids placed), Swords of Fury. New roll-clips (not
   changed): Shooting The Rapids 13, South Park 14, Star Trek LE 5, Stranger Things 1, Super Mario 5.
   **Starship Troopers: the table is GONE from the Tables folder** (no .vpx/.ini/.directb2s; only the 13 Nov backup in
-  App\backups). Not restored: owner to say whether it was removed on purpose.
+  App\backups). Owner 2026-11-14: leave it out, do not restore.
   Owner to listen: John Wick Fx_wick1-11 (on Table output; voices -> backbox?).
   (* = sidecar script fixes too; details and backups per row in the log.)
   New after unmono: `roll-clips` on GameOfDog (16) and Gilligan's (11) rolling sounds; not changed (played like this
