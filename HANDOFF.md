@@ -3,7 +3,7 @@
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
 ## Start here: stereo pass, batches of 5 tables (2026-11-14, end of session)
-- Branch `tools/table-check` (off `step-f/menu`), all committed, kept as-is (owner: not merged, not pushed). 876 tests.
+- Branch `tools/table-check` (off `step-f/menu`), all committed, kept as-is (owner: not merged, not pushed). 877 tests.
 - Spec `docs/superpowers/specs/2026-11-14-table-stereo-restore-design.md`, plan `docs/superpowers/plans/2026-11-14-table-stereo-restore.md`.
   Loop: skill `table-sound-fix` (now **batches of 5**: one plan, one OK per batch; owner 2026-11-14). Log `docs/tables-sound-log.md`.
 - **Measured:** VPX 10.8 places stereo (and 24-bit / float) table sounds exactly like mono; Windows plays L+R. The
@@ -13,7 +13,7 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   can't find the .bat): `stereo` (read-only report), `unmono` (stereo back), `check` (read-only findings),
   `table` / `backglass` (move sounds between Table output and the backbox), `restore`. All patches: VPX/Popper closed,
   verified copy, backup in App\backups, replace. Helpers `tools/ps/vpx-sounds.ps1`, `tools/ps/vpx-items.ps1` (read-only).
-- **Done 2026-11-14 (77 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
+- **Done 2026-11-14 (79 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
   Batman 66, Apollo 13, Batman Dark Knight, Baywatch*, Beach Boys*, Blizzard of Ozz, Borderlands*, Dracula, BTILC,
   Centaur, Champion Pub*, Creature*, Crystal Palace*, Darkest Dungeon, Dr. Dude, Elvira, Fireworks Mania,
   Fish Tales, Futurama, GameOfDog, Ghostbusters, Gilligan's Island* (new sidecar: ramp arm + turntable motor placed),
@@ -46,10 +46,14 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   New after unmono: `roll-clips` on GameOfDog (16) and Gilligan's (11) rolling sounds; not changed (played like this
   before the mono step); owner to listen, then decide on lowering the rolling volume in the script.
   Scratch helper for line edits + compile check: scratchpad `patch.ps1` (not in the repo; rebuild if lost).
-- **Next action:** last batch from the report: **World Poker Tour, X-Files**; then the report's "Nothing to restore" list
-  (tables never made mono: check only, no stereo step). Check VPX/Popper are closed right before each patch step
-  (2026-11-14: VPX was opened mid-apply). The report file is not regenerated: done tables still appear in it;
-  `stereo "<table>"` says "nothing left to restore" for them.
+  Then World Poker Tour, X-Files* (trap door, file-cabinet motor). **STEREO PASS COMPLETE (79 tables, 2026-11-14):**
+  every table in `docs/tables-stereo-report.md` has its stereo back, except Starship Troopers (gone) and Monster Bash's
+  9 old mono sounds.
+- **Next action:** the report's "Nothing to restore" list (21 tables never made mono: `check` only, no stereo step).
+  Skip tables with a sidecar not written by this loop (JAWS, Cirqus Voltaire, BTTF, ...: see the log). Test/calibration
+  tables (Elasticity_Test, Screen Size Calibration) need nothing. Then: the owner's ear on the cabinet (roll-clips list,
+  Fireworks Mania/StarCraft/John Wick open questions). Check VPX/Popper/PinUpMenuSetup are closed right before each
+  patch step (2026-11-14: VPX was opened mid-apply).
 - **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
   voices/callouts/music on the backbox. New `table` command (Core `SoundOutputMove`, 5 tests) moves sounds back.
   Reviewed: Fireworks Mania (9 explosions back on the table), Space Cadet (nothing moved: sc_* are electronic blips on
