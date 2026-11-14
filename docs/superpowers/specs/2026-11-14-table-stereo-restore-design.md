@@ -71,6 +71,14 @@
 - On the tool: report on 3 tables checked by hand (Batman 66, Space Cadet, Fireworks Mania), then `unmono` on one
   table, `check` again, and a listen test on the cabinet (Probe `listen`) for the level.
 
+## Known gaps of `check` (owner 2026-11-14; not built, ideas for later checks)
+- **Right object?** `check` only sees that a sound has a position (placing helper, `AudioPan`/`AudioFade`), not
+  whether it sits at the right object (e.g. a scoop sound placed at the other scoop: Creature `sw16scoop`, found by
+  reading the line, not by `check`).
+- **Table or backbox?** `check` does not judge whether a sound belongs on the table (exciters) or on the backbox,
+  e.g. voices/callouts set to Table output, or game effects moved to the backbox. Found today only when reading
+  flagged lines. Owner's default: impact effects on the table, voices/music on the backbox.
+
 ## Not in scope
 - Converting 24-bit / float sounds (only flagged), re-mixing, per-sound volume tuning, ROM sound.
 - Fixing the new findings automatically: they go into the per-table loop like the other findings (owner's OK each).
