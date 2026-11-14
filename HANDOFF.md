@@ -13,13 +13,16 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   can't find the .bat): `stereo` (read-only report), `unmono` (stereo back), `check` (read-only findings),
   `table` / `backglass` (move sounds between Table output and the backbox), `restore`. All patches: VPX/Popper closed,
   verified copy, backup in App\backups, replace. Helpers `tools/ps/vpx-sounds.ps1`, `tools/ps/vpx-items.ps1` (read-only).
-- **Done 2026-11-14 (17 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
+- **Done 2026-11-14 (22 tables, stereo restored + check reviewed; none heard on the cabinet except Batman 66 = good):**
   Batman 66, Apollo 13, Batman Dark Knight, Baywatch*, Beach Boys*, Blizzard of Ozz, Borderlands*, Dracula, BTILC,
-  Centaur, Champion Pub*, Creature*, Crystal Palace*, Darkest Dungeon, Dr. Dude, Elvira, Fireworks Mania.
+  Centaur, Champion Pub*, Creature*, Crystal Palace*, Darkest Dungeon, Dr. Dude, Elvira, Fireworks Mania,
+  Fish Tales, Futurama, GameOfDog, Ghostbusters, Gilligan's Island* (new sidecar: ramp arm + turntable motor placed).
   (* = sidecar script fixes too; details and backups per row in the log.)
-- **Next action:** next batch from the report, in its order: **Fish Tales, Futurama, GameOfDog, Ghostbusters,
-  Gilligan's Island** (about 64 tables left). The report file is not regenerated: done tables still appear in it;
-  `stereo "<table>"` says "nothing left to restore" for them. Ghostbusters is on the owner's "by hand" list: take care.
+  New after unmono: `roll-clips` on GameOfDog (16) and Gilligan's (11) rolling sounds; not changed (played like this
+  before the mono step); owner to listen, then decide on lowering the rolling volume in the script.
+- **Next action:** next batch from the report, in its order: **Godzilla, Goldeneye, Harley Davidson, Harry Potter,
+  Hook** (about 59 tables left). The report file is not regenerated: done tables still appear in it;
+  `stereo "<table>"` says "nothing left to restore" for them. Harry Potter is on the owner's "by hand" list: take care.
 - **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table; only
   voices/callouts/music on the backbox. New `table` command (Core `SoundOutputMove`, 5 tests) moves sounds back.
   Reviewed: Fireworks Mania (9 explosions back on the table), Space Cadet (nothing moved: sc_* are electronic blips on
