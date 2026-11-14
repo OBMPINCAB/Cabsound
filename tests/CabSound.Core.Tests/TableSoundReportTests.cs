@@ -62,8 +62,24 @@ public class TableSoundReportTests
         Assert.Contains("script: sidecar .vbs", text);
         Assert.Contains("ROM: tz_94h", text);
         Assert.Contains("Stereo sounds that cancel out in VPX (L+R) (2): sling, rubber", text);
-        Assert.Contains("line 412: PlaySoundAt \"fx_plunger\", Plunger", text);
+        Assert.Contains("line 412 (\"fx_plunger\"): PlaySoundAt \"fx_plunger\", Plunger", text);
         Assert.Contains("Fix:", text);
+    }
+
+    [Fact]
+    public void Detail_NamesTheSoundOnEachLine_SoATwoSoundLineSaysWhichOne()
+    {
+        const string code = "bsTrough.InitExitSnd SoundFX(\"ballrelease1\",DOFContactors), SoundFX(\"Solenoid\",DOFContactors)";
+        var t = TableScan.Scanned("Tron.vpx",
+            [new(FindingKind.MissingSound, "Solenoid", 159, code), new(FindingKind.MissingSound, "Bumpers_Left_*", 2003, "x"),
+             new(FindingKind.HitVolumeAdded, "", 7, "Vol(ActiveBall)+VolTable")],
+            sounds: 10, rom: null, sidecar: false, changed: "");
+
+        var text = TableSoundReport.Detail(t);
+
+        Assert.Contains($"line 159 (\"Solenoid\"): {code}", text);
+        Assert.Contains("line 2003 (\"Bumpers_Left_*\"): x", text);
+        Assert.Contains("line 7: Vol(ActiveBall)+VolTable", text);
     }
 
     [Fact]

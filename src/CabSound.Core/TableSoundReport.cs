@@ -106,7 +106,9 @@ public static class TableSoundReport
             else
             {
                 sb.AppendLine($"- {title} ({f.Count}):");
-                foreach (var x in f.Where(x => x.Line > 0)) sb.AppendLine($"    line {x.Line}: {x.Code}");
+                // The sound's name: a line can play two sounds (e.g. InitExitSnd), only one of them flagged.
+                foreach (var x in f.Where(x => x.Line > 0))
+                    sb.AppendLine(x.Sound.Length == 0 ? $"    line {x.Line}: {x.Code}" : $"    line {x.Line} (\"{x.Sound}\"): {x.Code}");
             }
             sb.AppendLine($"  Fix: {fix}");
         }

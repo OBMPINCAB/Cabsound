@@ -38,7 +38,8 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   Then Transformers Pro, Tron Legacy* (disc loop, target bank, launch rollover), Twilight Zone, White Water* (VUK,
   Bigfoot diverter), World Cup Soccer. New roll-clips: White Water 3.
   Checked 2026-11-14 (owner asked): the missing-sound check ignores case (byName OrdinalIgnoreCase); a line is flagged
-  if ANY sound on it is missing (e.g. InitExitSnd 2nd sound "Solenoid"). Lesson for loops placed with a helper: keep
+  if ANY sound on it is missing (e.g. InitExitSnd 2nd sound "Solenoid"). Since then `check` prints the sound per line:
+  `line 160 ("Solenoid"): ...` (TableSoundReport.Detail; 877 tests). Lesson for loops placed with a helper: keep
   UseExisting when the original PlaySound had it (Tron spindisc), else a re-trigger can double the loop.
   Owner to listen: John Wick Fx_wick1-11 (on Table output; voices -> backbox?).
   (* = sidecar script fixes too; details and backups per row in the log.)
