@@ -14,8 +14,9 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 871 passed, 0 failed.
-- `table-check.bat scan | check | stereo | unmono | backglass | restore` = table sound/SSF scanner + safe sound patches
+  Last result: 876 passed, 0 failed.
+- `table-check.bat scan | check | stereo | unmono | backglass | table | restore` = table sound/SSF scanner + safe sound patches
+  (`table` = backbox sounds back to Table output, for impact effects: the backbox does not drive sub/shaker)
   (see HANDOFF.md). Stereo is fine for SSF (measured 2026-11-14); `unmono` undoes the old mono step per table, owner's OK each.
   Per-table loop: skill `.claude/skills/table-sound-fix`, log `docs/tables-sound-log.md`. Batman 66 stereo restored + heard: good (2026-11-14).
 - `run-probe.bat` = tests + build + Probe (cabinet test tool, logs to probe-log.txt).

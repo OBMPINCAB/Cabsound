@@ -57,6 +57,7 @@ installed only after the compile check. Status `done <date> (auto)` with "review
   Owner's default (2026-11-14): impact effects stay on the table (exciters + shaker), voices/music to the backbox.
   **Answered 2026-11-14 (owner, on the cabinet): backbox sounds do NOT drive the sub/shaker.** So impact effects
   (explosions, booms, hits) must stay on Table output; only voices, callouts and music go to the backbox.
+  `table-check.bat table "<table>" <name|prefix*> ...` moves backbox sounds back to Table output (same safe path).
 - Before placing at an object, check it has X/Y (not a Wall/Ramp/Rubber): list item types from the GameItem streams
   (int type first; NAME record = int byte length + UTF-16). Undefined helper subs only fail at runtime: grep for them.
 - Review pass on `(auto)` tables (2026-11-14, Space Cadet): the auto rule also put game effects (e.g. `sc_*`) at the

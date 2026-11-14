@@ -22,7 +22,9 @@ Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans
   Clip flags in the report ("over full scale when VPX adds L+R") played like this before the mono step: listen.
   **Answered 2026-11-14 (owner): backbox sounds do NOT drive the sub/shaker.** Impact effects stay on the table;
   only voices/callouts/music on the backbox. Tables where effects were moved to the backbox need a look (StarCraft,
-  Space Cadet, Fireworks Mania; GameOfDog had them there already).
+  Space Cadet, Fireworks Mania; GameOfDog had them there already). New command (2026-11-14, Core `SoundOutputMove`,
+  5 tests, 876 pass): `table-check.bat table "<table.vpx>" <name|prefix*> ...` moves backbox sounds back to Table
+  output; `backglass` uses the same Core code. Tried on a scratch copy of Fireworks Mania (doomboom 1-3): OK.
 - Deferred minors from the final review: a mono'd sound later replaced by non-wav / other stereo vanishes from the
   report; re-released table with the same name lists many "not at the same place"; unreadable backup reported against
   the table; no 3-backup PlanAll test; `restore` command has no Core test.

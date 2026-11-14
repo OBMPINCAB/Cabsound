@@ -6,7 +6,9 @@ using CabSound.Core;
 //   check <table.vpx>      one table's details. Changes nothing.
 //   stereo [table.vpx]     what the 2026-11-13 mono step changed and what unmono would undo (all tables: docs\tables-stereo-report.md). Changes nothing.
 //   unmono <table.vpx>     give those sounds their stereo back from the backups (per sound the first whose mono matches). Backup first; patched copy verified (streams + VPX loads it) before it replaces the table.
-//   backglass <table.vpx> <name|prefix*> ...   those Table-output sounds -> Backglass output (callouts/effects to the backbox). Same safety steps.
+//   backglass <table.vpx> <name|prefix*> ...   those Table-output sounds -> Backglass output (voices/callouts/music to the backbox). Same safety steps.
+//   table <table.vpx> <name|prefix*> ...       those Backglass-output sounds -> Table output (impact effects back on the exciters + shaker;
+//                                              the backbox does not drive the sub/shaker). Same safety steps.
 // Options: --backups <dir> (default App\backups), --vpx <VPinballX64.exe>.
 const string DefaultTables = @"C:\vPinball\VisualPinball\Tables";
 const string DefaultFpTables = @"C:\vPinball\FuturePinball\Tables";
@@ -32,7 +34,8 @@ try
         ["stereo"] => StereoAll(),
         ["stereo", var table] => StereoOne(table),
         ["unmono", var table] => Unmono(table),
-        ["backglass", var table, .. var patterns] when patterns.Count > 0 => Backglass(table, patterns),
+        ["backglass", var table, .. var patterns] when patterns.Count > 0 => MoveOutput(table, patterns, SoundOutput.Backglass),
+        ["table", var table, .. var patterns] when patterns.Count > 0 => MoveOutput(table, patterns, SoundOutput.Table),
         ["restore", var table, var backupVpx, .. var patterns] when patterns.Count > 0 => Restore(table, backupVpx, patterns),
         _ => Usage(),
     };
@@ -45,7 +48,7 @@ catch (Exception e)
 
 int Usage()
 {
-    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | stereo [table.vpx] | unmono <table.vpx> | backglass <table.vpx> <name|prefix*> ... | restore <table.vpx> <backup.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
+    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | stereo [table.vpx] | unmono <table.vpx> | backglass <table.vpx> <name|prefix*> ... | table <table.vpx> <name|prefix*> ... | restore <table.vpx> <backup.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
     return 2;
 }
 
@@ -158,21 +161,23 @@ int Unmono(string table)
     return Patch(table, contents, replace, "given their stereo back");
 }
 
-// Callouts and game effects set to Table output play on the exciters; Backglass output plays them on the backbox.
-int Backglass(string table, IReadOnlyList<string> patterns)
+// Table output = exciters + shaker (impact effects); Backglass output = backbox, which does not drive the sub/shaker
+// (voices, callouts, music). Same safe patch path both ways.
+int MoveOutput(string table, IReadOnlyList<string> patterns, SoundOutput to)
 {
     table = Path.GetFullPath(table);
     var contents = ReadClosed(table);
+    var from = to == SoundOutput.Table ? SoundOutput.Backglass : SoundOutput.Table;
     var replace = new Dictionary<string, VpxSound>();
-    foreach (var (stream, sound) in contents.Sounds.Where(s => s.Sound.Output == SoundOutput.Table && VpxSound.NameMatches(s.Sound.Name, patterns)))
+    foreach (var (stream, sound) in SoundOutputMove.Plan(contents.Sounds, patterns, to))
     {
-        replace[stream] = sound.WithOutput(SoundOutput.Backglass);
-        Console.WriteLine($"{sound.Name}: Table -> Backglass");
+        replace[stream] = sound;
+        Console.WriteLine($"{sound.Name}: {from} -> {to}");
     }
-    foreach (var p in patterns.Where(p => !contents.Sounds.Any(s => VpxSound.NameMatches(s.Sound.Name, [p]))))
+    foreach (var p in SoundOutputMove.Unmatched(contents.Sounds, patterns))
         Console.WriteLine($"(no sound matches {p})");
-    if (replace.Count == 0) { Console.WriteLine("No Table-output sound matches: nothing to do."); return 0; }
-    return Patch(table, contents, replace, "now on the backbox");
+    if (replace.Count == 0) { Console.WriteLine($"No {from}-output sound matches: nothing to do."); return 0; }
+    return Patch(table, contents, replace, to == SoundOutput.Table ? "now on the table (exciters + shaker)" : "now on the backbox");
 }
 
 // Undo a mono step for some sounds: their audio comes back from a backup .vpx; output (e.g. backbox) stays as it is now.
