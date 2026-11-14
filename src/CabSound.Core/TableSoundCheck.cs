@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace CabSound.Core;
 
 /// <summary>What the scanner needs to know about one sound of a table.</summary>
-public sealed record SoundInfo(string Name, SoundOutput Output, int Channels, int Bits, bool IsWav);
+public sealed record SoundInfo(string Name, SoundOutput Output, int Channels, int Bits, bool IsWav, AudioFacts? Audio = null);
 
 public enum FindingKind
 {

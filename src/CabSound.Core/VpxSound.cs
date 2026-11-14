@@ -23,7 +23,7 @@ public sealed class VpxSound
     public int Rate => IsWav ? BitConverter.ToInt32(_format, 4) : 0;
     public int Bits => IsWav ? BitConverter.ToUInt16(_format, 14) : 0;
     public SoundOutput Output => _tail[0] == 1 ? SoundOutput.Backglass : SoundOutput.Table;
-    public SoundInfo Info => new(Name, Output, Channels, Bits, IsWav);
+    public SoundInfo Info => new(Name, Output, Channels, Bits, IsWav, SoundAudio.Facts(this));
 
     /// <summary>Stereo 16-bit PCM table sounds: VPX's SSF mode positions mono sounds best.</summary>
     public bool CanMakeMono => IsWav && Channels == 2 && Bits == 16 && Output == SoundOutput.Table;
