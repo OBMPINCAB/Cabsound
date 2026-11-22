@@ -25,8 +25,10 @@ public sealed record EngineState(
     bool Calibrating,
     string SoundCardName,
     SpeakerCheckResult? SpeakerCheck = null,
-    ToolWindowPlace? ToolWindow = null)
+    ToolWindowPlace? ToolWindow = null,
+    ControlsSettings? Controls = null)
 {
+    public ControlsSettings ControlsOrDefault => Controls ?? ControlsSettings.PinVol();
     /// <summary>A table is running (anything other than System or PinUP Popper).</summary>
     public bool TableRunning => Table is not (PinVolImport.SystemRow or CabSoundEngine.PopperRow);
 

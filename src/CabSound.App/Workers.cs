@@ -10,7 +10,7 @@ using CabSound.Platform;
 namespace CabSound.App;
 
 /// <summary>
-/// Three background threads. Input: reads PinVol's keys (keyboard hook) every 20 ms and only queues actions.
+/// Three background threads. Input: reads configured keys/joystick buttons every 20 ms and queues actions.
 /// Table: asks Windows which table runs every 2 s and queues changes. Engine: the only thread that
 /// touches the engine (actions, ticks, file writes); flushes pending writes when stopping.
 /// </summary>
@@ -23,6 +23,21 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
 
     /// <summary>Current table and levels for the tray menu (updated by the engine thread).</summary>
     public volatile string Status = "Starting...";
+
+    /// <summary>Latest control settings (published by engine thread, read by input thread).</summary>
+    private volatile ControlsSettings _controls = engine.State.ControlsOrDefault;
+
+    private sealed record CaptureRequest(bool AllowCombo, bool AllowJoystick, Action<IReadOnlyList<InputId>?> Callback);
+    private volatile CaptureRequest? _capture;
+
+    /// <summary>
+    /// Captures the next key, modifier+key combo, or joystick button for the Controls tab.
+    /// Pressing Esc cancels (callback receives null). Normal hotkeys pause while capturing.
+    /// </summary>
+    public void BeginCapture(bool allowCombo, bool allowJoystick, Action<IReadOnlyList<InputId>?> onCaptured) =>
+        _capture = new CaptureRequest(allowCombo, allowJoystick, onCaptured);
+
+    public void CancelCapture() => _capture = null;
 
     public void Start()
     {
@@ -40,6 +55,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     /// </summary>
     public bool Stop()
     {
+        _capture = null;
         _stop.Cancel();
         var clean = true;
         foreach (var t in _threads)
@@ -55,7 +71,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     /// <summary>Latest running table key from the table thread (read by the input thread).</summary>
     private volatile string _tableKey = "System";
 
-    // On-screen menu; input thread only. Keys/hold-back/session are null when VPX's keys weren't found.
+    // On-screen menu; input thread only. Keys/hold-back/session are null when menu keys aren't available.
     private MenuKeys? _menuKeys;
     private MenuHoldBack? _holdBack;
     private MenuSession? _session;
@@ -66,15 +82,16 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
 
     private void InputLoop()
     {
-        // PinVol's keys (PinOne sends them for its buttons). The hook only queues; this thread decides.
-        var presses = new ButtonPresses(ControlLayouts.PinVolKeys(), 2000);
+        var activeControls = _controls;
+        var vpxMenuKeys = ReadVpxMenuKeys();
+        var presses = new ButtonPresses(activeControls.ToRuntimeBindings(), 2000);
+        ApplyMenuKeys(activeControls.ResolveMenuKeys(vpxMenuKeys));
+
         var keys = new ConcurrentQueue<(int Vk, bool Down)>();
-        _menuKeys = ReadMenuKeys();
-        if (_menuKeys is not null)
-        {
-            _holdBack = new MenuHoldBack(_menuKeys);
-            _session = new MenuSession(_menuKeys);
-        }
+        var joyEvents = new ConcurrentQueue<(int Button, bool Down)>();
+        var joystick = new JoystickReader();
+        joystick.Button += (_, btn, down) => joyEvents.Enqueue((btn, down));
+
         using var keyboard = new KeyboardWatcher
         {
             // Volume keys are CabSound's: otherwise Windows changes the volume as well.
@@ -83,14 +100,44 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         };
         keyboard.Key += (vk, down, _) => keys.Enqueue((vk, down));
         keyboard.Start();
-        Log.Write("Listening to PinVol's keys");
+        Log.Write($"Listening to controls ({activeControls.Layout})");
 
+        var heldModifiers = new HashSet<int>();
         while (!_stop.IsCancellationRequested)
         {
             try
             {
+                // Live reload if controls changed on the Controls tab
+                var latest = _controls;
+                if (!ReferenceEquals(latest, activeControls))
+                {
+                    if (_menu is not null) CloseMenu();
+                    activeControls = latest;
+                    presses = new ButtonPresses(activeControls.ToRuntimeBindings(), 2000);
+                    ApplyMenuKeys(activeControls.ResolveMenuKeys(vpxMenuKeys));
+                    _menuKeysMissingLogged = false;
+                    Log.Write($"Controls updated ({activeControls.Layout})");
+                }
+
+                var cap = _capture;
+                if (activeControls.UsesJoystick() || cap is { AllowJoystick: true })
+                    joystick.Poll();
+
                 while (keys.TryDequeue(out var k))
                 {
+                    if (InputNames.IsModifier(k.Vk))
+                    {
+                        if (k.Down) heldModifiers.Add(k.Vk);
+                        else heldModifiers.Remove(k.Vk);
+                    }
+
+                    cap = _capture;
+                    if (cap is not null)
+                    {
+                        if (k.Down) HandleKeyCapture(cap, k.Vk, heldModifiers);
+                        continue;
+                    }
+
                     var now = Now;
                     var menuWasOpen = _menu is not null;
                     // Every key, before any OpenMenu, so the opening keys are already known as down
@@ -99,17 +146,43 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
                     var input = InputId.Key(k.Vk);
                     if (menuWasOpen)
                     {
-                        // Menu presses aren't PinVol presses; releases still go in so nothing stays "down"
+                        // Menu presses aren't hotkeys; releases still go in so nothing stays "down"
                         if (!k.Down) presses.Up(input, now);
                         continue;
                     }
                     foreach (var a in k.Down ? presses.Down(input, now) : presses.Up(input, now)) Fire(a, now);
                 }
 
+                while (joyEvents.TryDequeue(out var j))
+                {
+                    cap = _capture;
+                    if (cap is not null)
+                    {
+                        if (j.Down && cap.AllowJoystick)
+                        {
+                            _capture = null;
+                            cap.Callback([InputId.Joy(j.Button)]);
+                        }
+                        continue;
+                    }
+
+                    var now = Now;
+                    var input = InputId.Joy(j.Button);
+                    if (_menu is not null)
+                    {
+                        if (!j.Down) presses.Up(input, now);
+                        continue;
+                    }
+                    foreach (var a in j.Down ? presses.Down(input, now) : presses.Up(input, now)) Fire(a, now);
+                }
+
                 var tick = Now;
-                var repeats = presses.Tick(tick);
-                if (_menu is null) foreach (var a in repeats) Fire(a, tick);
-                else MenuTick(tick);
+                if (_capture is null)
+                {
+                    var repeats = presses.Tick(tick);
+                    if (_menu is null) foreach (var a in repeats) Fire(a, tick);
+                    else MenuTick(tick);
+                }
             }
             catch (Exception e) { Log.Write($"Input: {e.Message}"); }
             Thread.Sleep(20);
@@ -119,8 +192,53 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         catch (Exception e) { Log.Write($"Closing menu: {e.Message}"); }
     }
 
-    /// <summary>VPX's flipper/magna/Start/Pause keys from VPinballX.ini (read-only, once); null if not found.</summary>
-    private static MenuKeys? ReadMenuKeys()
+    private void HandleKeyCapture(CaptureRequest cap, int vk, HashSet<int> heldModifiers)
+    {
+        if (vk == InputNames.VkEscape)
+        {
+            _capture = null;
+            cap.Callback(null);
+            return;
+        }
+        if (InputNames.IsModifier(vk))
+        {
+            // When binding single menu keys (no combo), allow binding a modifier key itself (e.g., Left Shift / Left Ctrl)
+            if (!cap.AllowCombo)
+            {
+                _capture = null;
+                cap.Callback([InputId.Key(vk)]);
+            }
+            return;
+        }
+        _capture = null;
+        if (cap.AllowCombo && heldModifiers.Count > 0)
+        {
+            var mod = heldModifiers.First();
+            cap.Callback([InputId.Key(mod), InputId.Key(vk)]);
+        }
+        else
+        {
+            cap.Callback([InputId.Key(vk)]);
+        }
+    }
+
+    private void ApplyMenuKeys(MenuKeys? keys)
+    {
+        _menuKeys = keys;
+        if (keys is not null)
+        {
+            _holdBack = new MenuHoldBack(keys);
+            _session = new MenuSession(keys);
+        }
+        else
+        {
+            _holdBack = null;
+            _session = null;
+        }
+    }
+
+    /// <summary>VPX's flipper/magna/Start/Pause keys from VPinballX.ini (read-only); null if not found.</summary>
+    public static MenuKeys? ReadVpxMenuKeys()
     {
         try
         {
@@ -134,7 +252,27 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         }
     }
 
-    /// <summary>A PinVol key action: OpenMenu opens the menu here, the rest go to the engine.</summary>
+    /// <summary>Reads reserved keys/buttons from VPX and PinUP Popper (if installed) for conflict checking.</summary>
+    public static List<ReservedInput> ReadReservedInputs()
+    {
+        var list = new List<ReservedInput>();
+        try
+        {
+            var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VPinballX", "VPinballX.ini");
+            if (File.Exists(ini)) list.AddRange(ConflictChecker.FromVpxIni(File.ReadAllText(ini)));
+        }
+        catch (Exception e) { Log.Write($"Reading VPX reserved inputs: {e.Message}"); }
+
+        try
+        {
+            if (File.Exists(PopperControls.DefaultDb)) list.AddRange(ConflictChecker.FromPopper(PopperControls.Read()));
+        }
+        catch (Exception e) { Log.Write($"Reading Popper reserved inputs: {e.Message}"); }
+
+        return list;
+    }
+
+    /// <summary>A hotkey action: OpenMenu opens the menu here, the rest go to the engine.</summary>
     private void Fire(CabAction action, long now)
     {
         if (action == CabAction.OpenMenu) OpenMenu(now);
@@ -145,7 +283,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     {
         if (_session is null)
         {
-            if (!_menuKeysMissingLogged) Log.Write("VPX menu keys not found");
+            if (!_menuKeysMissingLogged) Log.Write("Menu keys not found (check Controls tab)");
             _menuKeysMissingLogged = true;
             return;
         }
@@ -295,10 +433,12 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
 
     private void UpdateStatus()
     {
+        var state = engine.State;
+        _controls = state.ControlsOrDefault;
         var t = engine.Current;
         Status = $"{t.Name}: volume {t.Volume}, backbox {t.BackglassDb:+0;-0;0} dB, " +
                  $"front exciters {t.FrontDb:+0;-0;0} dB, rear exciters {t.RearDb:+0;-0;0} dB";
-        StateChanged?.Invoke(engine.State);
+        StateChanged?.Invoke(state);
     }
 
     private static void Guard(string name, Action loop)

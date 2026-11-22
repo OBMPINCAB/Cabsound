@@ -50,7 +50,8 @@ public sealed record CabSoundData(
     string? DeviceDriver = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<LegacyPreset>? Presets = null,
     SpeakerCheckResult? SpeakerCheck = null,
-    ToolWindowPlace? ToolWindow = null)
+    ToolWindowPlace? ToolWindow = null,
+    ControlsSettings? Controls = null)
 {
     public static CabSoundData Defaults() => new(new GroupLevels(0, 0, 0, 0), false, 10, []);
 
@@ -59,6 +60,9 @@ public sealed record CabSoundData(
 
     [JsonIgnore]
     public SoundSettings SoundOrDefault => Sound ?? new SoundSettings();
+
+    [JsonIgnore]
+    public ControlsSettings ControlsOrDefault => Controls ?? ControlsSettings.PinVol();
 }
 
 /// <summary>

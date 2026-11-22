@@ -220,6 +220,14 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _writes.DataChanged(nowMs);
     }
 
+    /// <summary>Cabinet control bindings and on-screen menu keys; nothing happens when unchanged.</summary>
+    public void SetControls(ControlsSettings controls, long nowMs)
+    {
+        if (controls == data.ControlsOrDefault) return;
+        data = data with { Controls = controls };
+        _writes.DataChanged(nowMs);
+    }
+
     /// <summary>
     /// Another sound card output for the table volume (Sound tab); nothing happens when it is the same one.
     /// The remembered driver belonged to the old card, so it is forgotten (see ChannelCheckAdvice).
@@ -290,13 +298,13 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
                 EqApoFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
                 data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId,
-                Calibrating, data.DeviceName, data.SpeakerCheck, data.ToolWindow);
+                Calibrating, data.DeviceName, data.SpeakerCheck, data.ToolWindow, data.ControlsOrDefault);
         }
     }
 
     /// <summary>One window gesture's "before": the table rows it touches (null = row didn't exist), or the settings.</summary>
     private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows,
-        (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound)? Settings);
+        (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound, ControlsSettings? Controls)? Settings);
 
     private UndoPoint? _undo;
 
@@ -304,11 +312,11 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     public void SaveUndoPoint(IEnumerable<string> tables) =>
         _undo = new UndoPoint(tables.Distinct().ToDictionary(n => n, n => _book.Find(n)), null);
 
-    /// <summary>Before a window gesture on calibration / global / night levels / sound settings. Undo restores only those.</summary>
+    /// <summary>Before a window gesture on calibration / global / night levels / sound / controls. Undo restores only those.</summary>
     public void SaveSettingsUndoPoint() => _undo = new UndoPoint(null, SettingsNow());
 
-    private (GroupLevels, int, int, SoundSettings?) SettingsNow() =>
-        (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound);
+    private (GroupLevels, int, int, SoundSettings?, ControlsSettings?) SettingsNow() =>
+        (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound, data.Controls);
 
     /// <summary>One level; button and tray changes made since, elsewhere, stay.</summary>
     public void Undo(long nowMs)
@@ -323,7 +331,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         {
             data = data with
             {
-                Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night, Sound = s.Sound,
+                Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night, Sound = s.Sound, Controls = s.Controls,
             };
         }
         ApplyVolume();
