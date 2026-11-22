@@ -4,9 +4,8 @@ using Xunit;
 namespace CabSound.Core.Tests;
 
 /// <summary>
-/// Low cuts per group. On this cabinet the amp builds the sub from the backbox channels and the shaker
-/// from the exciter channels, so these two cuts are the sub and shaker controls. They live in the presets;
-/// the cabinet's old setting is only read once, to make the first preset.
+/// Cabinet-wide and per-table low cuts. On this cabinet the amp builds the sub from the backbox channels
+/// and the shaker from the exciter channels, so these two cuts are the sub and shaker controls.
 /// </summary>
 public class CabinetLowCutTests
 {
@@ -14,7 +13,7 @@ public class CabinetLowCutTests
     private static readonly SoundSettings Gentle = new(LowCutMode.Gentle);
 
     [Fact]
-    public void Cabinet_OldSetting_OwnCutElseTheOldPreset()
+    public void Cabinet_OwnCutElseModeDefault()
     {
         Assert.Null(LowCutChoices.Cabinet(Original, LowCutGroup.Backbox)); // null = the two original 90 Hz cuts
         Assert.Null(LowCutChoices.Cabinet(Original, LowCutGroup.Exciters));
@@ -22,6 +21,15 @@ public class CabinetLowCutTests
         Assert.Equal(60, LowCutChoices.Cabinet(Gentle, LowCutGroup.Exciters));
         Assert.Equal(0, LowCutChoices.Cabinet(new SoundSettings(ExciterCut: 0), LowCutGroup.Exciters));
         Assert.Equal(150, LowCutChoices.Cabinet(new SoundSettings(LowCutMode.Gentle, BackboxCut: 150), LowCutGroup.Backbox));
+    }
+
+    [Fact]
+    public void WithCabinetCut_PreservesOtherGroupWhenSwitchingFromGentle()
+    {
+        var updated = Gentle.WithCabinetCut(LowCutGroup.Backbox, null);
+
+        Assert.Null(LowCutChoices.Cabinet(updated, LowCutGroup.Backbox));
+        Assert.Equal(60, LowCutChoices.Cabinet(updated, LowCutGroup.Exciters));
     }
 
     [Fact]
@@ -55,30 +63,30 @@ public class CabinetLowCutTests
     }
 
     [Fact]
-    public void TableLabel_OwnCutIsTheCut_NoOwnCutSaysThePresets()
+    public void TableLabel_OwnCutIsTheCut_NoOwnCutSaysCabinets()
     {
-        Assert.Equal("120 Hz", LowCutChoices.TableLabel(new Preset("P", ExciterCut: 60), LowCutGroup.Exciters, 120));
-        Assert.Equal("Off", LowCutChoices.TableLabel(new Preset("P", ExciterCut: 60), LowCutGroup.Exciters, 0));
-        Assert.Equal("Preset's cut (60 Hz)", LowCutChoices.TableLabel(new Preset("P", ExciterCut: 60), LowCutGroup.Exciters, null));
-        Assert.Equal("Preset's cut (Off)", LowCutChoices.TableLabel(new Preset("P", BackboxCut: 0), LowCutGroup.Backbox, null));
-        Assert.Equal("Preset's cut (2× 90 Hz)", LowCutChoices.TableLabel(new Preset("P"), LowCutGroup.Backbox, null));
+        Assert.Equal("120 Hz", LowCutChoices.TableLabel(new SoundSettings(ExciterCut: 60), LowCutGroup.Exciters, 120));
+        Assert.Equal("Off", LowCutChoices.TableLabel(new SoundSettings(ExciterCut: 60), LowCutGroup.Exciters, 0));
+        Assert.Equal("Cabinet's cut (60 Hz)", LowCutChoices.TableLabel(new SoundSettings(ExciterCut: 60), LowCutGroup.Exciters, null));
+        Assert.Equal("Cabinet's cut (Off)", LowCutChoices.TableLabel(new SoundSettings(BackboxCut: 0), LowCutGroup.Backbox, null));
+        Assert.Equal("Cabinet's cut (2× 90 Hz)", LowCutChoices.TableLabel(Original, LowCutGroup.Backbox, null));
     }
 
     [Fact]
-    public void IsRisky_ATableWithoutItsOwnCut_FollowsThePresetsCut()
+    public void IsRisky_ATableWithoutItsOwnCut_FollowsCabinetsCut()
     {
-        var exciterOff = new Preset("P", ExciterCut: 0);
+        var exciterOff = new SoundSettings(ExciterCut: 0);
 
-        Assert.True(LowCutChoices.IsRisky(exciterOff, LowCutGroup.Exciters, null, null));
-        Assert.False(LowCutChoices.IsRisky(exciterOff, LowCutGroup.Exciters, 90, null)); // the table's own cut wins
-        Assert.False(LowCutChoices.IsRisky(new Preset("P"), LowCutGroup.Exciters, null, null)); // two 90 Hz cuts
-        Assert.True(LowCutChoices.IsRisky(new Preset("P"), LowCutGroup.Exciters, 40, null));
-        Assert.True(LowCutChoices.IsRisky(new Preset("P", ExciterCut: 50), LowCutGroup.Exciters, null, null));
-        Assert.False(LowCutChoices.IsRisky(new Preset("P", BackboxCut: 0), LowCutGroup.Backbox, null, null));
+        Assert.True(LowCutChoices.IsRisky(exciterOff, LowCutGroup.Exciters, null));
+        Assert.False(LowCutChoices.IsRisky(exciterOff, LowCutGroup.Exciters, 90)); // the table's own cut wins
+        Assert.False(LowCutChoices.IsRisky(Original, LowCutGroup.Exciters, null));  // two 90 Hz cuts
+        Assert.True(LowCutChoices.IsRisky(Original, LowCutGroup.Exciters, 40));
+        Assert.True(LowCutChoices.IsRisky(new SoundSettings(ExciterCut: 50), LowCutGroup.Exciters, null));
+        Assert.False(LowCutChoices.IsRisky(new SoundSettings(BackboxCut: 0), LowCutGroup.Backbox, null));
     }
 
     [Fact]
-    public void OldCabinetCuts_SurviveSaveAndLoad()
+    public void CabinetCuts_SurviveSaveAndLoad()
     {
         var path = Path.Combine(Path.GetTempPath(), $"cabsound-{Guid.NewGuid():N}.json");
         try
@@ -90,14 +98,4 @@ public class CabinetLowCutTests
         }
         finally { File.Delete(path); }
     }
-
-    [Theory]
-    [InlineData(2, 1, "preset +2, table +1 = +3 dB")]
-    [InlineData(5, 4, "preset +5, table +4 = +6 dB (limit)")]
-    [InlineData(-6, -8, "preset -6, table -8 = -10 dB (limit)")]
-    [InlineData(3, 3, "preset +3, table +3 = +6 dB (limit)")]
-    [InlineData(-4, 0, "preset -4, table 0 = -4 dB")]
-    [InlineData(0, -2, "preset 0, table -2 = -2 dB")]
-    public void LevelSum_ShowsHowATableLevelAddsUp(int preset, int table, string expected) =>
-        Assert.Equal(expected, LowCutChoices.LevelSum(preset, table, 10, 6));
 }

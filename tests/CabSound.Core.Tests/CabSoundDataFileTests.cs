@@ -37,7 +37,7 @@ public sealed class CabSoundDataFileTests : IDisposable
         Assert.Equal(new GroupLevels(0, 0, 0, 0), loaded.Calibration);
         Assert.False(loaded.SubConnected);
         Assert.Equal(10, loaded.SsfLimitDb);
-        Assert.Equal(3, loaded.SsfBoostLimitDb);
+        Assert.Equal(6, loaded.SsfBoostLimitDb);
         Assert.Equal(100, loaded.GlobalVolume);
         Assert.Equal(100, loaded.NightVolume);
         Assert.Empty(loaded.Tables);
@@ -53,7 +53,7 @@ public sealed class CabSoundDataFileTests : IDisposable
             """);
 
         var loaded = CabSoundDataFile.Load(path);
-        Assert.Equal(3, loaded.SsfBoostLimitDb);
+        Assert.Equal(6, loaded.SsfBoostLimitDb);
         Assert.Equal(100, loaded.GlobalVolume);
         Assert.Equal(100, loaded.NightVolume);
     }
@@ -197,22 +197,38 @@ public sealed class CabSoundDataFileTests : IDisposable
     }
 
     [Fact]
-    public void SaveLoad_KeepsPresetsAndTheTablesPreset()
+    public void LegacyPresetMigration_BakesEffectiveLevelsAndLowCuts_AndClearsPresets()
     {
-        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
-        var presets = Presets.Defaults(null, 60);
-        presets[2] = new Preset("Music tables", 2, -1, 3, 0, 150);
-        var table = new TableLevel("VP.X", 50, 66, 1, 2, 3, Preset: 2);
+        var presets = new List<LegacyPreset>
+        {
+            new("Default", BackboxDb: -2, FrontDb: 1, RearDb: 0, BackboxCut: 40, ExciterCut: 60),
+            new("Loud", BackboxDb: 5, FrontDb: 4, RearDb: -8, BackboxCut: 90, ExciterCut: 0),
+        };
+        var tables = new List<TableLevel>
+        {
+            new("VP.OnDefault", 70, 66, BackglassDb: 1, RearDb: 0, FrontDb: 2, Preset: 0),
+            new("VP.OnLoud", 60, 66, BackglassDb: 3, RearDb: -5, FrontDb: 0, BackboxLowCut: 120, Preset: 1),
+        };
+        var data = Sample() with { SsfBoostLimitDb = 6, Presets = presets, Tables = tables };
 
-        CabSoundDataFile.Save(path, Sample() with { Presets = presets, Tables = [table] });
-        var loaded = CabSoundDataFile.Load(path);
+        var (migrated, changed) = LegacyPresetMigration.Apply(data);
 
-        Assert.Equal(presets, loaded.Presets);
-        Assert.Equal(2, Assert.Single(loaded.Tables).Preset);
+        Assert.True(changed);
+        Assert.Null(migrated.Presets);
+        Assert.Equal(40, migrated.Sound!.BackboxCut);
+        Assert.Equal(60, migrated.Sound.ExciterCut);
+        Assert.Equal(new TableLevel("VP.OnDefault", 70, 66, BackglassDb: -1, RearDb: 0, FrontDb: 3), migrated.Tables[0]);
+        // BackglassDb 5+3=8 clamped to +6; RearDb -8-5=-13 clamped to -10; BackboxLowCut 120 kept; ExciterLowCut 0 differs from cabinet 60 so kept
+        Assert.Equal(new TableLevel("VP.OnLoud", 60, 66, BackglassDb: 6, RearDb: -10, FrontDb: 4, BackboxLowCut: 120, ExciterLowCut: 0), migrated.Tables[1]);
+
+        // Second run is a no-op
+        var (again, changedAgain) = LegacyPresetMigration.Apply(migrated);
+        Assert.False(changedAgain);
+        Assert.Equal(migrated, again);
     }
 
     [Fact]
-    public void OldFile_LoadsWithoutTheNewFields()
+    public void OldFile_LoadsWithoutOptionalFields()
     {
         var path = Path.Combine(_dir, CabSoundDataFile.FileName);
         File.WriteAllText(path,
@@ -221,9 +237,6 @@ public sealed class CabSoundDataFileTests : IDisposable
         var loaded = CabSoundDataFile.Load(path);
 
         Assert.Equal(new GroupLevels(-10, 10, 10, 0), loaded.Calibration);
-        Assert.Null(loaded.CalibratedOn);
-        Assert.Null(loaded.CalibratedValues);
-        Assert.Null(loaded.ExciterLimit);
         Assert.Null(loaded.SpeakerCheck);
         Assert.Null(loaded.ToolWindow);
     }
@@ -248,25 +261,6 @@ public sealed class CabSoundDataFileTests : IDisposable
         CabSoundDataFile.Save(path, Sample() with { SpeakerCheck = result });
 
         Assert.Equal(result, CabSoundDataFile.Load(path).SpeakerCheck);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData(60)]
-    public void NewFields_RoundTrip(int? cut)
-    {
-        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
-        var data = Sample() with
-        {
-            CalibratedOn = "2026-11-12", CalibratedValues = new GroupLevels(-3, -2, 0, 0), ExciterLimit = new ExciterLimit(cut, "2026-11-13"),
-        };
-
-        CabSoundDataFile.Save(path, data);
-        var loaded = CabSoundDataFile.Load(path);
-
-        Assert.Equal("2026-11-12", loaded.CalibratedOn);
-        Assert.Equal(new GroupLevels(-3, -2, 0, 0), loaded.CalibratedValues);
-        Assert.Equal(new ExciterLimit(cut, "2026-11-13"), loaded.ExciterLimit);
     }
 
     [Fact]

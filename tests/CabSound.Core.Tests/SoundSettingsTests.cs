@@ -18,7 +18,7 @@ public class SoundSettingsTests
     }
 
     [Theory]
-    [InlineData(null, "Preset's cut")]
+    [InlineData(null, "Cabinet's cut")]
     [InlineData(0, "Off")]
     [InlineData(90, "90 Hz")]
     public void Label_IsPlainWords(int? value, string expected) => Assert.Equal(expected, LowCutChoices.Label(value));
@@ -26,11 +26,11 @@ public class SoundSettingsTests
     [Fact]
     public void IsRisky_OnlyExcitersOffOrUnder60()
     {
-        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 0, null));
-        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 40, null));
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, 60, null));
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, null, null));
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Backbox, 0, null));
+        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 0));
+        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 40));
+        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, 60));
+        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, null));
+        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Backbox, 0));
     }
 
     [Fact]

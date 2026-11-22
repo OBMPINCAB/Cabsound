@@ -9,6 +9,8 @@ public static class SamplePlayback
     /// <summary>Channel mask of 7.1 (FL FR FC LFE BL BR SL SR).</summary>
     public const int Mask71 = 0x63F;
 
+    private static readonly Guid MediaSubtypeIeeeFloat = new("00000003-0000-0010-8000-00aa00389b71");
+
     /// <summary>WAVEFORMATEXTENSIBLE: dwChannelMask sits at byte 20 (after WAVEFORMATEX + wValidBitsPerSample). 0 = not extensible.</summary>
     public static int ChannelMask(WaveFormat format)
     {
@@ -18,10 +20,14 @@ public static class SamplePlayback
         finally { Marshal.FreeHGlobal(ptr); }
     }
 
+    private static bool IsIeeeFloat(WaveFormat format) =>
+        format.Encoding == WaveFormatEncoding.IeeeFloat
+        || (format is WaveFormatExtensible ext && ext.SubFormat == MediaSubtypeIeeeFloat);
+
     /// <summary>null = usable; else why the card's mix format can't be played on.</summary>
     public static string? Problem(WaveFormat format) =>
         ChannelMask(format) != Mask71 ? "Not a 7.1 layout (mask 0x63F expected)"
-        : format.BitsPerSample != 32 ? "Mix format isn't 32-bit float"
+        : format.BitsPerSample != 32 || !IsIeeeFloat(format) ? "Mix format isn't 32-bit float"
         : null;
 }
 

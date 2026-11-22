@@ -19,7 +19,7 @@ public sealed class KeyboardWatcher : IDisposable
 
     private readonly HookProc _proc; // kept alive so the GC can't collect the callback
     private Thread? _thread;
-    private uint _threadId;
+    private volatile uint _threadId;
 
     public KeyboardWatcher() => _proc = OnHook;
 
@@ -29,8 +29,15 @@ public sealed class KeyboardWatcher : IDisposable
         {
             _threadId = GetCurrentThreadId();
             var hook = SetWindowsHookEx(13 /* WH_KEYBOARD_LL */, _proc, GetModuleHandle(null), 0);
-            while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
-            UnhookWindowsHookEx(hook);
+            if (hook == IntPtr.Zero) return;
+            try
+            {
+                while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
+            }
+            finally
+            {
+                UnhookWindowsHookEx(hook);
+            }
         }) { IsBackground = true, Name = "CabSound keyboard" };
         _thread.Start();
     }
@@ -54,7 +61,9 @@ public sealed class KeyboardWatcher : IDisposable
 
     public void Dispose()
     {
-        if (_threadId != 0) PostThreadMessage(_threadId, 0x12 /* WM_QUIT */, IntPtr.Zero, IntPtr.Zero);
+        var id = _threadId;
+        if (id != 0) PostThreadMessage(id, 0x12 /* WM_QUIT */, IntPtr.Zero, IntPtr.Zero);
+        _thread?.Join(1000);
     }
 
     private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);

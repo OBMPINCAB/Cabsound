@@ -14,7 +14,7 @@ public static class SafeFileWriter
     /// <summary>Retries the rename for up to ~1 s while another program (Equalizer APO) is reading the file.</summary>
     public static void Write(string path, string text)
     {
-        var temp = path + ".tmp";
+        var temp = $"{path}.{Environment.ProcessId}.tmp";
         File.WriteAllText(temp, text, NoBom);
         for (var attempt = 1; ; attempt++)
         {
@@ -25,7 +25,7 @@ public static class SafeFileWriter
             }
             catch
             {
-                File.Delete(temp);
+                try { File.Delete(temp); } catch { }
                 throw;
             }
         }

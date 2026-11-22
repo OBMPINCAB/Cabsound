@@ -23,7 +23,8 @@ public class CabSoundEngineTests
 
     private static CabSoundData Data(params TableLevel[] extra) => new(
         new GroupLevels(-10, 10, 10, 0), false, 10,
-        [new TableLevel("System", 100, 66, 0, 0, 0), new TableLevel("VP.A", 43, 66, 2, 0, -1), .. extra]);
+        [new TableLevel("System", 100, 66, 0, 0, 0), new TableLevel("VP.A", 43, 66, 2, 0, -1), .. extra],
+        SsfBoostLimitDb: 3);
 
     private static (CabSoundEngine Engine, FakeOutput Out) OnTableA(CabSoundData? data = null)
     {
@@ -242,6 +243,35 @@ public class CabSoundEngineTests
         Assert.Equal("+2 dB", output.Popups.Single().Value);
         Assert.Equal(2, engine.Current.BackglassDb);
         Assert.Equal(12 / 13.0, output.Popups.Single().Level, 3);
+    }
+
+    [Fact]
+    public void AtLimit_DoesNotScheduleRedundantWrites()
+    {
+        var (engine, output) = OnTableA(Data(new TableLevel("VP.AtMax", 100, 66, 3, 0, 0)));
+        engine.TableChanged("VP.AtMax", 0);
+        output.Includes.Clear();
+        output.Saves.Clear();
+
+        engine.Handle(CabAction.BackglassUp, 10);
+        engine.Handle(CabAction.TableUp, 10);
+        engine.Tick(10_000);
+
+        Assert.Empty(output.Includes);
+        Assert.Empty(output.Saves);
+    }
+
+    [Fact]
+    public void VolumeOnlyEdit_DoesNotRewriteIncludeFile()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetTableValue("VP.A", LevelField.Volume, 55, 10);
+        engine.Tick(10_000);
+
+        Assert.Equal([55], output.Volumes);
+        Assert.Empty(output.Includes);
+        Assert.Single(output.Saves);
     }
 
     [Fact]

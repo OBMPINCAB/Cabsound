@@ -36,11 +36,11 @@ public static class ProgramVolumeFix
         return wrong;
     }
 
-    /// <summary>"" when the process is gone or is Windows' own (pid 0).</summary>
+    /// <summary>"" when the process is gone, elevated/inaccessible, or Windows' own (pid 0).</summary>
     private static string ProcessName(int pid)
     {
         if (pid == 0) return "";
         try { using var p = Process.GetProcessById(pid); return p.ProcessName; }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return ""; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { return ""; }
     }
 }

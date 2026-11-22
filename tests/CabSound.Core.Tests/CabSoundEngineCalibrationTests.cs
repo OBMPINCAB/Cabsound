@@ -3,7 +3,7 @@ using Xunit;
 
 namespace CabSound.Core.Tests;
 
-/// <summary>Calibration in the engine: the wizard's date and values, and calibration mode.</summary>
+/// <summary>Speaker check / test mode in the engine.</summary>
 public class CabSoundEngineCalibrationTests
 {
     private const string Table = "VP.Some Table";
@@ -27,47 +27,13 @@ public class CabSoundEngineCalibrationTests
         new(new GroupLevels(-12, 0, 0, 0), false, 10,
             [new TableLevel("System", 80, 66, 0, 0, 0), new TableLevel(Table, 40, 66, 2, 0, -1)])
         {
-            SsfBoostLimitDb = 6, GlobalVolume = 50, Presets = Presets.Defaults(null, null),
+            SsfBoostLimitDb = 6, GlobalVolume = 50,
         };
 
     private static (CabSoundEngine Engine, FakeOutput Out) Engine(CabSoundData? data = null)
     {
         var output = new FakeOutput();
         return (new CabSoundEngine(data ?? Data(), output), output);
-    }
-
-    // --- What the Calibration tab shows ---
-
-    [Fact]
-    public void State_NeverCalibrated_ShowsNoDate_NotChangedByHand()
-    {
-        var (engine, _) = Engine();
-
-        engine.SetCalibrationGroup(SsfGroup.Front, -1, 0);
-
-        Assert.Null(engine.State.CalibratedOn);
-        Assert.False(engine.State.CalibrationChangedByHand);
-        Assert.Null(engine.State.ExciterLimit);
-        Assert.False(engine.State.Calibrating);
-    }
-
-    [Fact]
-    public void State_ShowsCalibrationInfo()
-    {
-        var data = Data() with
-        {
-            CalibratedOn = "2026-11-12", CalibratedValues = new GroupLevels(-12, 0, 0, 0), ExciterLimit = new ExciterLimit(60, "2026-11-12"),
-        };
-        var (engine, _) = Engine(data);
-
-        Assert.Equal("2026-11-12", engine.State.CalibratedOn);
-        Assert.False(engine.State.CalibrationChangedByHand);
-        Assert.Equal(new ExciterLimit(60, "2026-11-12"), engine.State.ExciterLimit);
-
-        engine.SetCalibrationGroup(SsfGroup.Front, -1, 0);
-
-        Assert.Equal("2026-11-12", engine.State.CalibratedOn);
-        Assert.True(engine.State.CalibrationChangedByHand);
     }
 
     [Fact]
@@ -88,13 +54,10 @@ public class CabSoundEngineCalibrationTests
         Assert.Equal("Other Card", engine.State.SoundCardName);
     }
 
-    // --- Calibration mode ---
-
     private static readonly SoundSettings Sound = new();
     private static readonly DateOnly Today = new(2026, 11, 12);
     private static readonly GroupLevels Flat = new(-6, -6, -6, 0); // trial 0 / 0 / 0 minus the boost limit
 
-    /// <summary>What the engine writes for this table outside calibration mode.</summary>
     private static (string Include, int Volume) Normal(string key, CabSoundData? data = null)
     {
         var (engine, output) = Engine(data);
@@ -177,21 +140,6 @@ public class CabSoundEngineCalibrationTests
     }
 
     [Fact]
-    public void LimitCheckTrial_NeverAboveZero()
-    {
-        // Calibration set by hand above 0; the limit check's trial = calibration - highest + boost limit
-        var (engine, output) = Calibrating(Data() with { Calibration = new GroupLevels(Backglass: 10, Rear: 0, Front: 4, Sub: 0) });
-
-        engine.SetCalibrationTrial(new GroupLevels(Backglass: 6, Rear: -4, Front: 0, Sub: 0), null);
-
-        Assert.Equal(EqApoFile.BuildCalibration(new GroupLevels(Backglass: 0, Rear: -10, Front: -6, Sub: 0), null, Sound), output.Includes[^1]);
-
-        engine.SetCalibrationTrial(new GroupLevels(16, 6, 10, 0), null);
-
-        Assert.DoesNotContain(output.Includes[^1].Split("\r\n"), l => l.StartsWith("Preamp: ") && l != "Preamp: 0 dB");
-    }
-
-    [Fact]
     public void Volume_GoesToWindowsAtOnce_Clamped()
     {
         var (engine, output) = Calibrating();
@@ -224,88 +172,19 @@ public class CabSoundEngineCalibrationTests
     }
 
     [Fact]
-    public void WindowEditsWhileCalibrating_LeaveTheVolumeAndTheTrialFileAlone()
-    {
-        var (engine, output) = Calibrating();
-        engine.SetCalibrationVolume(35);
-
-        engine.SetGlobal(90, 0);
-        engine.SetTableValue("System", LevelField.Volume, 55, 0);
-        engine.SetNightMode(true);
-        engine.SetCalibrationGroup(SsfGroup.Front, -4, 0);
-        engine.Tick(10_000);
-
-        Assert.Equal(35, output.Volumes[^1]);
-        Assert.Equal(EqApoFile.BuildCalibration(Flat, null, Sound), output.Includes[^1]);
-    }
-
-    [Fact]
-    public void Cancel_RestoresFileAndVolume()
+    public void End_RestoresFileAndVolume()
     {
         var (engine, output) = Calibrating();
         engine.SetCalibrationTrial(new GroupLevels(-3, -5, 0, 0), 60);
         engine.SetCalibrationVolume(70);
 
-        engine.EndCalibration(null, Today, 0);
+        engine.EndCalibration();
         engine.Tick(10_000);
 
         Assert.False(engine.Calibrating);
         Assert.Equal(Normal("System").Include, output.Includes[^1]);
         Assert.Equal(40, output.Volumes[^1]); // System 80 x global 50 %
-        Assert.Equal(new GroupLevels(-12, 0, 0, 0), engine.State.Calibration);
-        Assert.Null(engine.State.CalibratedOn);
-        Assert.False(engine.State.CanUndo);
         Assert.Empty(output.Saves);
-    }
-
-    [Fact]
-    public void Apply_SavesValuesDateAndUndoPoint()
-    {
-        var (engine, output) = Calibrating(Data() with { Calibration = new GroupLevels(-12, 0, 0, 7) });
-
-        engine.EndCalibration(new GroupLevels(Backglass: -3, Rear: -2, Front: 0, Sub: 99), Today, 0);
-
-        var expected = new GroupLevels(Backglass: -3, Rear: -2, Front: 0, Sub: 7);
-        Assert.False(engine.Calibrating);
-        Assert.Equal(expected, engine.State.Calibration);
-        Assert.Equal("2026-11-12", engine.State.CalibratedOn);
-        Assert.False(engine.State.CalibrationChangedByHand);
-        Assert.True(engine.State.CanUndo);
-        Assert.Equal(40, output.Volumes[^1]);
-        Assert.Equal(Normal("System", Data() with { Calibration = expected }).Include, output.Includes[^1]);
-
-        Assert.Empty(output.Saves);
-        engine.Tick(2000);
-        Assert.Equal(expected, output.Saves[^1].Calibration);
-        Assert.Equal("2026-11-12", output.Saves[^1].CalibratedOn);
-        Assert.Equal(expected, output.Saves[^1].CalibratedValues);
-    }
-
-    [Fact]
-    public void Apply_ClampsLikeTheSliders()
-    {
-        var (engine, _) = Calibrating();
-
-        engine.EndCalibration(new GroupLevels(Backglass: -40, Rear: 12, Front: 0, Sub: 0), Today, 0);
-
-        Assert.Equal(new GroupLevels(Backglass: -30, Rear: 10, Front: 0, Sub: 0), engine.State.Calibration);
-        Assert.False(engine.State.CalibrationChangedByHand);
-    }
-
-    [Fact]
-    public void Apply_ThenUndo_BringsTheOldCalibrationAndDateBack()
-    {
-        var before = Data() with { CalibratedOn = "2026-10-01", CalibratedValues = new GroupLevels(-12, 0, 0, 0) };
-        var (engine, output) = Calibrating(before);
-        engine.EndCalibration(new GroupLevels(-3, -2, 0, 0), Today, 0);
-
-        engine.Undo(0);
-        engine.Tick(2000);
-
-        Assert.Equal(new GroupLevels(-12, 0, 0, 0), engine.State.Calibration);
-        Assert.Equal("2026-10-01", engine.State.CalibratedOn);
-        Assert.False(engine.State.CalibrationChangedByHand);
-        Assert.Equal(Normal("System").Include, output.Includes[^1]);
     }
 
     [Fact]
@@ -346,8 +225,6 @@ public class CabSoundEngineCalibrationTests
         Assert.False(engine.Calibrating);
         Assert.Equal(Normal("System").Include, output.Includes[^1]);
         Assert.Equal(40, output.Volumes[^1]);
-        Assert.Equal(new GroupLevels(-12, 0, 0, 0), output.Saves[^1].Calibration);
-        Assert.Null(output.Saves[^1].CalibratedOn);
     }
 
     [Fact]
@@ -355,12 +232,10 @@ public class CabSoundEngineCalibrationTests
     {
         var (engine, output) = Engine();
 
-        engine.EndCalibration(new GroupLevels(-3, -2, 0, 0), Today, 0);
+        engine.EndCalibration();
         engine.Tick(10_000);
 
         Assert.Equal(0, output.Calls);
-        Assert.Equal(new GroupLevels(-12, 0, 0, 0), engine.State.Calibration);
-        Assert.False(engine.State.CanUndo);
     }
 
     [Fact]
@@ -383,7 +258,7 @@ public class CabSoundEngineCalibrationTests
     {
         var (engine, output) = Calibrating();
         engine.SetCalibrationTrial(new GroupLevels(-3, -5, 0, 0), 60);
-        engine.EndCalibration(null, Today, 0);
+        engine.EndCalibration();
 
         Assert.True(engine.BeginCalibration());
 
@@ -391,32 +266,17 @@ public class CabSoundEngineCalibrationTests
         Assert.Equal(10, output.Volumes[^1]);
     }
 
-    [Theory]
-    [InlineData(60)]
-    [InlineData(null)]
-    public void SaveExciterLimit_StoresCutAndDate(int? cut)
-    {
-        var (engine, output) = Engine();
-
-        engine.SaveExciterLimit(cut, Today, 0);
-
-        Assert.Equal(new ExciterLimit(cut, "2026-11-12"), engine.State.ExciterLimit);
-        Assert.Empty(output.Saves);
-        engine.Tick(2000);
-        Assert.Equal(new ExciterLimit(cut, "2026-11-12"), output.Saves[^1].ExciterLimit);
-    }
-
-    // --- Speaker check: the jack swap fix while the check is open, and its saved result ---
-
     [Fact]
-    public void SetSound_WhileCalibrating_RewritesTheCheckFileWithTheJackSwap()
+    public void SetSound_WhileCalibrating_RewritesTheCheckFileImmediately()
     {
         var (engine, output) = Calibrating();
         var swapped = Sound with { JacksSwapped = true };
+        var countBefore = output.Includes.Count;
 
         engine.SetSound(swapped, 0);
-        engine.Tick(10_000);
 
+        // Written immediately without waiting for Tick / WriteScheduler
+        Assert.Equal(countBefore + 1, output.Includes.Count);
         Assert.Equal(EqApoFile.BuildCalibration(Flat, null, swapped), output.Includes[^1]);
         Assert.Contains("Copy: SL=RL SR=RR RL=SL RR=SR", output.Includes[^1]);
     }
@@ -427,7 +287,7 @@ public class CabSoundEngineCalibrationTests
         var (engine, output) = Calibrating();
         engine.SetSound(Sound with { JacksSwapped = true }, 0);
 
-        engine.EndCalibration(null, Today, 0);
+        engine.EndCalibration();
         engine.Tick(10_000);
 
         Assert.Equal(Normal("System", Data() with { Sound = Sound with { JacksSwapped = true } }).Include, output.Includes[^1]);
@@ -483,7 +343,7 @@ public class CabSoundEngineCalibrationTests
         engine.BeginCalibration();
         Assert.True(engine.State.Calibrating);
 
-        engine.EndCalibration(null, Today, 0);
+        engine.EndCalibration();
         Assert.False(engine.State.Calibrating);
     }
 }

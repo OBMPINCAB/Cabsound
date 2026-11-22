@@ -28,10 +28,6 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     private readonly VolumeBook _book = new(data.Tables, data.SsfLimitDb, data.SsfBoostLimitDb);
     private readonly WriteScheduler _writes = new();
 
-    /// <summary>The six presets (never null in here; old data gets them from the cabinet's old low cuts).</summary>
-    private List<Preset> _presets = Presets.Normalize(data.Presets,
-        LowCutChoices.Cabinet(data.SoundOrDefault, LowCutGroup.Backbox), LowCutChoices.Cabinet(data.SoundOrDefault, LowCutGroup.Exciters));
-
     public string CurrentTable { get; private set; } = PinVolImport.SystemRow;
 
     /// <summary>Levels of the running table (System volume + 0 offsets if it's new).</summary>
@@ -48,12 +44,12 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         output.WriteInclude(Include());
     }
 
-    // --- Calibration mode: while a calibration window is open ---
+    // --- Speaker check / test mode: while the speaker check window is open ---
 
     public const string PopperRow = "PinUP Popper";
 
     /// <summary>
-    /// A calibration window is open: CabSound.txt holds the trial levels only (no preset, no table), Windows
+    /// Speaker check window is open: CabSound.txt holds the trial levels only (no table), Windows
     /// volume belongs to the window's slider, and level keys, volume keys and the menu do nothing.
     /// </summary>
     public bool Calibrating { get; private set; }
@@ -64,7 +60,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     private GroupLevels _trial;
     private int? _trialExciterCut;
 
-    /// <summary>Starts calibration mode: flat trial, volume 10 %. false (and nothing changes) while a table runs.</summary>
+    /// <summary>Starts test mode: flat trial, volume 10 %. false (and nothing changes) while a table runs.</summary>
     public bool BeginCalibration()
     {
         if (TableRunning) return false;
@@ -76,44 +72,27 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         return true;
     }
 
-    /// <summary>The levels to try (written lowered by the boost limit, as a table's are) and the exciter low cut; written at once.</summary>
-    public void SetCalibrationTrial(GroupLevels trial, int? exciterCut)
+    /// <summary>The levels to try (written lowered by the boost limit, as a table's are); written at once.</summary>
+    public void SetCalibrationTrial(GroupLevels trial, int? exciterCut = null)
     {
         if (!Calibrating) return;
         (_trial, _trialExciterCut) = (trial, exciterCut);
         output.WriteInclude(Include());
     }
 
-    /// <summary>The calibration window's volume slider, 0..100, applied at once.</summary>
+    /// <summary>The speaker check window's volume slider, 0..100, applied at once.</summary>
     public void SetCalibrationVolume(int percent)
     {
         if (Calibrating) output.SetVolume(Math.Clamp(percent, 0, 100));
     }
 
-    /// <summary>
-    /// Leaves calibration mode: the normal file and the table's volume are written again. apply = the new
-    /// calibration to keep (Sub stays as it is), with an undo point; null = nothing is saved.
-    /// </summary>
-    public void EndCalibration(GroupLevels? apply, DateOnly today, long nowMs)
+    /// <summary>Leaves test mode: the normal file and the table's volume are written again.</summary>
+    public void EndCalibration()
     {
         if (!Calibrating) return;
         Calibrating = false;
-        if (apply is { } a)
-        {
-            SaveSettingsUndoPoint();
-            var next = ClampCalibration(a with { Sub = data.Calibration.Sub });
-            data = data with { Calibration = next, CalibratedOn = today.ToString("yyyy-MM-dd"), CalibratedValues = next };
-            _writes.DataChanged(nowMs);
-        }
         ApplyVolume();
         output.WriteInclude(Include());
-    }
-
-    /// <summary>The limit check's result (see LowCutChoices.IsRisky); only the rattle warning uses it.</summary>
-    public void SaveExciterLimit(int? cut, DateOnly today, long nowMs)
-    {
-        data = data with { ExciterLimit = new ExciterLimit(cut, today.ToString("yyyy-MM-dd")) };
-        _writes.DataChanged(nowMs);
     }
 
     /// <summary>A finished speaker check: its one-line verdict, shown on the Sound tab.</summary>
@@ -123,7 +102,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         _writes.DataChanged(nowMs);
     }
 
-    /// <summary>Where a cabinet window was left when it closed, and its rotation.</summary>
+    /// <summary>Where the speaker check window was left when it closed, and its rotation.</summary>
     public void SaveToolWindowPlace(ToolWindowPlace place, long nowMs)
     {
         if (data.ToolWindow == place) return;
@@ -158,7 +137,6 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         switch (e.Row)
         {
             case MenuRow.TableVolume: ChangeVolume(e.Direction, nowMs, false); break;
-            case MenuRow.Preset: StepPreset(e.Direction, nowMs); break;
             case MenuRow.Backbox: ChangeSsf(SsfGroup.Backglass, e.Direction, nowMs, false); break;
             case MenuRow.FrontExciters: ChangeSsf(SsfGroup.Front, e.Direction, nowMs, false); break;
             case MenuRow.RearExciters: ChangeSsf(SsfGroup.Rear, e.Direction, nowMs, false); break;
@@ -167,9 +145,6 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             case MenuRow.GlobalVolume: ChangeGlobal(e.Direction, nowMs, false); break;
             case MenuRow.NightMode: SetNightMode(e.Direction > 0); break;
             case MenuRow.Reset: Reset(CurrentTable, nowMs); break;
-            case MenuRow.BackToPreset: SaveUndoPoint([CurrentTable]); BackToPreset(CurrentTable, nowMs); break;
-            case MenuRow.SaveToPreset: SaveToPreset(CurrentTable, nowMs); break;
-            case MenuRow.AllOnPreset: PutAllOnPreset(Current.Preset, nowMs); break;
             default:
                 var overlays = data.Overlays ?? OverlayLayout.Defaults([]);
                 SetOverlay(e.Window, OverlayEditor.Step(overlays.Get(e.Window), e.Row, e.Direction, monitors), nowMs);
@@ -177,12 +152,12 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         }
     }
 
-    // --- Window edits (step E): no pop-up; nothing happens when nothing changed ---
+    // --- Window edits: no pop-up; nothing happens when nothing changed ---
 
     /// <summary>Sets any table's levels (the table is levels.Name).</summary>
     public void SetLevels(TableLevel levels, long nowMs) => Store([levels], nowMs);
 
-    /// <summary>System volume, own adjustments 0, the preset's low cuts; Volume2 and the preset kept.</summary>
+    /// <summary>System volume, own adjustments 0, cabinet's low cuts; Volume2 kept.</summary>
     public void Reset(string table, long nowMs)
     {
         var volume = _book.Get(PinVolImport.SystemRow).Volume;
@@ -192,118 +167,16 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         }], nowMs);
     }
 
-    /// <summary>Copies volume, preset, SSF offsets and low cuts; each target keeps its name and Volume2.</summary>
+    /// <summary>Copies volume, SSF offsets and low cuts; each target keeps its name and Volume2.</summary>
     public void CopyLevels(string from, IEnumerable<string> to, long nowMs)
     {
         var s = _book.Get(from);
         Store(to.Where(name => name != from).Select(name => _book.Get(name) with
         {
             Volume = s.Volume, BackglassDb = s.BackglassDb, RearDb = s.RearDb, FrontDb = s.FrontDb, SubDb = s.SubDb,
-            BackboxLowCut = s.BackboxLowCut, ExciterLowCut = s.ExciterLowCut, Preset = s.Preset,
+            BackboxLowCut = s.BackboxLowCut, ExciterLowCut = s.ExciterLowCut,
         }).ToList(), nowMs);
     }
-
-    // --- Presets ---
-
-    /// <summary>Puts one table on a preset (0..5); nothing happens when it is already on it.</summary>
-    public void SetPreset(string table, int index, long nowMs) =>
-        SetLevels(_book.Get(table) with { Preset = Presets.Index(index) }, nowMs);
-
-    /// <summary>The running table's next (+1) or previous (-1) preset, going round the six.</summary>
-    public void StepPreset(int direction, long nowMs) =>
-        SetPreset(CurrentTable, (Presets.Index(Current.Preset) + direction + Presets.Count) % Presets.Count, nowMs);
-
-    /// <summary>
-    /// Puts many tables on a preset in one go. clearOwn also removes each table's own adjustments and own
-    /// low cuts (volume kept), so the tables sound exactly like the preset.
-    /// </summary>
-    public void PutOnPreset(IEnumerable<string> tables, int index, bool clearOwn, long nowMs)
-    {
-        var preset = Presets.Index(index);
-        Store(tables.Distinct().Select(name =>
-        {
-            var t = _book.Get(name) with { Preset = preset };
-            return clearOwn
-                ? t with { BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0, BackboxLowCut = null, ExciterLowCut = null }
-                : t;
-        }).ToList(), nowMs);
-    }
-
-    // --- The menu's Save page (each with its own undo point, except BackToPreset: the caller sets it) ---
-
-    /// <summary>The table sounds like its preset again: own adjustments 0, own low cuts gone. Volume and preset kept.</summary>
-    public void BackToPreset(string table, long nowMs) =>
-        Store([_book.Get(table) with { BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0, BackboxLowCut = null, ExciterLowCut = null }], nowMs);
-
-    /// <summary>
-    /// The table's preset takes the levels and low cuts this table gets right now (preset + own adjustment,
-    /// within the limits); the table's own adjustment and low cuts are cleared, so it sounds the same.
-    /// Every other table on that preset follows, keeping its own adjustment on top. Undo restores both.
-    /// </summary>
-    public void SaveToPreset(string table, long nowMs)
-    {
-        var t = _book.Get(table);
-        var (index, gets) = (Presets.Index(t.Preset), Effective(t));
-        _undo = new UndoPoint(new() { [table] = _book.Find(table) }, SettingsNow());
-        ReplacePreset(index, _presets[index] with
-        {
-            BackboxDb = gets.BackglassDb, FrontDb = gets.FrontDb, RearDb = gets.RearDb,
-            BackboxCut = gets.BackboxLowCut, ExciterCut = gets.ExciterLowCut,
-        }, nowMs);
-        Store([t with { BackglassDb = 0, RearDb = 0, FrontDb = 0, BackboxLowCut = null, ExciterLowCut = null }], nowMs);
-    }
-
-    /// <summary>Every table (the System row too, so new tables follow) moves to this preset; own adjustments stay. Undo puts them back.</summary>
-    public void PutAllOnPreset(int index, long nowMs)
-    {
-        var names = _book.All().Select(t => t.Name).ToList();
-        SaveUndoPoint(names);
-        PutOnPreset(names, index, clearOwn: false, nowMs);
-    }
-
-    /// <summary>One value of a preset from the window. Levels stay within the limits (no value = 0); low cuts as given.</summary>
-    public void SetPresetValue(int index, PresetField field, int? value, long nowMs)
-    {
-        if (index < 0 || index >= Presets.Count) return;
-        var p = _presets[index];
-        var db = Math.Clamp(value ?? 0, -data.SsfLimitDb, data.SsfBoostLimitDb);
-        ReplacePreset(index, field switch
-        {
-            PresetField.Backbox => p with { BackboxDb = db },
-            PresetField.Front => p with { FrontDb = db },
-            PresetField.Rear => p with { RearDb = db },
-            PresetField.BackboxCut => p with { BackboxCut = value },
-            _ => p with { ExciterCut = value },
-        }, nowMs);
-    }
-
-    public void RenamePreset(int index, string name, long nowMs)
-    {
-        if (index < 0 || index >= Presets.Count) return;
-        ReplacePreset(index, _presets[index] with { Name = Presets.Named(name, index) }, nowMs);
-    }
-
-    /// <summary>Copies one preset's levels and low cuts into another; the target keeps its name.</summary>
-    public void CopyPreset(int from, int to, long nowMs)
-    {
-        if (from < 0 || from >= Presets.Count || to < 0 || to >= Presets.Count) return;
-        ReplacePreset(to, _presets[from] with { Name = _presets[to].Name }, nowMs);
-    }
-
-    /// <summary>Saves a changed preset; the file is rewritten only when the running table is on it and its sound changed.</summary>
-    private void ReplacePreset(int index, Preset next, long nowMs)
-    {
-        var before = _presets[index];
-        if (next == before) return;
-        _presets = [.. _presets.Select((p, i) => i == index ? next : p)];
-        _writes.DataChanged(nowMs);
-        if (Presets.Index(Current.Preset) == index && next with { Name = before.Name } != before) _writes.IncludeChanged(nowMs);
-    }
-
-    private Preset PresetOf(TableLevel t) => _presets[Presets.Index(t.Preset)];
-
-    /// <summary>What the table really gets: preset + own adjustment within the limits, low cuts filled in.</summary>
-    private TableLevel Effective(TableLevel t) => PresetLevels.Effective(t, PresetOf(t), data.SsfLimitDb, data.SsfBoostLimitDb);
 
     public void SetGlobal(int level, long nowMs) => SetLevel(data with { GlobalVolume = Math.Clamp(level, 0, 100) }, nowMs);
 
@@ -336,12 +209,14 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         SetLevels(group == LowCutGroup.Backbox ? t with { BackboxLowCut = value } : t with { ExciterLowCut = value }, nowMs);
     }
 
-    /// <summary>Cabinet sound settings (low cut mode, 250 Hz dip, jack swap); nothing happens when unchanged.</summary>
+    /// <summary>Cabinet sound settings (low cuts, 250 Hz dip, jack swap); nothing happens when unchanged.</summary>
     public void SetSound(SoundSettings sound, long nowMs)
     {
         if (sound == data.SoundOrDefault) return;
         data = data with { Sound = sound };
-        _writes.IncludeChanged(nowMs);
+        // During speaker check, apply immediately so the very next test sound uses the new jack swap
+        if (Calibrating) output.WriteInclude(Include());
+        else _writes.IncludeChanged(nowMs);
         _writes.DataChanged(nowMs);
     }
 
@@ -409,22 +284,19 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     {
         get
         {
-            var (t, e) = (Current, Effective(Current));
+            var t = Current;
             var (c, sub, boost) = (data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
-            return new EngineState(CurrentTable, t, EqApoFile.AppliedLevels(e, c, sub, boost),
-                EqApoFile.Headroom(e, c, sub, boost), c, data.SsfLimitDb, boost,
+            return new EngineState(CurrentTable, t, EqApoFile.AppliedLevels(t, c, sub, boost),
+                EqApoFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
-                data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId, _presets.ToList(),
-                Calibrating, data.CalibratedOn,
-                CalibrationChangedByHand: data.CalibratedOn is not null && data.CalibratedValues != c, data.ExciterLimit, data.DeviceName,
-                data.SpeakerCheck, data.ToolWindow);
+                data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId,
+                Calibrating, data.DeviceName, data.SpeakerCheck, data.ToolWindow);
         }
     }
 
     /// <summary>One window gesture's "before": the table rows it touches (null = row didn't exist), or the settings.</summary>
     private sealed record UndoPoint(Dictionary<string, TableLevel?>? Rows,
-        (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound, List<Preset> Presets,
-            string? CalibratedOn, GroupLevels? CalibratedValues)? Settings);
+        (GroupLevels Calibration, int Global, int Night, SoundSettings? Sound)? Settings);
 
     private UndoPoint? _undo;
 
@@ -435,9 +307,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     /// <summary>Before a window gesture on calibration / global / night levels / sound settings. Undo restores only those.</summary>
     public void SaveSettingsUndoPoint() => _undo = new UndoPoint(null, SettingsNow());
 
-    private (GroupLevels, int, int, SoundSettings?, List<Preset>, string?, GroupLevels?) SettingsNow() =>
-        (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound, _presets.ToList(),
-            data.CalibratedOn, data.CalibratedValues);
+    private (GroupLevels, int, int, SoundSettings?) SettingsNow() =>
+        (data.Calibration, data.GlobalVolume, data.NightVolume, data.Sound);
 
     /// <summary>One level; button and tray changes made since, elsewhere, stay.</summary>
     public void Undo(long nowMs)
@@ -453,9 +324,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             data = data with
             {
                 Calibration = s.Calibration, GlobalVolume = s.Global, NightVolume = s.Night, Sound = s.Sound,
-                CalibratedOn = s.CalibratedOn, CalibratedValues = s.CalibratedValues,
             };
-            _presets = s.Presets;
         }
         ApplyVolume();
         _writes.IncludeChanged(nowMs);
@@ -473,22 +342,29 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     private void Store(IReadOnlyList<TableLevel> levels, long nowMs)
     {
-        var changed = levels.Where(t => _book.Get(t.Name) != t).ToList();
+        var changed = levels.Select(t => (Before: _book.Get(t.Name), After: t)).Where(x => x.Before != x.After).ToList();
         if (changed.Count == 0) return;
-        foreach (var t in changed) _book.Set(t);
+        foreach (var (_, after) in changed) _book.Set(after);
         _writes.DataChanged(nowMs);
-        if (changed.Any(t => t.Name == CurrentTable))
+
+        if (changed.FirstOrDefault(x => x.After.Name == CurrentTable) is { After: not null } cur)
         {
-            ApplyVolume();
-            _writes.IncludeChanged(nowMs);
+            if (cur.Before.Volume != cur.After.Volume) ApplyVolume();
+            if (cur.Before.BackglassDb != cur.After.BackglassDb
+                || cur.Before.FrontDb != cur.After.FrontDb
+                || cur.Before.RearDb != cur.After.RearDb
+                || cur.Before.SubDb != cur.After.SubDb
+                || cur.Before.BackboxLowCut != cur.After.BackboxLowCut
+                || cur.Before.ExciterLowCut != cur.After.ExciterLowCut)
+                _writes.IncludeChanged(nowMs);
         }
     }
 
     public void Tick(long nowMs) => Write(_writes.Due(nowMs));
 
     /// <summary>
-    /// On exit: always write both files, so a write that failed earlier is repaired too. An open calibration
-    /// ends first, so the normal file and the table's volume are left behind, never the trial state.
+    /// On exit: always write both files, so a write that failed earlier is repaired too. An open speaker
+    /// check ends first, so the normal file and the table's volume are left behind, never the trial state.
     /// </summary>
     public void Flush()
     {
@@ -501,31 +377,41 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         Write((true, true));
     }
 
-    public CabSoundData Snapshot() => data with { Tables = _book.All(), Presets = _presets.ToList() };
+    public CabSoundData Snapshot() => data with { Tables = _book.All() };
 
     /// <summary>Table volume change per press, 1..10 (saved).</summary>
     public void SetVolumeStep(int step, long nowMs)
     {
-        data = data with { VolumeStep = Math.Clamp(step, 1, 10) };
+        var clamped = Math.Clamp(step, 1, 10);
+        if (clamped == data.VolumeStep) return;
+        data = data with { VolumeStep = clamped };
         _writes.DataChanged(nowMs);
     }
 
     private void ChangeVolume(int direction, long nowMs, bool popup)
     {
+        var before = Current.Volume;
         var t = _book.ChangeVolume(CurrentTable, direction * data.VolumeStep);
-        ApplyVolume();
+        if (t.Volume != before)
+        {
+            ApplyVolume();
+            _writes.DataChanged(nowMs);
+        }
         if (popup) output.ShowPopup(new PopupInfo(CurrentTable, "Table volume", $"{t.Volume}", false, t.Volume / 100.0));
-        _writes.DataChanged(nowMs);
     }
 
     /// <summary>Global keys change whichever level is active: Night in night mode, else Global.</summary>
     private void ChangeGlobal(int direction, long nowMs, bool popup)
     {
-        var level = Math.Clamp(ActiveGlobal + direction * data.VolumeStep, 0, 100);
-        data = NightMode ? data with { NightVolume = level } : data with { GlobalVolume = level };
-        ApplyVolume();
+        var before = ActiveGlobal;
+        var level = Math.Clamp(before + direction * data.VolumeStep, 0, 100);
+        if (level != before)
+        {
+            data = NightMode ? data with { NightVolume = level } : data with { GlobalVolume = level };
+            ApplyVolume();
+            _writes.DataChanged(nowMs);
+        }
         if (popup) output.ShowPopup(new PopupInfo(CurrentTable, NightMode ? "Night volume" : "Global volume", $"{level}", false, level / 100.0));
-        _writes.DataChanged(nowMs);
     }
 
     private void ToggleNightMode()
@@ -540,39 +426,38 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     /// <summary>Windows volume = table volume x active global level (PinVol's model).</summary>
     private void ApplyVolume()
     {
-        if (Calibrating) return; // the volume belongs to the calibration window's slider
+        if (Calibrating) return; // the volume belongs to the speaker check window's slider
         output.SetVolume((int)Math.Round(_book.Get(CurrentTable).Volume * ActiveGlobal / 100.0, MidpointRounding.AwayFromZero));
     }
 
     private void ChangeSsf(SsfGroup group, int delta, long nowMs, bool popup)
     {
         var (cut, boost) = (data.SsfLimitDb, data.SsfBoostLimitDb);
-        var t = Current;
-        var presetDb = PresetLevels.PresetDb(PresetOf(t), group);
-        var total = presetDb + Own(t, group);
-        // A press that would push preset + own adjustment past a limit changes nothing, so no press is lost on the way back
-        var blocked = delta > 0 ? total >= boost : total <= -cut;
+        var before = Current;
+        var current = Own(before, group);
+        var blocked = delta > 0 ? current >= boost : current <= -cut;
+        var t = before;
         if (!blocked)
         {
-            // Stored sum beyond the other limit (old import, or the preset was switched): pull the own adjustment
-            // in to the limit first, so this press is heard
-            var pulled = Math.Clamp(total, -cut, boost) - presetDb;
-            if (pulled != Own(t, group)) _book.Set(WithOwn(t, group, pulled));
+            var pulled = Math.Clamp(current, -cut, boost);
+            if (pulled != current) _book.Set(WithOwn(before, group, pulled));
             t = _book.ChangeSsf(CurrentTable, group, delta);
         }
-        // The pop-up shows what the table really gets: preset + own adjustment
-        var e = Effective(t);
-        var (name, value) = group switch
+        var value = Math.Clamp(Own(t, group), -cut, boost);
+        var name = group switch
         {
-            SsfGroup.Backglass => ("Backbox", e.BackglassDb),
-            SsfGroup.Front => ("Front exciters", e.FrontDb),
-            _ => ("Rear exciters", e.RearDb),
+            SsfGroup.Backglass => "Backbox",
+            SsfGroup.Front => "Front exciters",
+            _ => "Rear exciters",
         };
         var level = Math.Clamp((value + cut) / (double)(cut + boost), 0, 1);
-        var atLimit = PresetLevels.AtLimit(t, PresetOf(t), group, cut, boost);
+        var atLimit = Own(t, group) <= -cut || Own(t, group) >= boost;
         if (popup) output.ShowPopup(new PopupInfo(CurrentTable, name, $"{value:+0;-0;0} dB", atLimit, level));
-        _writes.IncludeChanged(nowMs);
-        _writes.DataChanged(nowMs);
+        if (t != before)
+        {
+            _writes.IncludeChanged(nowMs);
+            _writes.DataChanged(nowMs);
+        }
     }
 
     private static int Own(TableLevel t, SsfGroup group) => group switch
@@ -605,12 +490,19 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     private string Include()
     {
+        var sound = data.SoundOrDefault;
         if (Calibrating)
         {
             var boost = data.SsfBoostLimitDb;
             return EqApoFile.BuildCalibration(
-                new GroupLevels(_trial.Backglass - boost, _trial.Rear - boost, _trial.Front - boost, 0), _trialExciterCut, data.SoundOrDefault);
+                new GroupLevels(_trial.Backglass - boost, _trial.Rear - boost, _trial.Front - boost, 0), _trialExciterCut, sound);
         }
-        return EqApoFile.Build(Effective(_book.Get(CurrentTable)), data.Calibration, data.SoundOrDefault, data.SubConnected, data.SsfBoostLimitDb);
+        var t = _book.Get(CurrentTable);
+        var withCuts = t with
+        {
+            BackboxLowCut = LowCutChoices.Effective(sound, LowCutGroup.Backbox, t.BackboxLowCut),
+            ExciterLowCut = LowCutChoices.Effective(sound, LowCutGroup.Exciters, t.ExciterLowCut),
+        };
+        return EqApoFile.Build(withCuts, data.Calibration, sound, data.SubConnected, data.SsfBoostLimitDb);
     }
 }

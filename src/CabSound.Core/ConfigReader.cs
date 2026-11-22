@@ -78,8 +78,8 @@ public static partial class ConfigReader
                 case "preamp" when part is Part.All or Part.Sub: dropped.Add(line); break;
                 case "filter" when part == Part.Sub: dropped.Add(line); break;
                 case "copy" when SideRearSwap().IsMatch(value): swapped = true; swapLine = line; break;
-                case "filter" when wired && HighPass().Match(value) is { Success: true } hp:
-                    foreach (var p in Split(part)) cuts[p].Add(int.Parse(hp.Groups[1].Value));
+                case "filter" when wired && HighPass().Match(value) is { Success: true } hp && int.TryParse(hp.Groups[1].Value, out var hz):
+                    foreach (var p in Split(part)) cuts[p].Add(hz);
                     cutLines.Add(line);
                     break;
                 case "filter" when wired && Dip().IsMatch(value):
@@ -136,8 +136,8 @@ public static partial class ConfigReader
         var set = channels.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
         if (set.SetEquals(["ALL"])) return Part.All;
         if (set.SetEquals(["L", "R"])) return Part.Backbox;
-        if (set.SetEquals(["SL", "SR"])) return Part.Front;
-        if (set.SetEquals(["RL", "RR"])) return Part.Rear;
+        if (set.SetEquals(["RL", "RR"])) return Part.Front;
+        if (set.SetEquals(["SL", "SR"])) return Part.Rear;
         if (set.SetEquals(["SL", "SR", "RL", "RR"])) return Part.Exciters;
         if (set.SetEquals(["SUB"])) return Part.Sub;
         return Part.Other;

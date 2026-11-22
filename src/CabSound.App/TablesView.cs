@@ -19,17 +19,15 @@ public sealed class TablesView : DockPanel
     private readonly ObservableCollection<TableRow> _rows = [];
     private readonly Dictionary<string, TableRow> _byName = [];
     private readonly TextBlock _selectedName = new() { FontSize = 18, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
-    private readonly PresetPicker _preset = new();
     private readonly LevelSlider _volume = new("Table volume", decibels: false);
     private readonly LevelSlider _backbox = new("Backbox", decibels: true);
     private readonly LevelSlider _front = new("Front exciters", decibels: true);
     private readonly LevelSlider _rear = new("Rear exciters", decibels: true);
     private readonly LowCutPicker _backboxCut = new("Backbox low cut", LowCutGroup.Backbox);
     private readonly LowCutPicker _exciterCut = new("Exciter low cut", LowCutGroup.Exciters);
-    private readonly StackPanel _editor =new() { Width = 520, Margin = new Thickness(16, 0, 0, 0), Visibility = Visibility.Hidden };
+    private readonly StackPanel _editor = new() { Width = 520, Margin = new Thickness(16, 0, 0, 0), Visibility = Visibility.Hidden };
     private readonly Button _copy = new() { Content = "Copy levels to…" };
     private readonly Button _reset = new() { Content = "Reset selected", Margin = new Thickness(8, 0, 0, 0) };
-    private readonly Button _putOn = new() { Content = "Put on preset…", Margin = new Thickness(8, 0, 0, 0) };
     private readonly Button _selectAll = new() { Content = "Select all", Margin = new Thickness(12, 0, 0, 0) };
     private EngineState? _state;
     private IReadOnlyList<TableLevel> _shown = [];
@@ -51,8 +49,7 @@ public sealed class TablesView : DockPanel
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
         buttons.Children.Add(_copy);
         buttons.Children.Add(_reset);
-        buttons.Children.Add(_putOn);
-        foreach (UIElement e in new UIElement[] { _selectedName, _preset, _volume, _backbox, _front, _rear, _backboxCut, _exciterCut }) _editor.Children.Add(e);
+        foreach (UIElement e in new UIElement[] { _selectedName, _volume, _backbox, _front, _rear, _backboxCut, _exciterCut }) _editor.Children.Add(e);
         var right = new StackPanel();
         right.Children.Add(_editor);
         right.Children.Add(buttons);
@@ -60,8 +57,7 @@ public sealed class TablesView : DockPanel
         Children.Add(right);
 
         var grid = new GridView();
-        grid.Columns.Add(Column("Table", nameof(TableRow.Display), 300));
-        grid.Columns.Add(Column("Preset", nameof(TableRow.Preset), 130));
+        grid.Columns.Add(Column("Table", nameof(TableRow.Display), 340));
         grid.Columns.Add(Column("Volume", nameof(TableRow.Volume), 60));
         grid.Columns.Add(Column("Backbox", nameof(TableRow.Backbox), 70));
         grid.Columns.Add(Column("Front", nameof(TableRow.Front), 60));
@@ -78,8 +74,6 @@ public sealed class TablesView : DockPanel
         Edit(_rear, LevelField.Rear);
         _backboxCut.Changed += v => { if (Selected is [var row] && _state is { } s) LowCutPicker.Apply(_workers, s, row.Name, LowCutGroup.Backbox, v); };
         _exciterCut.Changed += v => { if (Selected is [var row] && _state is { } s) LowCutPicker.Apply(_workers, s, row.Name, LowCutGroup.Exciters, v); };
-        _preset.Changed += index => { if (Selected is [var row]) _workers.Run((e, now) => { e.SaveUndoPoint([row.Name]); e.SetPreset(row.Name, index, now); }); };
-        _putOn.Click += (_, _) => PutOnPreset();
         _selectAll.Click += (_, _) => _list.SelectAll();
         _copy.Click += (_, _) => CopyLevels();
         _reset.Click += (_, _) => ResetSelected();
@@ -118,7 +112,7 @@ public sealed class TablesView : DockPanel
             }
             foreach (var row in _rows.Where(r => selected.Contains(r.Name))) _list.SelectedItems.Add(row);
         }
-        foreach (var t in _shown) _byName[t.Name].Update(t, s.PresetOf(t));
+        foreach (var t in _shown) _byName[t.Name].Update(t);
         ShowEditor();
     }
 
@@ -127,7 +121,6 @@ public sealed class TablesView : DockPanel
         var selected = Selected;
         _copy.IsEnabled = selected.Count == 1;
         _reset.IsEnabled = selected.Count > 0;
-        _putOn.IsEnabled = selected.Count > 0;
         if (selected.Count != 1 || _state is not { } s || Level(selected[0].Name) is not { } t)
         {
             _editor.Visibility = Visibility.Hidden;
@@ -135,16 +128,12 @@ public sealed class TablesView : DockPanel
         }
         _editor.Visibility = Visibility.Visible;
         _selectedName.Text = TableSearch.DisplayName(t.Name);
-        _preset.Show(t.Preset, s.Presets);
-        var preset = s.PresetOf(t);
-        string Sum(SsfGroup group, int own) => LowCutChoices.LevelSum(PresetLevels.PresetDb(preset, group), own, s.CutLimitDb, s.BoostLimitDb);
-        bool AtLimit(SsfGroup group) => PresetLevels.AtLimit(t, preset, group, s.CutLimitDb, s.BoostLimitDb);
         _volume.Show(t.Volume, 0, 100, "");
-        _backbox.Show(t.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, Sum(SsfGroup.Backglass, t.BackglassDb), AtLimit(SsfGroup.Backglass));
-        _front.Show(t.FrontDb, -s.CutLimitDb, s.BoostLimitDb, Sum(SsfGroup.Front, t.FrontDb), AtLimit(SsfGroup.Front));
-        _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, Sum(SsfGroup.Rear, t.RearDb), AtLimit(SsfGroup.Rear));
-        _backboxCut.Show(t.BackboxLowCut, s.PresetOf(t));
-        _exciterCut.Show(t.ExciterLowCut, s.PresetOf(t));
+        _backbox.Show(t.BackglassDb, -s.CutLimitDb, s.BoostLimitDb, "", s.AtLimit(t, SsfGroup.Backglass));
+        _front.Show(t.FrontDb, -s.CutLimitDb, s.BoostLimitDb, "", s.AtLimit(t, SsfGroup.Front));
+        _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, "", s.AtLimit(t, SsfGroup.Rear));
+        _backboxCut.Show(t.BackboxLowCut, s.Sound);
+        _exciterCut.Show(t.ExciterLowCut, s.Sound);
     }
 
     /// <summary>Slider edits change one value of the selected table, as it is on the engine thread.</summary>
@@ -168,18 +157,9 @@ public sealed class TablesView : DockPanel
     {
         var names = Selected.Select(r => r.Name).ToList();
         if (names.Count == 0) return;
-        var answer = MessageBox.Show($"Reset {names.Count} tables to System volume, own adjustments 0 and the preset's low cut? (Each keeps its preset.)", "CabSound", MessageBoxButton.YesNo);
+        var answer = MessageBox.Show($"Reset {names.Count} tables to System volume, 0 dB and the cabinet's low cut?", "CabSound", MessageBoxButton.YesNo);
         if (answer != MessageBoxResult.Yes) return;
         _workers.Run((e, now) => { e.SaveUndoPoint(names); foreach (var n in names) e.Reset(n, now); });
-    }
-
-    /// <summary>The owner's "set all": the selected tables follow one preset, optionally without their own adjustments.</summary>
-    private void PutOnPreset()
-    {
-        var names = Selected.Select(r => r.Name).ToList();
-        if (names.Count == 0 || _state is not { } s) return;
-        if (PutOnPresetDialog.Pick(Window.GetWindow(this), names.Count, s.Presets) is not var (index, clearOwn)) return;
-        _workers.Run((e, now) => { e.SaveUndoPoint(names); e.PutOnPreset(names, index, clearOwn, now); });
     }
 
     /// <summary>One list row; 0 dB shows as a dim "·" so changed values stand out.</summary>
@@ -187,17 +167,16 @@ public sealed class TablesView : DockPanel
     {
         public string Name { get; } = name;
         public string Display { get; } = TableSearch.DisplayName(name);
-        public string Preset { get; private set; } = "";
         public string Volume { get; private set; } = "";
         public string Backbox { get; private set; } = "";
         public string Front { get; private set; } = "";
         public string Rear { get; private set; } = "";
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        public void Update(TableLevel t, Preset preset)
+        public void Update(TableLevel t)
         {
             static string Db(int v) => v == 0 ? "·" : $"{v:+0;-0;0}";
-            (Preset, Volume, Backbox, Front, Rear) = (preset.Name, $"{t.Volume}", Db(t.BackglassDb), Db(t.FrontDb), Db(t.RearDb));
+            (Volume, Backbox, Front, Rear) = ($"{t.Volume}", Db(t.BackglassDb), Db(t.FrontDb), Db(t.RearDb));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
         }
     }

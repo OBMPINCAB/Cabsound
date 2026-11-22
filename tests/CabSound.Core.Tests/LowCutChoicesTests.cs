@@ -3,11 +3,9 @@ using Xunit;
 
 namespace CabSound.Core.Tests;
 
-/// <summary>The rattle rule: today's fixed guess without a measured limit, the measured limit with one.</summary>
+/// <summary>The rattle rule: Off or under 60 Hz on exciters is risky; backbox never is.</summary>
 public class LowCutChoicesTests
 {
-    private static ExciterLimit Limit(int? cut) => new(cut, "2026-11-12");
-
     [Theory]
     [InlineData(0, true)]
     [InlineData(40, true)]
@@ -17,83 +15,22 @@ public class LowCutChoicesTests
     [InlineData(120, false)]
     [InlineData(150, false)]
     [InlineData(null, false)]
-    public void IsRisky_NoLimit_IsTodaysRule(int? cut, bool risky)
+    public void IsRisky_ExcitersUnder60OrOff(int? cut, bool risky)
     {
-        Assert.Equal(risky, LowCutChoices.IsRisky(LowCutGroup.Exciters, cut, null));
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Backbox, cut, null));
+        Assert.Equal(risky, LowCutChoices.IsRisky(LowCutGroup.Exciters, cut));
+        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Backbox, cut));
     }
 
     [Fact]
-    public void ProtectiveOrder_IsSafestFirst_AndHoldsEveryCabinetChoice()
+    public void IsRisky_SoundOverload_UsesTablesOwnCutElseCabinets()
     {
-        Assert.Equal(new int?[] { 150, 120, null, 90, 60, 50, 40, 0 }, LowCutChoices.ProtectiveOrder);
-        Assert.Equal(LowCutChoices.CabinetChoices.Order(), LowCutChoices.ProtectiveOrder.Order());
-    }
+        var exciter40 = new SoundSettings(ExciterCut: 40);
+        var exciter90 = new SoundSettings(ExciterCut: 90);
 
-    [Theory]
-    // limit 90 Hz: everything more open than 90 is risky
-    [InlineData(90, 150, false)]
-    [InlineData(90, 120, false)]
-    [InlineData(90, null, false)]
-    [InlineData(90, 90, false)]
-    [InlineData(90, 60, true)]
-    [InlineData(90, 50, true)]
-    [InlineData(90, 40, true)]
-    [InlineData(90, 0, true)]
-    // limit Off: nothing is risky
-    [InlineData(0, 150, false)]
-    [InlineData(0, 120, false)]
-    [InlineData(0, null, false)]
-    [InlineData(0, 90, false)]
-    [InlineData(0, 60, false)]
-    [InlineData(0, 50, false)]
-    [InlineData(0, 40, false)]
-    [InlineData(0, 0, false)]
-    // limit 150 Hz: everything except 150 is risky
-    [InlineData(150, 150, false)]
-    [InlineData(150, 120, true)]
-    [InlineData(150, null, true)]
-    [InlineData(150, 90, true)]
-    [InlineData(150, 60, true)]
-    [InlineData(150, 50, true)]
-    [InlineData(150, 40, true)]
-    [InlineData(150, 0, true)]
-    // limit two 90 Hz cuts: one 90 Hz cut and below are risky
-    [InlineData(null, 150, false)]
-    [InlineData(null, 120, false)]
-    [InlineData(null, null, false)]
-    [InlineData(null, 90, true)]
-    [InlineData(null, 60, true)]
-    [InlineData(null, 50, true)]
-    [InlineData(null, 40, true)]
-    [InlineData(null, 0, true)]
-    public void IsRisky_WithLimit_MoreOpenThanTheLimitIsRisky(int? limit, int? cut, bool risky)
-    {
-        Assert.Equal(risky, LowCutChoices.IsRisky(LowCutGroup.Exciters, cut, Limit(limit)));
-    }
-
-    [Fact]
-    public void IsRisky_WithLimit_BackboxIsNeverRisky()
-    {
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Backbox, 0, Limit(150)));
-    }
-
-    [Fact]
-    public void IsRisky_WithLimit_ACutThatIsNoChoice_FallsBackToTodaysRule()
-    {
-        Assert.True(LowCutChoices.IsRisky(LowCutGroup.Exciters, 45, Limit(0)));
-        Assert.False(LowCutChoices.IsRisky(LowCutGroup.Exciters, 70, Limit(150)));
-    }
-
-    [Fact]
-    public void IsRisky_PresetOverload_UsesTheTablesOwnCutElseThePresets()
-    {
-        var preset60 = new Preset("P", ExciterCut: 60);
-
-        Assert.True(LowCutChoices.IsRisky(preset60, LowCutGroup.Exciters, null, Limit(90)));   // the preset's 60 Hz
-        Assert.False(LowCutChoices.IsRisky(preset60, LowCutGroup.Exciters, 120, Limit(90)));   // the table's own cut wins
-        Assert.True(LowCutChoices.IsRisky(new Preset("P"), LowCutGroup.Exciters, 60, Limit(90)));
-        Assert.False(LowCutChoices.IsRisky(preset60, LowCutGroup.Exciters, null, Limit(60)));
-        Assert.False(LowCutChoices.IsRisky(preset60, LowCutGroup.Backbox, 0, Limit(150)));
+        Assert.True(LowCutChoices.IsRisky(exciter40, LowCutGroup.Exciters, null));   // cabinet's 40 Hz
+        Assert.False(LowCutChoices.IsRisky(exciter40, LowCutGroup.Exciters, 90));    // table's own cut wins
+        Assert.True(LowCutChoices.IsRisky(exciter90, LowCutGroup.Exciters, 40));     // table's own cut is risky
+        Assert.False(LowCutChoices.IsRisky(exciter90, LowCutGroup.Exciters, null));  // cabinet's 90 Hz
+        Assert.False(LowCutChoices.IsRisky(new SoundSettings(BackboxCut: 0), LowCutGroup.Backbox, null));
     }
 }

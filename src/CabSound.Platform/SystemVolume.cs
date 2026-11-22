@@ -5,13 +5,27 @@ namespace CabSound.Platform;
 /// <summary>Windows master volume of the default output (your USB Sound Device), 0-100.</summary>
 public static class SystemVolume
 {
-    public static string DeviceName() => Device().FriendlyName;
+    public static string DeviceName()
+    {
+        using var d = Device();
+        return d.FriendlyName;
+    }
 
-    public static int Get() => (int)Math.Round(Device().AudioEndpointVolume.MasterVolumeLevelScalar * 100);
+    public static int Get()
+    {
+        using var d = Device();
+        return (int)Math.Round(d.AudioEndpointVolume.MasterVolumeLevelScalar * 100);
+    }
 
-    public static void Set(int percent) =>
-        Device().AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(percent, 0, 100) / 100f;
+    public static void Set(int percent)
+    {
+        using var d = Device();
+        d.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(percent, 0, 100) / 100f;
+    }
 
-    private static MMDevice Device() =>
-        new MMDeviceEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+    private static MMDevice Device()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        return enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+    }
 }

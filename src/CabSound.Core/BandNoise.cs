@@ -19,6 +19,7 @@ public sealed class BandNoise
     public BandNoise(int sampleRate, int channels, int[] activeChannels, double lowHz, double highHz, int seed = 1)
     {
         _active = activeChannels;
+        if (_active.Length == 0) throw new ArgumentException("At least one active channel is required.", nameof(activeChannels));
         if (channels <= _active.Max()) throw new ArgumentException($"Device has {channels} channels; this needs 8 (7.1)");
         _sampleRate = sampleRate;
         _channels = channels;
@@ -70,7 +71,7 @@ public sealed class BandNoise
             double sum = 0;
             for (var i = 0; i < frames; i++) { var x = probe.Next(); sum += x * x; }
             var rms = Math.Sqrt(sum / frames);
-            return new Voice(sampleRate, lowHz, highHz, seed) { _gain = Math.Pow(10, LevelDb / 20) / rms };
+            return new Voice(sampleRate, lowHz, highHz, seed) { _gain = rms > 0 ? Math.Pow(10, LevelDb / 20) / rms : 0 };
         }
 
         public double Next()

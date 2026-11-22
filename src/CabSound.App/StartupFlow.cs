@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using CabSound.Core;
 using CabSound.Platform;
+using NAudio.CoreAudioApi;
 using Forms = System.Windows.Forms;
 
 namespace CabSound.App;
@@ -72,13 +73,17 @@ public static class StartupFlow
         // 4. The USB card (by ID, or by name if Windows renumbered it; the owner picks it if both fail,
         //    e.g. after a new driver renamed it)
         var savedId = data.DeviceId;
-        var device = AudioDevice.Find(data.DeviceId, data.DeviceName);
+        using var initialDevice = AudioDevice.Find(data.DeviceId, data.DeviceName);
+        MMDevice? pickedDevice = null;
+        var device = initialDevice;
         if (device is null && SoundCardDialog.Pick(data.DeviceName, AudioDevice.Outputs()) is { } picked)
         {
             Log.Write($"Sound card '{data.DeviceName}' not found; owner picked '{picked.Name}'");
             data = data with { DeviceId = picked.Id, DeviceName = SoundCardChoice.NameHint(picked.Name) };
-            device = AudioDevice.Find(data.DeviceId, data.DeviceName);
+            pickedDevice = AudioDevice.Find(data.DeviceId, data.DeviceName);
+            device = pickedDevice;
         }
+        using var _ = pickedDevice;
         Log.Write(device is null ? $"Sound card '{data.DeviceName}' not found" : $"Sound card: {device.FriendlyName}");
 
         // 4b. A new driver or another output can move the Side and Rear jacks: tell the owner to check
@@ -132,20 +137,18 @@ public static class StartupFlow
             }
         }
 
-        // 7. Presets: made once from the cabinet's old low cuts (boost limit goes to 6), repaired on every start.
-        //    After the take-over, so low cuts found in config.txt on a first run end up in the first preset.
-        //    The first time, CabSound.json is backed up before anything is saved.
-        var (withPresets, presetsAdded) = PresetMigration.Apply(data);
-        if (presetsAdded && File.Exists(Paths.DataFile))
-            Log.Write($"Presets added; boost limit {PresetMigration.BoostLimitDb} (backup: {SafeFileWriter.Backup(Paths.DataFile, Paths.Backups, DateTime.Now)})");
-        if (presetsAdded || !withPresets.Tables.SequenceEqual(data.Tables) || !withPresets.Presets!.SequenceEqual(data.Presets!))
-            CabSoundDataFile.Save(Paths.DataFile, withPresets);
-        data = withPresets;
+        // 7. One-time migration: if CabSound.json still has legacy presets, bake each table's effective
+        //    levels and low cuts into the table row (backing up CabSound.json first).
+        var (migrated, changed) = LegacyPresetMigration.Apply(data);
+        if (changed)
+        {
+            if (File.Exists(Paths.DataFile))
+                Log.Write($"Migrated legacy presets into table levels (backup: {SafeFileWriter.Backup(Paths.DataFile, Paths.Backups, DateTime.Now)})");
+            CabSoundDataFile.Save(Paths.DataFile, migrated);
+            data = migrated;
+        }
 
-        var app = new CabSoundApp(data, pinVolExe, apo, deviceFound: device is not null);
-        // Everything is 3 dB quieter after the presets update: show the guide once (not modal, the cabinet keeps running)
-        if (presetsAdded && !firstRun) new AmpGuideWindow(data.Calibration, AmpGuide.Offer).Show();
-        return app;
+        return new CabSoundApp(data, apo, deviceFound: device is not null);
     }
 
     /// <summary>Start-up closed PinVol but CabSound isn't taking over after all: leave things as they were.</summary>

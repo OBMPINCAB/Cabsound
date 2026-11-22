@@ -28,7 +28,8 @@ public class CabSoundEngineWindowTests
 
     private static CabSoundData Data(params TableLevel[] extra) => new(
         new GroupLevels(-10, 10, 10, 0), false, 10,
-        [new TableLevel("System", 100, 66, 0, 0, 0), new TableLevel("VP.A", 43, 66, 2, 0, -1), .. extra]);
+        [new TableLevel("System", 100, 66, 0, 0, 0), new TableLevel("VP.A", 43, 66, 2, 0, -1), .. extra],
+        SsfBoostLimitDb: 3);
 
     private static (CabSoundEngine Engine, FakeOutput Out) OnTableA(CabSoundData? data = null)
     {

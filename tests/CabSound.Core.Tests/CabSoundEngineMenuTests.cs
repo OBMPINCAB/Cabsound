@@ -34,20 +34,6 @@ public class CabSoundEngineMenuTests
     private static MenuEffect Effect(MenuRow row, int dir, OverlayKind window = OverlayKind.Popup) => new(row, dir, window);
 
     [Fact]
-    public void ApplyMenu_Preset_StepsTheRunningTablesPreset()
-    {
-        var (engine, output) = OnTableA(Data());
-
-        engine.ApplyMenu(Effect(MenuRow.Preset, +1), NoMonitors, 10);
-        Assert.Equal(1, engine.Current.Preset);
-
-        engine.ApplyMenu(Effect(MenuRow.Preset, -1), NoMonitors, 20);
-        engine.ApplyMenu(Effect(MenuRow.Preset, -1), NoMonitors, 30);
-        Assert.Equal(5, engine.Current.Preset);
-        Assert.Empty(output.Popups);
-    }
-
-    [Fact]
     public void ApplyMenu_Backbox_ChangesWithoutPopup()
     {
         var (engine, output) = OnTableA(Data());
@@ -73,11 +59,11 @@ public class CabSoundEngineMenuTests
     [Fact]
     public void ApplyMenu_RespectsBoostLimit()
     {
-        var (engine, _) = OnTableA(Data(backglass: 3));
+        var (engine, _) = OnTableA(Data(backglass: 6));
 
         engine.ApplyMenu(Effect(MenuRow.Backbox, +1), NoMonitors, 10);
 
-        Assert.Equal(3, engine.Current.BackglassDb);
+        Assert.Equal(6, engine.Current.BackglassDb);
     }
 
     [Fact]

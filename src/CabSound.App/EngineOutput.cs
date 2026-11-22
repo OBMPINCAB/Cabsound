@@ -9,13 +9,15 @@ namespace CabSound.App;
 /// The engine's real outside world. Runs on the engine thread. Failures are logged and shown as a
 /// tray warning, never thrown (the next change simply tries again).
 /// </summary>
-public sealed class EngineOutput(string? deviceId, string deviceName, Popup popup, Action<string> warn) : IEngineOutput
+public sealed class EngineOutput(string? deviceId, string deviceName, Popup popup, Action<string> warn) : IEngineOutput, IDisposable
 {
     private MMDevice? _device;
+    private bool _programCheckFailed;
 
     public void UseSoundCard(string id, string name)
     {
-        (deviceId, deviceName, _device) = (id, name, null);
+        ReleaseDevice();
+        (deviceId, deviceName) = (id, name);
         Log.Write($"Sound card changed to '{name}'");
     }
 
@@ -24,7 +26,7 @@ public sealed class EngineOutput(string? deviceId, string deviceName, Popup popu
         // Found here (engine thread) and found again after a failure, e.g. card unplugged and back
         _device ??= AudioDevice.Find(deviceId, deviceName) ?? throw new InvalidOperationException($"sound card '{deviceName}' not found");
         try { AudioDevice.SetVolume(_device, percent); }
-        catch { _device = null; throw; }
+        catch { ReleaseDevice(); throw; }
     });
 
     /// <summary>
@@ -38,6 +40,7 @@ public sealed class EngineOutput(string? deviceId, string deviceName, Popup popu
             _device ??= AudioDevice.Find(deviceId, deviceName);
             if (_device is null) return;
             var fixedPrograms = ProgramVolumeFix.Run(_device);
+            _programCheckFailed = false;
             if (fixedPrograms.Count == 0) return;
             var message = ProgramVolumes.Message(fixedPrograms);
             Log.Write(message);
@@ -45,19 +48,26 @@ public sealed class EngineOutput(string? deviceId, string deviceName, Popup popu
         }
         catch (Exception e)
         {
-            _device = null;
+            ReleaseDevice();
             if (!_programCheckFailed) Log.Write($"Volume mixer check failed: {e.Message}");
             _programCheckFailed = true; // runs every 2 s: one log line, not a flood
         }
     }
-
-    private bool _programCheckFailed;
 
     public void WriteInclude(string text) => Try("Write CabSound.txt", () => SafeFileWriter.Write(Paths.Include, text));
 
     public void SaveData(CabSoundData data) => Try("Save CabSound.json", () => CabSoundDataFile.Save(Paths.DataFile, data));
 
     public void ShowPopup(PopupInfo info) => popup.Dispatcher.BeginInvoke(() => popup.ShowInfo(info));
+
+    public void Dispose() => ReleaseDevice();
+
+    private void ReleaseDevice()
+    {
+        var d = _device;
+        _device = null;
+        try { d?.Dispose(); } catch { }
+    }
 
     private void Try(string what, Action action)
     {

@@ -13,12 +13,31 @@ public static class AudioDevice
     public static MMDevice? Find(string? id, string nameHint)
     {
         var active = Active();
-        var picked = SoundCardChoice.Pick(active.Select(d => (d.ID, d.FriendlyName)).ToList(), id, nameHint);
-        return active.FirstOrDefault(d => d.ID == picked);
+        try
+        {
+            var picked = SoundCardChoice.Pick(active.Select(d => (d.ID, d.FriendlyName)).ToList(), id, nameHint);
+            MMDevice? match = null;
+            foreach (var d in active)
+            {
+                if (match is null && d.ID == picked) match = d;
+                else d.Dispose();
+            }
+            return match;
+        }
+        catch
+        {
+            foreach (var d in active) d.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Every output Windows can play on right now, for the owner to pick the card from.</summary>
-    public static List<(string Id, string Name)> Outputs() => Active().Select(d => (d.ID, d.FriendlyName)).ToList();
+    public static List<(string Id, string Name)> Outputs()
+    {
+        var active = Active();
+        try { return active.Select(d => (d.ID, d.FriendlyName)).ToList(); }
+        finally { foreach (var d in active) d.Dispose(); }
+    }
 
     /// <summary>
     /// The card's driver as "provider version" (e.g. "C-Media Inc. 10.0.8.2167"), or null when Windows
@@ -31,9 +50,15 @@ public static class AudioDevice
             var card = SoundCardChoice.NameHint(device.FriendlyName);
             using var searcher = new ManagementObjectSearcher(
                 "SELECT DeviceName, DriverProviderName, DriverVersion FROM Win32_PnPSignedDriver WHERE DeviceClass = 'MEDIA'");
-            foreach (var driver in searcher.Get())
-                if (string.Equals((driver["DeviceName"] as string)?.Trim(), card, StringComparison.OrdinalIgnoreCase))
-                    return $"{driver["DriverProviderName"]} {driver["DriverVersion"]}".Trim();
+            using var results = searcher.Get();
+            foreach (var driver in results)
+            {
+                using (driver)
+                {
+                    if (string.Equals((driver["DeviceName"] as string)?.Trim(), card, StringComparison.OrdinalIgnoreCase))
+                        return $"{driver["DriverProviderName"]} {driver["DriverVersion"]}".Trim();
+                }
+            }
             return null;
         }
         catch (Exception e) when (e is ManagementException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
@@ -45,6 +70,9 @@ public static class AudioDevice
     public static void SetVolume(MMDevice device, int percent) =>
         device.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(percent, 0, 100) / 100f;
 
-    private static List<MMDevice> Active() =>
-        new MMDeviceEnumerator().EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).ToList();
+    private static List<MMDevice> Active()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        return enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).ToList();
+    }
 }

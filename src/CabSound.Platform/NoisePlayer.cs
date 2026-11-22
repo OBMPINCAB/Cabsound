@@ -5,13 +5,14 @@ namespace CabSound.Platform;
 
 /// <summary>
 /// Plays a sample source on the cabinet's sound card (WASAPI shared mode, so it goes through Equalizer
-/// APO like a table's sound). One source at a time; for the calibration windows and the Probe.
+/// APO like a table's sound). One source at a time; for the speaker check and the Probe.
 /// Nothing here throws: a problem comes back as text.
 /// </summary>
 public sealed class NoisePlayer(string? deviceId, string deviceName) : IDisposable
 {
     private readonly object _lock = new();
     private WasapiOut? _output;
+    private MMDevice? _device;
 
     /// <summary>Playback stopped by an error after it started (e.g. the card was unplugged): the reason.</summary>
     public event Action<string>? Failed;
@@ -26,24 +27,30 @@ public sealed class NoisePlayer(string? deviceId, string deviceName) : IDisposab
         lock (_lock)
         {
             StopOutput();
+            MMDevice? device = null;
             WasapiOut? output = null;
             try
             {
-                var device = AudioDevice.Find(deviceId, deviceName);
+                device = AudioDevice.Find(deviceId, deviceName);
                 if (device is null) return "Sound card not found";
                 var format = device.AudioClient.MixFormat;
-                if (SamplePlayback.Problem(format) is { } problem) return problem;
+                if (SamplePlayback.Problem(format) is { } problem)
+                {
+                    device.Dispose();
+                    return problem;
+                }
 
                 output = new WasapiOut(device, AudioClientShareMode.Shared, true, 100);
                 output.Init(new SampleProvider(source(format.SampleRate, format.Channels), format));
                 output.PlaybackStopped += OnStopped;
                 output.Play();
+                _device = device;
                 _output = output;
                 return null;
             }
             catch (Exception e)
             {
-                if (output is not null) Release(output);
+                Release(output, device);
                 return e.Message;
             }
         }
@@ -58,23 +65,23 @@ public sealed class NoisePlayer(string? deviceId, string deviceName) : IDisposab
 
     private void StopOutput()
     {
-        if (_output is not { } output) return;
+        var output = _output;
+        var device = _device;
         _output = null;
-        Release(output);
+        _device = null;
+        Release(output, device);
     }
 
-    private void Release(WasapiOut output)
+    private void Release(WasapiOut? output, MMDevice? device)
     {
-        output.PlaybackStopped -= OnStopped;
-        try
+        if (output is not null)
         {
-            output.Stop();
-            output.Dispose();
+            output.PlaybackStopped -= OnStopped;
+            try { output.Stop(); output.Dispose(); }
+            catch { /* The card is gone: nothing left to stop */ }
         }
-        catch (Exception)
-        {
-            // The card is gone: nothing left to stop
-        }
+        try { device?.Dispose(); }
+        catch { }
     }
 
     private void OnStopped(object? sender, StoppedEventArgs e)

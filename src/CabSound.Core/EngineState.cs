@@ -3,9 +3,7 @@ namespace CabSound.Core;
 /// <summary>
 /// Everything the CabSound window shows, taken on the engine thread after each change.
 /// Applied = dB actually written for the running table (calibration + offset - headroom).
-/// Calibrating = a calibration window is open (trial levels are written, keys do nothing).
-/// CalibratedOn = date of the last applied wizard run (null = never); CalibrationChangedByHand = a slider
-/// changed the calibration since. ExciterLimit = the measured rattle limit (null = not measured).
+/// Calibrating = speaker check window is open (trial levels are written, keys do nothing).
 /// SpeakerCheck = the last finished speaker check (null = never run).
 /// </summary>
 public sealed record EngineState(
@@ -24,25 +22,26 @@ public sealed record EngineState(
     OverlaySettings Overlays,
     SoundSettings Sound,
     string? SoundCardId,
-    IReadOnlyList<Preset> Presets,
     bool Calibrating,
-    string? CalibratedOn,
-    bool CalibrationChangedByHand,
-    ExciterLimit? ExciterLimit,
     string SoundCardName,
     SpeakerCheckResult? SpeakerCheck = null,
-    ToolWindowPlace? ToolWindow = null)   // place and rotation of the cabinet windows (null = never set)
+    ToolWindowPlace? ToolWindow = null)
 {
-    /// <summary>The preset the running table is on.</summary>
-    public Preset CurrentPreset => PresetOf(Levels);
-
-    /// <summary>What the running table really gets: preset + own adjustment within the limits, low cuts filled in.</summary>
-    public TableLevel Effective => PresetLevels.Effective(Levels, CurrentPreset, CutLimitDb, BoostLimitDb);
-
-    public Preset PresetOf(TableLevel table) => Presets[Core.Presets.Index(table.Preset)];
-
     /// <summary>A table is running (anything other than System or PinUP Popper).</summary>
     public bool TableRunning => Table is not (PinVolImport.SystemRow or CabSoundEngine.PopperRow);
+
+    /// <summary>Whether a group's table offset has reached or passed a limit.</summary>
+    public bool AtLimit(TableLevel t, SsfGroup group)
+    {
+        var db = group switch
+        {
+            SsfGroup.Backglass => t.BackglassDb,
+            SsfGroup.Front => t.FrontDb,
+            SsfGroup.Rear => t.RearDb,
+            _ => t.SubDb,
+        };
+        return group != SsfGroup.Sub && (db <= -CutLimitDb || db >= BoostLimitDb);
+    }
 }
 
 /// <summary>A table value the window changes.</summary>

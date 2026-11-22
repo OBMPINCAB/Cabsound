@@ -14,24 +14,23 @@ namespace CabSound.App;
 public sealed class CabSoundApp
 {
     private readonly CabSoundEngine _engine;
+    private readonly EngineOutput _output;
     private readonly Workers _workers;
     private readonly Forms.NotifyIcon _tray;
-    private readonly string? _pinVolExe;
     private readonly Forms.ToolStripMenuItem _status = new() { Enabled = false };
     private readonly Forms.ToolStripMenuItem _startWithWindows = new("Start with Windows");
     private DateTime _lastWarning = DateTime.MinValue;
 
     /// <param name="apo">Equalizer APO status; null when it couldn't be checked (no sound card found).</param>
-    public CabSoundApp(CabSoundData data, string? pinVolExe, EqApoStatus? apo, bool deviceFound)
+    public CabSoundApp(CabSoundData data, EqApoStatus? apo, bool deviceFound)
     {
-        _pinVolExe = pinVolExe;
         _popup = new Popup(data.Overlays!.Popup);
         _popup.ShowHint(data.Overlays.ShowHint);
         _menuWindow = new MenuWindow(data.Overlays.Menu);
         _previewTimer.Tick += (_, _) => EndPreview();
-        var output = new EngineOutput(data.DeviceId, data.DeviceName, _popup, Warn);
-        _engine = new CabSoundEngine(data, output);
-        _workers = new Workers(_engine, output.FixProgramVolumes);
+        _output = new EngineOutput(data.DeviceId, data.DeviceName, _popup, Warn);
+        _engine = new CabSoundEngine(data, _output);
+        _workers = new Workers(_engine, _output.FixProgramVolumes);
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open CabSound", null, (_, _) => OpenWindow());
@@ -53,7 +52,7 @@ public sealed class CabSoundApp
 
         _tray = new Forms.NotifyIcon { Icon = TrayIcon(), Text = "CabSound", ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => OpenWindow();
-        _workers.StateChanged += s => Application.Current.Dispatcher.BeginInvoke(() =>
+        _workers.StateChanged += s => Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             _state = s;
             _popup.Place(s.Overlays.Popup);
@@ -63,7 +62,7 @@ public sealed class CabSoundApp
             SyncSample();
             _window?.ShowState(s);
         });
-        _workers.MenuChanged += m => Application.Current.Dispatcher.BeginInvoke(() =>
+        _workers.MenuChanged += m => Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             _menu = m;
             if (m is null) _menuWindow.HideMenu();
@@ -119,7 +118,6 @@ public sealed class CabSoundApp
     private EngineState? _state;   // latest engine state (UI thread)
     private OverlayMenu? _menu;    // open on-screen menu, null = closed (UI thread)
 
-    /// <summary>Shows the CabSound window (created once; closing only hides it) and asks the engine for its state.</summary>
     /// <summary>The embedded "CS" icon at the tray size; the stock app icon if it is missing.</summary>
     private static Icon TrayIcon()
     {
@@ -127,6 +125,7 @@ public sealed class CabSoundApp
         return stream is null ? SystemIcons.Application : new Icon(stream, Forms.SystemInformation.SmallIconSize);
     }
 
+    /// <summary>Shows the CabSound window (created once; closing only hides it) and asks the engine for its state.</summary>
     private void OpenWindow()
     {
         _window ??= new MainWindow(_workers, Preview);
@@ -137,7 +136,7 @@ public sealed class CabSoundApp
     }
 
     /// <summary>Tray balloon; at most one a minute so a failing write can't flood the screen.</summary>
-    private void Warn(string message) => Application.Current.Dispatcher.BeginInvoke(() =>
+    private void Warn(string message) => Application.Current?.Dispatcher.BeginInvoke(() =>
     {
         if (DateTime.Now - _lastWarning < TimeSpan.FromMinutes(1)) return;
         _lastWarning = DateTime.Now;
@@ -186,7 +185,11 @@ public sealed class CabSoundApp
     {
         if (_stopped) return;
         _stopped = true;
+        _previewTimer.Stop();
         _workers.Stop();
+        _output.Dispose();
+        _popup.Close();
+        _menuWindow.Close();
         _window?.CloseForGood();
         _tray.Visible = false;
         _tray.Dispose();

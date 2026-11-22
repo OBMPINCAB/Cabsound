@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using CabSound.Core;
@@ -8,14 +9,21 @@ using CabSound.Platform;
 namespace CabSound.App;
 
 /// <summary>
-/// Sound tab: the cabinet-wide settings CabSound writes into CabSound.txt (250 Hz dip, jack swap), the amp
-/// re-balance guide, and the sound card output the table volume is set on. Low cuts live in the presets.
+/// Sound tab: cabinet-wide low cuts, 250 Hz dip, jack swap, manual cabinet balance (calibration),
+/// speaker check, and the sound card output the table volume is set on.
 /// </summary>
 public sealed class SoundView : StackPanel
 {
     private readonly Workers _workers;
-    private readonly CheckBox _dip = new() { Content = "250 Hz dip (−2 dB) on backbox and exciters" };
+    private readonly ComboBox _backboxCut = new() { Width = 220, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox _exciterCut = new() { Width = 220, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly CheckBox _dip = new() { Content = "250 Hz dip (−2 dB) on backbox and exciters", Margin = new Thickness(0, 10, 0, 0) };
     private readonly CheckBox _swap = new() { Content = "Side and Rear jacks are swapped by the Windows driver (swap them back)", Margin = new Thickness(0, 8, 0, 0) };
+    private readonly LevelSlider _calBackbox = new("Backbox", decibels: true);
+    private readonly LevelSlider _calFront = new("Front exciters", decibels: true);
+    private readonly LevelSlider _calRear = new("Rear exciters", decibels: true);
+    private readonly TextBlock _headroom = new() { Opacity = 0.7, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly Button _undo = new() { Content = "Undo", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
     private readonly ComboBox _card = new() { MinWidth = 360, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _cardNote = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 4, 0, 0) };
     private readonly TextBlock _checked = new() { Opacity = 0.7, Margin = new Thickness(0, 4, 0, 0) };
@@ -28,15 +36,35 @@ public sealed class SoundView : StackPanel
     {
         _workers = workers;
         Margin = new Thickness(16);
+
         Children.Add(new TextBlock
         {
-            Text = "Cabinet-wide sound settings. Low cuts are set per preset on the Presets tab " +
-                   "(a table can still have its own on the Now Playing and Tables tabs).",
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12),
+            Text = "Cabinet-wide sound settings. Individual tables can override the low cuts on the Now Playing and Tables tabs.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
         });
+
+        var cutLabels = LowCutChoices.CabinetChoices.Select(LowCutChoices.CabinetLabel).ToList();
+        _backboxCut.ItemsSource = cutLabels;
+        _exciterCut.ItemsSource = cutLabels;
+        Children.Add(CutRow("Backbox low cut", _backboxCut));
+        Children.Add(CutRow("Exciter low cut", _exciterCut));
         Children.Add(_dip);
         Children.Add(_swap);
-        var check = new Button { Content = "Check the speakers…", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 10, 0, 0) };
+
+        Children.Add(new TextBlock { Text = "Cabinet balance", FontSize = 16, Margin = new Thickness(0, 20, 0, 4) });
+        Children.Add(new TextBlock
+        {
+            Text = "Base dB per speaker group (applied to every table before per-table adjustments).",
+            TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 0, 0, 6),
+        });
+        Children.Add(_calBackbox);
+        Children.Add(_calFront);
+        Children.Add(_calRear);
+        Children.Add(_headroom);
+        Children.Add(_undo);
+
+        Children.Add(new TextBlock { Text = "Speakers", FontSize = 16, Margin = new Thickness(0, 20, 0, 6) });
+        var check = new Button { Content = "Check the speakers…", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 4, 12, 4) };
         check.Click += (_, _) => OpenSpeakerCheck();
         Children.Add(check);
         Children.Add(_checked);
@@ -47,24 +75,42 @@ public sealed class SoundView : StackPanel
             TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 4, 0, 0),
         });
 
-        Children.Add(new TextBlock { Text = "Amp", FontSize = 16, Margin = new Thickness(0, 20, 0, 6) });
-        var guide = new Button { Content = "Re-balance the amp…", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 4, 12, 4) };
-        guide.Click += (_, _) => { if (_state is { } s) new AmpGuideWindow(s.Calibration) { Owner = Window.GetWindow(this) }.Show(); };
-        Children.Add(guide);
-        Children.Add(new TextBlock
-        {
-            Text = "Step by step, by ear: which knob to set, in which order.",
-            TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 4, 0, 0),
-        });
-
         Children.Add(new TextBlock { Text = "Sound card", FontSize = 16, Margin = new Thickness(0, 20, 0, 6) });
         Children.Add(_card);
         Children.Add(_cardNote);
         _card.DropDownOpened += (_, _) => ShowCards();   // outputs come and go (USB, HDMI)
         _card.SelectionChanged += (_, _) => PickCard();
 
+        _backboxCut.SelectionChanged += (_, _) => PickCabinetCut(LowCutGroup.Backbox, _backboxCut);
+        _exciterCut.SelectionChanged += (_, _) => PickCabinetCut(LowCutGroup.Exciters, _exciterCut);
         _dip.Click += (_, _) => { var on = _dip.IsChecked == true; Change(s => s with { Dip250 = on }); };
         _swap.Click += (_, _) => { var on = _swap.IsChecked == true; Change(s => s with { JacksSwapped = on }); };
+        EditCalibration(_calBackbox, SsfGroup.Backglass);
+        EditCalibration(_calFront, SsfGroup.Front);
+        EditCalibration(_calRear, SsfGroup.Rear);
+        _undo.Click += (_, _) => _workers.Run((e, now) => e.Undo(now));
+    }
+
+    private static DockPanel CutRow(string label, ComboBox box)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+        row.Children.Add(new TextBlock { Text = label, Width = 160, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(box);
+        return row;
+    }
+
+    private void EditCalibration(LevelSlider slider, SsfGroup group)
+    {
+        slider.GestureStarted += () => _workers.Run((e, _) => e.SaveSettingsUndoPoint());
+        slider.Changed += v => _workers.Run((e, now) => e.SetCalibrationGroup(group, v, now));
+    }
+
+    private void PickCabinetCut(LowCutGroup group, ComboBox box)
+    {
+        if (_showing || _state is not { } s || box.SelectedIndex < 0) return;
+        var cut = LowCutChoices.CabinetChoices[box.SelectedIndex];
+        if (LowCutChoices.IsRisky(group, cut)) LowCutPicker.WarnOnce(_workers, s);
+        Change(sound => sound.WithCabinetCut(group, cut));
     }
 
     /// <summary>One setting changed in the window, applied to the settings as they are on the engine thread.</summary>
@@ -82,8 +128,16 @@ public sealed class SoundView : StackPanel
             ? $"Speakers checked on {result.CheckedOn}: {result.Summary}"
             : "Speakers not checked yet";
         _showing = true;
+        var choices = LowCutChoices.CabinetChoices.ToList();
+        _backboxCut.SelectedIndex = choices.IndexOf(LowCutChoices.Cabinet(s.Sound, LowCutGroup.Backbox));
+        _exciterCut.SelectedIndex = choices.IndexOf(LowCutChoices.Cabinet(s.Sound, LowCutGroup.Exciters));
         _dip.IsChecked = s.Sound.Dip250;
         _swap.IsChecked = s.Sound.JacksSwapped;
+        _calBackbox.Show(s.Calibration.Backglass, -30, 10, "");
+        _calFront.Show(s.Calibration.Front, -30, 10, "");
+        _calRear.Show(s.Calibration.Rear, -30, 10, "");
+        _headroom.Text = $"Clipping headroom: −{s.HeadroomDb} dB (allows up to +{s.BoostLimitDb} dB per-table boost without clipping)";
+        _undo.IsEnabled = s.CanUndo;
         _showing = false;
         // Not on every state change (each key press sends one): only the first time and when the card changed
         if (_outputs.Count == 0 || _outputs.FindIndex(o => o.Id == s.SoundCardId) != _card.SelectedIndex) ShowCards();
@@ -104,7 +158,6 @@ public sealed class SoundView : StackPanel
         _showing = false;
     }
 
-    /// <summary>The start checks, calibration mode on, then the window (as the Calibration tab does for its two).</summary>
     private void OpenSpeakerCheck()
     {
         if (_state is not { } s) return;

@@ -86,7 +86,7 @@ public sealed class SpeakerCheckWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _session.Stopped -= OnStopped;
-        if (!_stopped) _session.End(null);   // table levels and volume come back; a finished run is already saved
+        if (!_stopped) _session.End();   // table levels and volume come back; a finished run is already saved
         base.OnClosed(e);
     }
 
@@ -244,5 +244,30 @@ public sealed class SpeakerCheckWindow : Window
         _word = SpokenWord.Render("here", sampleRate);
         if (_word is null) Log.Write("Speaker check: no Windows voice, clacks only");
         return _word;
+    }
+}
+
+/// <summary>The speaker check window's volume slider: Windows volume while the window is open, starts at 10.</summary>
+public sealed class VolumeRow : DockPanel
+{
+    private readonly Slider _slider = new() { Minimum = 0, Maximum = 100, Value = 10, SmallChange = 1, LargeChange = 5, IsSnapToTickEnabled = true, TickFrequency = 1 };
+    private readonly TextBlock _text = new() { Width = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+
+    public int Value => (int)_slider.Value;
+
+    public VolumeRow(CalibrationSession session)
+    {
+        var label = new TextBlock { Text = "Volume", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        SetDock(label, Dock.Left);
+        SetDock(_text, Dock.Right);
+        Children.Add(label);
+        Children.Add(_text);
+        Children.Add(_slider);
+        _text.Text = $"{Value}";
+        _slider.ValueChanged += (_, _) =>
+        {
+            _text.Text = $"{Value}";
+            session.SetVolume(Value);
+        };
     }
 }

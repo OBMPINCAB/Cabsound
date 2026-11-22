@@ -114,11 +114,8 @@ public sealed class SwitchOverTests : IDisposable
         var data = SwitchOver.TakeOver(Config, Backups, Now, CabSoundData.Defaults() with { Sound = sound }, ConfigReader.Read(changed), _ => { });
 
         Assert.Equal(sound, data.Sound);
-        Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 40 Hz\r\n", File.ReadAllText(CabSoundTxt)); // the found low cuts are written
-        // Start-up order: take-over first, presets after. The first preset then carries the same cuts,
-        // so the engine's first write equals the file written here.
-        var first = PresetMigration.Apply(data).Data.Presets![0];
-        Assert.Equal((40, 60), (first.BackboxCut, first.ExciterCut));
+        Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 40 Hz\r\n", File.ReadAllText(CabSoundTxt)); // the saved low cuts are written
+        Assert.Contains("Channel: RL RR\r\nFilter: ON HP Fc 60 Hz\r\n", File.ReadAllText(CabSoundTxt));
         Assert.Contains("Copy: SL=RL SR=RR RL=SL RR=SR", File.ReadAllText(CabSoundTxt));
         Assert.Equal(ManagedConfig.Text, File.ReadAllText(Config));
     }
