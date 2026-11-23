@@ -28,7 +28,7 @@ public sealed record EngineState(
     ToolWindowPlace? ToolWindow = null,
     ControlsSettings? Controls = null)
 {
-    public ControlsSettings ControlsOrDefault => Controls ?? ControlsSettings.PinVol();
+    public ControlsSettings ControlsOrDefault => Controls ?? ControlsSettings.DefaultPinVol;
     /// <summary>A table is running (anything other than System or PinUP Popper).</summary>
     public bool TableRunning => Table is not (PinVolImport.SystemRow or CabSoundEngine.PopperRow);
 

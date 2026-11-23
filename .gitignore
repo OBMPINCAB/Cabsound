@@ -9,3 +9,5 @@ backups/
 App/
 .superpowers/
 table-check-*.txt
+
+dist/

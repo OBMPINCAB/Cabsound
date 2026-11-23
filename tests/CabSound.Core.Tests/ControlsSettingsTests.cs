@@ -115,6 +115,22 @@ public sealed class ControlsSettingsTests : IDisposable
         Assert.Equal(ControlPreset.PinVol, engine.State.ControlsOrDefault.Layout);
     }
 
+    [Fact]
+    public void ControlsOrDefault_IsStableAndValueEqualAcrossEngineUpdates()
+    {
+        var engine = new CabSoundEngine(CabSoundData.Defaults(), new CaptureOutput([]));
+        var before = engine.State.ControlsOrDefault;
+
+        engine.TableChanged("VP.Test", 10);
+        engine.Handle(CabAction.TableUp, 20);
+        var after = engine.State.ControlsOrDefault;
+
+        Assert.Same(before, after);
+        Assert.True(before.SameAs(after));
+        Assert.True(ControlsSettings.PinVol().SameAs(ControlsSettings.PinVol()));
+        Assert.False(ControlsSettings.PinVol().SameAs(ControlsSettings.Minimal()));
+    }
+
     private sealed class CaptureOutput(List<CabSoundData> saves) : IEngineOutput
     {
         public void SetVolume(int percent) { }

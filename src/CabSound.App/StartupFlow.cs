@@ -51,14 +51,20 @@ public static class StartupFlow
             Log.Write($"PinVol closed ({pinVolExe})");
         }
 
-        // 3. First run: import PinVol's tables and pop-up position (after PinVol has saved and exited)
+        // 3. First run: import PinVol's tables and pop-up position if present, or start fresh
         if (firstRun)
         {
             var dir = FindPinVolDir(pinVolExe);
-            if (dir is null) { Log.Write("First run: no PinVol folder chosen; exit"); return null; }
-            data = Import(dir, data);
+            if (dir is not null)
+            {
+                data = Import(dir, data);
+                Log.Write($"Imported {data.Tables.Count} tables from {dir}");
+            }
+            else
+            {
+                Log.Write("First run: starting fresh without PinVol import");
+            }
             CabSoundDataFile.Save(Paths.DataFile, data);
-            Log.Write($"Imported {data.Tables.Count} tables from {dir}");
         }
 
         // 3b. Pop-up/menu placement: saved, else migrated from PinVol's box, else defaults (saved once)
@@ -172,7 +178,12 @@ public static class StartupFlow
         foreach (var dir in new[] { pinVolExe is null ? null : Path.GetDirectoryName(pinVolExe), Paths.PinVolDefaultDir })
             if (dir is not null && File.Exists(Path.Combine(dir, "PinVolTables.ini"))) return dir;
 
-        using var pick = new Forms.FolderBrowserDialog { Description = "First run: pick the PinVol folder (with PinVolTables.ini) to import your table levels." };
+        var ask = Forms.MessageBox.Show(
+            "Do you want to import existing table levels from a PinVol folder?\n\nClick No to start fresh.",
+            "CabSound — First Run", Forms.MessageBoxButtons.YesNo, Forms.MessageBoxIcon.Question);
+        if (ask != Forms.DialogResult.Yes) return null;
+
+        using var pick = new Forms.FolderBrowserDialog { Description = "Pick the PinVol folder (with PinVolTables.ini) to import your table levels." };
         while (pick.ShowDialog() == Forms.DialogResult.OK)
         {
             if (File.Exists(Path.Combine(pick.SelectedPath, "PinVolTables.ini"))) return pick.SelectedPath;

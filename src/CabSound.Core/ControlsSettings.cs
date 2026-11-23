@@ -64,6 +64,28 @@ public sealed record ControlsSettings(
     private const int VkVolumeUp = 0xAF, VkVolumeDown = 0xAE, VkF4 = 0x73, VkF5 = 0x74,
         VkF8 = 0x77, VkF9 = 0x78, VkI = 0x49, VkG = 0x47, VkEnter = 0x0D;
 
+    /// <summary>Shared default PinVol instance so ControlsOrDefault doesn't allocate a new object on every read.</summary>
+    public static readonly ControlsSettings DefaultPinVol = PinVol();
+
+    /// <summary>Value equality (unlike record ==, compares the Bindings list and each binding's Inputs by value).</summary>
+    public bool SameAs(ControlsSettings? other)
+    {
+        if (ReferenceEquals(this, other)) return true;
+        if (other is null || Layout != other.Layout || AutoMenuKeys != other.AutoMenuKeys
+            || CustomMenuKeys != other.CustomMenuKeys || Bindings.Count != other.Bindings.Count)
+            return false;
+        for (var i = 0; i < Bindings.Count; i++)
+        {
+            var a = Bindings[i];
+            var b = other.Bindings[i];
+            if (a.Action != b.Action || a.Hold != b.Hold || a.HoldMs != b.HoldMs
+                || a.Combo != b.Combo || a.EitherCtrl != b.EitherCtrl
+                || !a.Inputs.SequenceEqual(b.Inputs))
+                return false;
+        }
+        return true;
+    }
+
     /// <summary>PinVol-compatible layout (default): Vol keys + F4/F5 + Ctrl combos.</summary>
     public static ControlsSettings PinVol(bool autoMenuKeys = true, MenuKeys? customMenuKeys = null) => new(
         ControlPreset.PinVol,

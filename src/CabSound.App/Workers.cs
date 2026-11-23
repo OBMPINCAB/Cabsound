@@ -107,9 +107,9 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         {
             try
             {
-                // Live reload if controls changed on the Controls tab
+                // Live reload only when controls actually changed on the Controls tab
                 var latest = _controls;
-                if (!ReferenceEquals(latest, activeControls))
+                if (!latest.SameAs(activeControls))
                 {
                     if (_menu is not null) CloseMenu();
                     activeControls = latest;

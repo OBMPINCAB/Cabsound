@@ -223,7 +223,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     /// <summary>Cabinet control bindings and on-screen menu keys; nothing happens when unchanged.</summary>
     public void SetControls(ControlsSettings controls, long nowMs)
     {
-        if (controls == data.ControlsOrDefault) return;
+        if (controls.SameAs(data.ControlsOrDefault)) return;
         data = data with { Controls = controls };
         _writes.DataChanged(nowMs);
     }

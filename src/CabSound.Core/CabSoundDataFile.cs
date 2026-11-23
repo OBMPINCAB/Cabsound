@@ -62,7 +62,7 @@ public sealed record CabSoundData(
     public SoundSettings SoundOrDefault => Sound ?? new SoundSettings();
 
     [JsonIgnore]
-    public ControlsSettings ControlsOrDefault => Controls ?? ControlsSettings.PinVol();
+    public ControlsSettings ControlsOrDefault => Controls ?? ControlsSettings.DefaultPinVol;
 }
 
 /// <summary>
