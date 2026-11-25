@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using System.Windows;
+using CabSound.Core;
+using CabSound.Platform;
 
 namespace CabSound.App;
 
@@ -13,6 +15,17 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Elevated helper run (from the Equalizer APO setup): turn enhancements on for one card, then exit
+        if (EqApoSetup.DeviceToFix(e.Args) is { } deviceId)
+        {
+            Log.Init(AppContext.BaseDirectory);
+            var error = EqApoFix.TurnOnEnhancements(deviceId, Paths.Backups, DateTime.Now);
+            Log.Write($"Helper: audio enhancements {(error is null ? "turned on" : $"not changed: {error}")}");
+            Shutdown(error is null ? 0 : 1);
+            return;
+        }
+
         _single = new Mutex(true, "CabSound.App", out var first);
         if (!first) { Shutdown(); return; }
 

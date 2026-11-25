@@ -17,9 +17,7 @@ public static class EqApoCheck
         using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var apo = hklm.OpenSubKey(@"SOFTWARE\EqualizerAPO");
 
-        // Endpoint ID looks like "{0.0.0.00000000}.{guid}"; the registry key is the {guid} part
-        var guid = deviceId[(deviceId.LastIndexOf('.') + 1)..];
-        using var fx = hklm.OpenSubKey($@"{RenderKey}\{guid}\FxProperties");
+        using var fx = hklm.OpenSubKey($@"{RenderKey}\{EqApoSetup.EndpointGuid(deviceId)}\FxProperties");
         var values = fx?.GetValueNames().ToDictionary(n => n, n => fx.GetValue(n), StringComparer.OrdinalIgnoreCase);
         return EqApoHealth.Status(installed: apo is not null, values);
     }

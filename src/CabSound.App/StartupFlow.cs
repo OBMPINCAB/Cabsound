@@ -116,6 +116,11 @@ public static class StartupFlow
             ? (File.Exists(Paths.EqApoConfig) ? null : EqApoStatus.NotInstalled)
             : EqApoCheck.Status(device.ID);
         Log.Write($"Equalizer APO: {apo?.ToString() ?? "not checked (no sound card)"}");
+        if (device is not null && apo is { } status && status != EqApoStatus.Active)
+        {
+            apo = EqApoSetupDialog.Run(device.ID, device.FriendlyName, status);
+            Log.Write($"Equalizer APO after setup: {apo}");
+        }
 
         // 6. config.txt → one Include line for CabSound.txt, after the owner has seen what changes
         //    (also when something else rewrote config.txt since the last run)
@@ -175,7 +180,7 @@ public static class StartupFlow
 
     private static string? FindPinVolDir(string? pinVolExe)
     {
-        foreach (var dir in new[] { pinVolExe is null ? null : Path.GetDirectoryName(pinVolExe), Paths.PinVolDefaultDir })
+        foreach (var dir in new[] { pinVolExe is null ? null : Path.GetDirectoryName(pinVolExe) }.Concat(Paths.PinVolDesktopDirs()))
             if (dir is not null && File.Exists(Path.Combine(dir, "PinVolTables.ini"))) return dir;
 
         var ask = Forms.MessageBox.Show(

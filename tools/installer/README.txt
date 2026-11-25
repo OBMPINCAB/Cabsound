@@ -51,7 +51,12 @@ When CabSound starts for the first time:
      settings.)
   2. Sound card selection: CabSound detects your USB 7.1 sound card. If not
      found automatically, pick the output connected to your cabinet amp.
-  3. Equalizer APO take-over: CabSound backs up your existing Equalizer APO
+  3. Equalizer APO check: if Equalizer APO is missing, not active on the card,
+     or Windows "Audio enhancements" are off, a setup window explains the fix
+     and does the next step (download page, EQ APO Configurator, or turning
+     enhancements back on itself after one administrator prompt, with a
+     registry backup in backups\). "Check again" re-tests; "Skip" carries on.
+  4. Equalizer APO take-over: CabSound backs up your existing Equalizer APO
      config.txt to the backups\ folder, shows you a preview of what changes,
      and replaces config.txt with a single "Include: CabSound.txt" line.
      Nothing is overwritten without your OK and a backup.

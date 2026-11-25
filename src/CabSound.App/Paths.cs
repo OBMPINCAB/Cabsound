@@ -16,5 +16,14 @@ public static class Paths
     public static string EqApoConfig => Path.Combine(EqApoConfigDir, "config.txt");
     public static string Include => Path.Combine(EqApoConfigDir, EqApoFile.FileName);
 
-    public const string PinVolDefaultDir = @"C:\Users\PINBALL\Desktop\PinVol-20251008";
+    /// <summary>PinVol folders on the Desktop (PinVol is usually unzipped there as "PinVol-yyyymmdd"), newest first.</summary>
+    public static string[] PinVolDesktopDirs()
+    {
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (!Directory.Exists(desktop)) return [];
+        var dirs = Directory.GetDirectories(desktop, "PinVol*");
+        Array.Sort(dirs, StringComparer.OrdinalIgnoreCase);
+        Array.Reverse(dirs);
+        return dirs;
+    }
 }
