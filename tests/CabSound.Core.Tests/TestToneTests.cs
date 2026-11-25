@@ -118,6 +118,19 @@ public class TestToneTests
     }
 
     [Fact]
+    public void Pulse_PlaysSmoothTactileBurstAndSilencesBetweenHits()
+    {
+        var buf = Read(TestTone.Pulse(Rate, Channels, [4, 5, 6, 7], -12, hz: 42, pulseSeconds: 0.25, periodSeconds: 1.0), Rate * 2);
+        float Peak(int ch, double fromSec, double toSec) =>
+            Enumerable.Range((int)(fromSec * Rate), (int)((toSec - fromSec) * Rate)).Max(f => Math.Abs(buf[f * Channels + ch]));
+
+        Assert.True(Peak(4, 0.08, 0.18) > 0.2f, "strong peak in middle of 250 ms pulse");
+        Assert.Equal(0f, Peak(4, 0.30, 0.95)); // completely silent between pulses so decay/mud is audible
+        Assert.True(Peak(6, 1.08, 1.18) > 0.2f, "pulses again on second period across all active channels");
+        Assert.Equal(0f, Peak(0, 0.0, 2.0));   // backbox untouched
+    }
+
+    [Fact]
     public void RefusesLoudLevels()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new TestTone(Rate, Channels, ToneTarget.Backbox, 40, -5));

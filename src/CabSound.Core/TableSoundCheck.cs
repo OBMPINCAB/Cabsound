@@ -18,6 +18,7 @@ public enum FindingKind
     NoFrontRear,         // no PlaySound in the script uses a fade: nothing is placed front/rear (pre-SSF script)
     KnockerOnBackglass,  // knocker sound goes to the backbox, not the exciters/shaker
     LoudRoll,            // rolling volume multiplied by 5 or more: clips
+    DofOnlyShaker,       // shaker motor sub fires DOF only, playing no audio for SSF bass shaker
 }
 
 /// <summary>Line = 1-based script line (0 = about the sound itself); Code = that line without its comment.</summary>
@@ -107,6 +108,17 @@ public static class TableSoundCheck
         var anyPlaySound = lines.Any(l => l.Contains("PlaySound", StringComparison.OrdinalIgnoreCase));
         var anyFade = lines.Any(l => l.Contains("PlaySound", StringComparison.OrdinalIgnoreCase) && l.Contains("Fade", StringComparison.OrdinalIgnoreCase));
         if (anyPlaySound && !anyFade) findings.Add(new(FindingKind.NoFrontRear, ""));
+
+        foreach (var (name, start, end) in SubBlocks(lines))
+        {
+            if (dead[start] || !name.Contains("shake", StringComparison.OrdinalIgnoreCase)) continue;
+            var body = string.Join("\n", lines[start..(end + 1)]);
+            var hasDof = Regex.IsMatch(body, @"\bDOF(?:ALT)?\b", Ci);
+            var hasSound = Regex.IsMatch(body, @"\b(?:Play\w*Sound\w*|SoundFX\w*|\w*Snd\w*)\b", Ci);
+            if (hasDof && !hasSound)
+                findings.Add(new(FindingKind.DofOnlyShaker, name, start + 1, lines[start].Trim()));
+        }
+
         return findings;
     }
 

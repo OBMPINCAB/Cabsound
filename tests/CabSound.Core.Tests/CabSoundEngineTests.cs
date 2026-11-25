@@ -5,7 +5,8 @@ namespace CabSound.Core.Tests;
 
 public class CabSoundEngineTests
 {
-    private const string Filters = "Filter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON PK Fc 250 Hz Gain -2 dB Q 1.0\r\n";
+    private const string BackboxFilters = "Filter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\n";
+    private const string ExciterFilters = "Filter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON PK Fc 250 Hz Gain -3.5 dB Q 1.0\r\nFilter: ON PK Fc 2800 Hz Gain 2.5 dB Q 1.0\r\n";
 
     private sealed class FakeOutput : IEngineOutput
     {
@@ -46,7 +47,7 @@ public class CabSoundEngineTests
 
         Assert.Equal([43], output.Volumes);
         // backbox total -8; fixed headroom = calibration 10 + boost limit 3 = 13
-        Assert.Contains("Channel: L R\r\n" + Filters + "Preamp: -21 dB", Assert.Single(output.Includes));
+        Assert.Contains("Channel: L R\r\n" + BackboxFilters + "Preamp: -21 dB", Assert.Single(output.Includes));
         Assert.Equal("VP.A", engine.CurrentTable);
     }
 
@@ -346,15 +347,19 @@ public class CabSoundEngineTests
     }
 
     [Fact]
-    public void NightMode_SwitchesToTheNightLevel_AndBack()
+    public void NightMode_SwitchesToTheNightLevel_WritesNightEq_AndBack()
     {
         var (engine, output) = OnTableA(Data() with { GlobalVolume = 80, NightVolume = 50 });
 
         engine.Handle(CabAction.NightMode, 0);
         Assert.Equal(new PopupInfo("VP.A", "Night mode", "On", false, 0.5), output.Popups[^1]);
+        Assert.Contains("Channel: L R\r\nFilter: ON HP Fc 120 Hz\r\nPreamp: -21 dB", output.Includes[^1]);
+        Assert.Contains("Channel: RL RR\r\nFilter: ON HP Fc 120 Hz\r\n", output.Includes[^1]);
+        Assert.Contains("Preamp: -7 dB", output.Includes[^1]); // front was -4 dB, night mode lowers exciters by 3 dB
 
         engine.Handle(CabAction.NightMode, 0);
         Assert.Equal(new PopupInfo("VP.A", "Night mode", "Off", false, 0.8), output.Popups[^1]);
+        Assert.Contains("Channel: L R\r\n" + BackboxFilters + "Preamp: -21 dB", output.Includes[^1]);
 
         Assert.Equal([22, 34], output.Volumes); // 43 x 0.50 = 21.5, 43 x 0.80
     }

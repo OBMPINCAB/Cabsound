@@ -18,6 +18,7 @@ public class LowCutChoicesTests
     public void IsRisky_ExcitersUnder60OrOff(int? cut, bool risky)
     {
         Assert.Equal(risky, LowCutChoices.IsRisky(LowCutGroup.Exciters, cut));
+        Assert.Equal(risky, LowCutChoices.IsRisky(LowCutGroup.RearExciters, cut));
         Assert.False(LowCutChoices.IsRisky(LowCutGroup.Backbox, cut));
     }
 
@@ -32,5 +33,27 @@ public class LowCutChoicesTests
         Assert.True(LowCutChoices.IsRisky(exciter90, LowCutGroup.Exciters, 40));     // table's own cut is risky
         Assert.False(LowCutChoices.IsRisky(exciter90, LowCutGroup.Exciters, null));  // cabinet's 90 Hz
         Assert.False(LowCutChoices.IsRisky(new SoundSettings(BackboxCut: 0), LowCutGroup.Backbox, null));
+    }
+
+    [Fact]
+    public void All_MatchesCabinetOrder_LeastToMostBass_Including50And150()
+    {
+        Assert.Equal([null, 150, 120, 90, 60, 50, 40, 0], LowCutChoices.All);
+    }
+
+    [Fact]
+    public void Step_IncreaseMovesTowardMoreBass_DecreaseMovesBackTowardCabinetsCut()
+    {
+        Assert.Null(LowCutChoices.Step(null, -1));
+        Assert.Equal(150, LowCutChoices.Step(null, +1));
+        Assert.Equal(120, LowCutChoices.Step(150, +1));
+        Assert.Equal(90, LowCutChoices.Step(120, +1));
+        Assert.Equal(60, LowCutChoices.Step(90, +1));
+        Assert.Equal(50, LowCutChoices.Step(60, +1));
+        Assert.Equal(40, LowCutChoices.Step(50, +1));
+        Assert.Equal(0, LowCutChoices.Step(40, +1));
+        Assert.Equal(0, LowCutChoices.Step(0, +1));      // stops at Off (most bass)
+        Assert.Equal(40, LowCutChoices.Step(0, -1));
+        Assert.Null(LowCutChoices.Step(150, -1));
     }
 }

@@ -10,8 +10,9 @@ public class OverlayMenuTests
     private static OverlayMenu OnDisplayPage()
     {
         var m = Open();
-        m.Handle(MenuCommand.Up, 1);        // wraps to Display
-        m.Handle(MenuCommand.Increase, 2);  // opens Display page
+        long now = 1;
+        Select(m, MenuRow.Display, ref now);
+        m.Handle(MenuCommand.Increase, now);  // opens Display page
         return m;
     }
 
@@ -28,6 +29,7 @@ public class OverlayMenuTests
         Assert.Equal(MenuPage.Main, m.Page);
         Assert.Equal(MenuRow.TableVolume, m.Selected);
         Assert.Equal(OverlayKind.Popup, m.EditingWindow);
+        Assert.Equal(GuideTopic.TableTuning, m.Topic);
         Assert.False(m.IsClosed);
     }
 
@@ -35,13 +37,18 @@ public class OverlayMenuTests
     public void Rows_ListEachPageInOrder()
     {
         Assert.Equal(
-            [MenuRow.TableVolume, MenuRow.Backbox, MenuRow.FrontExciters, MenuRow.RearExciters, MenuRow.BackboxLowCut, MenuRow.ExciterLowCut,
-             MenuRow.GlobalVolume, MenuRow.NightMode, MenuRow.Reset, MenuRow.Display],
+            [MenuRow.TableVolume, MenuRow.Backbox, MenuRow.FrontExciters, MenuRow.RearExciters,
+             MenuRow.BackboxLowCut, MenuRow.ExciterLowCut, MenuRow.RearExciterLowCut,
+             MenuRow.GlobalVolume, MenuRow.NightMode, MenuRow.Reset, MenuRow.Display, MenuRow.Guide],
             OverlayMenu.Rows(MenuPage.Main));
         Assert.Equal(
             [MenuRow.Window, MenuRow.Rotation, MenuRow.Position, MenuRow.NudgeAlong, MenuRow.NudgeToward,
              MenuRow.Size, MenuRow.Opacity, MenuRow.Monitor, MenuRow.Back],
             OverlayMenu.Rows(MenuPage.Display));
+        Assert.Equal(
+            [MenuRow.GuideTopic, MenuRow.GuideStep1, MenuRow.GuideStep2, MenuRow.GuideStep3,
+             MenuRow.GuideStep4, MenuRow.GuideStep5, MenuRow.GuideStep6, MenuRow.GuideBack],
+            OverlayMenu.Rows(MenuPage.Guide));
     }
 
     [Fact]
@@ -50,7 +57,7 @@ public class OverlayMenuTests
         var m = Open();
 
         m.Handle(MenuCommand.Up, 1);
-        Assert.Equal(MenuRow.Display, m.Selected);
+        Assert.Equal(MenuRow.Guide, m.Selected);
 
         m.Handle(MenuCommand.Down, 2);
         Assert.Equal(MenuRow.TableVolume, m.Selected);
@@ -72,17 +79,66 @@ public class OverlayMenuTests
     public void DisplayRow_OpensDisplayPage_BackReturns()
     {
         var m = Open();
-        m.Handle(MenuCommand.Up, 1);
+        long now = 1;
+        Select(m, MenuRow.Display, ref now);
 
-        Assert.Null(m.Handle(MenuCommand.Decrease, 2));
+        Assert.Null(m.Handle(MenuCommand.Decrease, now++));
         Assert.Equal(MenuPage.Display, m.Page);
         Assert.Equal(MenuRow.Window, m.Selected);
 
-        m.Handle(MenuCommand.Up, 3);
+        m.Handle(MenuCommand.Up, now++);
         Assert.Equal(MenuRow.Back, m.Selected);
-        Assert.Null(m.Handle(MenuCommand.Increase, 4));
+        Assert.Null(m.Handle(MenuCommand.Increase, now));
         Assert.Equal(MenuPage.Main, m.Page);
         Assert.Equal(MenuRow.Display, m.Selected);
+    }
+
+    [Fact]
+    public void GuideRow_OpensGuidePage_MagnaSwitchesTopic_BookmarkRemembered_AndIdle15sDoesNotClose()
+    {
+        var m = Open();
+        long now = 1;
+        Select(m, MenuRow.Guide, ref now);
+
+        Assert.Null(m.Handle(MenuCommand.Increase, now++));
+        Assert.Equal(MenuPage.Guide, m.Page);
+        Assert.Equal(MenuRow.GuideTopic, m.Selected);
+        Assert.Equal(GuideTopic.TableTuning, m.Topic);
+
+        // 15 s idle does NOT close the Guide page while reading / turning amp knobs (up to 5 min)
+        m.Tick(now + 60_000);
+        Assert.False(m.IsClosed);
+
+        // Move bookmark to Step 3 and toggle topic with Right Magna (Increase)
+        Select(m, MenuRow.GuideStep3, ref now);
+        Assert.Null(m.Handle(MenuCommand.Increase, now++));
+        Assert.Equal(GuideTopic.AmpSetup, m.Topic);
+        Assert.Equal(new GuideBookmark(GuideTopic.AmpSetup, MenuRow.GuideStep3), m.Bookmark);
+
+        // Left Magna (Decrease) on Step 3 jumps straight back to Main controls, keeping Step 3 bookmarked
+        var bookmark = m.Bookmark;
+        Assert.Null(m.Handle(MenuCommand.Decrease, now++));
+        Assert.Equal(MenuPage.Main, m.Page);
+        Assert.Equal(MenuRow.Guide, m.Selected);
+        Assert.Equal(bookmark, m.Bookmark);
+
+        // Reopening a new menu session with the saved bookmark restores topic and step
+        var reopened = new OverlayMenu(100_000, bookmark);
+        long t2 = 100_001;
+        Select(reopened, MenuRow.Guide, ref t2);
+        reopened.Handle(MenuCommand.Increase, t2);
+        Assert.Equal(MenuPage.Guide, reopened.Page);
+        Assert.Equal(GuideTopic.AmpSetup, reopened.Topic);
+        Assert.Equal(MenuRow.GuideStep3, reopened.Selected);
+    }
+
+    [Fact]
+    public void GuideText_ProvidesSixStepsPerTopic()
+    {
+        Assert.Equal(6, GuideText.Steps(GuideTopic.TableTuning).Count);
+        Assert.Equal(6, GuideText.Steps(GuideTopic.AmpSetup).Count);
+        Assert.All(GuideText.Steps(GuideTopic.TableTuning), s => Assert.False(string.IsNullOrWhiteSpace(s.Action)));
+        Assert.All(GuideText.Steps(GuideTopic.AmpSetup), s => Assert.False(string.IsNullOrWhiteSpace(s.Action)));
     }
 
     [Fact]

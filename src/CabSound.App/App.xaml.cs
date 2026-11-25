@@ -9,7 +9,10 @@ namespace CabSound.App;
 /// <summary>Tray app: no main window. Start-up flow in StartupFlow, running pieces in CabSoundApp.</summary>
 public partial class App : Application
 {
+    private const string ShowEventName = "CabSound.App.Show";
     private Mutex? _single;
+    private EventWaitHandle? _showEvent;
+    private RegisteredWaitHandle? _showWait;
     private CabSoundApp? _app;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -27,14 +30,26 @@ public partial class App : Application
         }
 
         _single = new Mutex(true, "CabSound.App", out var first);
-        if (!first) { Shutdown(); return; }
+        if (!first)
+        {
+            if (EventWaitHandle.TryOpenExisting(ShowEventName, out var existing))
+            {
+                using (existing) existing.Set();
+            }
+            Shutdown();
+            return;
+        }
 
         Log.Init(AppContext.BaseDirectory);
         DispatcherUnhandledException += (_, ex) => { Log.Write($"UI error: {ex.Exception}"); ex.Handled = true; };
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Write($"Fatal: {ex.ExceptionObject}");
 
         _app = StartupFlow.Run();
-        if (_app is null) Shutdown();
+        if (_app is null) { Shutdown(); return; }
+
+        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        _showWait = ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) =>
+            Dispatcher.BeginInvoke(() => _app?.OpenWindow()), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
     // Windows shutdown/log off is how a cabinet normally ends CabSound: save pending levels first
@@ -47,6 +62,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _showWait?.Unregister(null);
+        _showEvent?.Dispose();
         _app?.Stop();
         _single?.Dispose();
         base.OnExit(e);

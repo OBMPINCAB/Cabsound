@@ -239,6 +239,29 @@ public class TableSoundCheckTests
     }
 
     [Fact]
+    public void DofOnlyShaker_FlaggedWhenShakerSubHasDofWithoutPlaySound()
+    {
+        var ghostbusters = Placed +
+            "Sub SolShaker(Enabled)\n" +
+            "  If Enabled Then\n" +
+            "    DOFALT 123, DOFOn\n" +
+            "  Else\n" +
+            "    DOFALT 123, DOFOff\n" +
+            "  End If\n" +
+            "End Sub\n";
+        var afmWithSound = Placed +
+            "Sub SolUfoShake(Enabled)\n" +
+            "  If Enabled Then PlaySoundAt \"SaucerShake\", Ufo\n" +
+            "End Sub\n";
+
+        var f = Run(ghostbusters);
+        var m = Assert.Single(f);
+        Assert.Equal((FindingKind.DofOnlyShaker, "SolShaker", 4), (m.Kind, m.Sound, m.Line));
+
+        Assert.Empty(Run(afmWithSound, Table("SaucerShake")));
+    }
+
+    [Fact]
     public void CleanScript_NoFindings()
     {
         Assert.Empty(Run(Placed + "PlaySoundAt \"flip\", LeftFlipper\n", Table("flip"), Bg("callout")));

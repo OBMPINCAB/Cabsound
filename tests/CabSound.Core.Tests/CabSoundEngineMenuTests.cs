@@ -138,18 +138,18 @@ public class CabSoundEngineMenuTests
     }
 
     [Fact]
-    public void ApplyMenu_ExciterLowCutRow_StepsThroughTheChoices()
+    public void ApplyMenu_ExciterLowCutRow_StepsThroughTheChoices_LeastToMostBass()
     {
         var (engine, _) = OnTableA(Data());
 
         engine.ApplyMenu(Effect(MenuRow.ExciterLowCut, -1), NoMonitors, 0);
-        Assert.Null(engine.Current.ExciterLowCut); // already at the first choice
+        Assert.Null(engine.Current.ExciterLowCut); // already at Cabinet's cut
 
         engine.ApplyMenu(Effect(MenuRow.ExciterLowCut, +1), NoMonitors, 0);
-        Assert.Equal(0, engine.Current.ExciterLowCut);
+        Assert.Equal(150, engine.Current.ExciterLowCut);
 
         engine.ApplyMenu(Effect(MenuRow.ExciterLowCut, +1), NoMonitors, 0);
-        Assert.Equal(40, engine.Current.ExciterLowCut);
+        Assert.Equal(120, engine.Current.ExciterLowCut);
         Assert.Null(engine.Current.BackboxLowCut);
     }
 
@@ -160,8 +160,22 @@ public class CabSoundEngineMenuTests
 
         engine.ApplyMenu(Effect(MenuRow.BackboxLowCut, +1), NoMonitors, 0);
 
-        Assert.Equal(0, engine.Current.BackboxLowCut);
+        Assert.Equal(150, engine.Current.BackboxLowCut);
         Assert.Null(engine.Current.ExciterLowCut);
+        Assert.Empty(output.Popups);
+    }
+
+    [Fact]
+    public void ApplyMenu_RearExciterLowCutRow_ChangesOnlyRearExciters()
+    {
+        var (engine, output) = OnTableA(Data());
+
+        engine.ApplyMenu(Effect(MenuRow.RearExciterLowCut, +1), NoMonitors, 0);
+        engine.ApplyMenu(Effect(MenuRow.RearExciterLowCut, +1), NoMonitors, 0);
+
+        Assert.Equal(120, engine.Current.RearExciterLowCut);
+        Assert.Null(engine.Current.ExciterLowCut);
+        Assert.Null(engine.Current.BackboxLowCut);
         Assert.Empty(output.Popups);
     }
 }

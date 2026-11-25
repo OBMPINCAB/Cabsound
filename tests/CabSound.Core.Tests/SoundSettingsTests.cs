@@ -6,15 +6,15 @@ namespace CabSound.Core.Tests;
 public class SoundSettingsTests
 {
     [Fact]
-    public void Step_WalksTheListAndStopsAtTheEnds()
+    public void Step_WalksTheListLeastToMostBass_AndStopsAtTheEnds()
     {
-        Assert.Equal(0, LowCutChoices.Step(null, +1));
-        Assert.Equal(40, LowCutChoices.Step(0, +1));
-        Assert.Equal(120, LowCutChoices.Step(120, +1));
-        Assert.Null(LowCutChoices.Step(0, -1));
+        Assert.Equal(150, LowCutChoices.Step(null, +1));
+        Assert.Equal(120, LowCutChoices.Step(150, +1));
+        Assert.Equal(0, LowCutChoices.Step(0, +1));
+        Assert.Null(LowCutChoices.Step(150, -1));
         Assert.Null(LowCutChoices.Step(null, -1));
-        Assert.Equal(60, LowCutChoices.Step(55, +1)); // a value not in the list moves to the nearest one in that direction
-        Assert.Equal(40, LowCutChoices.Step(55, -1));
+        Assert.Equal(50, LowCutChoices.Step(55, +1)); // unlisted value moves toward more bass (50 Hz)
+        Assert.Equal(60, LowCutChoices.Step(55, -1)); // unlisted value moves toward less bass (60 Hz)
     }
 
     [Theory]

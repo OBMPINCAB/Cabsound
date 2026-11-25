@@ -46,7 +46,9 @@ public sealed class TestTone
     };
 
     private bool _chime;
+    private bool _pulse;
     private double _strikesPerSecond = 1;
+    private double _pulseSeconds = 0.25;
 
     /// <summary>
     /// Bell-like ping that fades out, repeating: easy to tell where it comes from. Different pitch and
@@ -56,13 +58,26 @@ public sealed class TestTone
         double hz = 880, double strikesPerSecond = 1) =>
         new(sampleRate, channels, activeChannels, hz, levelDb) { _chime = true, _strikesPerSecond = strikesPerSecond };
 
+    /// <summary>
+    /// Smooth raised-cosine low-frequency burst followed by silence, repeating every periodSeconds:
+    /// feels like a real kick drum (70 Hz) or shaker/bumper thump (42 Hz) without click harmonics.
+    /// </summary>
+    public static TestTone Pulse(int sampleRate, int channels, int[] activeChannels, double levelDb,
+        double hz, double pulseSeconds = 0.25, double periodSeconds = 1.0) =>
+        new(sampleRate, channels, activeChannels, hz, levelDb)
+        {
+            _pulse = true,
+            _pulseSeconds = pulseSeconds,
+            _strikesPerSecond = 1.0 / periodSeconds,
+        };
+
     public int Read(float[] buffer, int offset, int count)
     {
         var frames = count / _channels;
         Array.Clear(buffer, offset, frames * _channels);
         for (var f = 0; f < frames; f++, _frame++)
         {
-            var fade = _chime ? ChimeEnvelope() : Math.Min(1.0, _frame / (FadeSeconds * _sampleRate));
+            var fade = _pulse ? PulseEnvelope() : _chime ? ChimeEnvelope() : Math.Min(1.0, _frame / (FadeSeconds * _sampleRate));
             var sample = (float)(_amplitude * fade * Math.Sin(2 * Math.PI * _frequency * _frame / _sampleRate));
             foreach (var ch in _active) buffer[offset + f * _channels + ch] = sample;
         }
@@ -75,5 +90,14 @@ public sealed class TestTone
         var period = (long)(_sampleRate / _strikesPerSecond);
         var t = (double)(_frame % period) / _sampleRate;
         return Math.Min(1.0, t / 0.005) * Math.Exp(-6 * t);
+    }
+
+    // Raised-cosine Hann window over pulseSeconds, 0 between bursts (zero click, clear punch & decay)
+    private double PulseEnvelope()
+    {
+        var period = (long)(_sampleRate / _strikesPerSecond);
+        var t = (double)(_frame % period) / _sampleRate;
+        if (t >= _pulseSeconds) return 0;
+        return 0.5 * (1.0 - Math.Cos(2 * Math.PI * t / _pulseSeconds));
     }
 }

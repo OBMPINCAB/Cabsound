@@ -126,7 +126,7 @@ public sealed class CabSoundApp
     }
 
     /// <summary>Shows the CabSound window (created once; closing only hides it) and asks the engine for its state.</summary>
-    private void OpenWindow()
+    public void OpenWindow()
     {
         _window ??= new MainWindow(_workers, Preview);
         _window.Show();

@@ -76,6 +76,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     private MenuHoldBack? _holdBack;
     private MenuSession? _session;
     private OverlayMenu? _menu;
+    private GuideBookmark _guideBookmark;
     private string _menuTable = "";
     private bool _menuKeysMissingLogged;
     private bool _pauseTapped; // CabSound really sent the open tap, so it must send the resume tap
@@ -289,7 +290,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         }
         if (_session.IsOpen) return;
 
-        _menu = new OverlayMenu(now);
+        _menu = new OverlayMenu(now, _guideBookmark);
         _menuTable = _tableKey;
         _pauseTapped = false;
         _holdBack!.SetActive(true);
@@ -362,6 +363,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     /// </summary>
     private void CloseMenu(bool tableStillRunning = true)
     {
+        if (_menu is not null) _guideBookmark = _menu.Bookmark;
         var resume = _session!.Close(tableStillRunning);
         _menu = null;
         _holdBack!.SetActive(false);

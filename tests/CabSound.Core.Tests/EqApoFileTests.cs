@@ -131,7 +131,8 @@ public class EqApoFileTests
     private static readonly TableLevel T = new("VP.X", 100, 66, 0, 0, 0);
     private static readonly GroupLevels Cal = new(-10, 10, 10, 0); // boost limit 0 -> written -20 / 0 / 0
     private const string Hp90 = "Filter: ON HP Fc 90 Hz";
-    private const string Dip = "Filter: ON PK Fc 250 Hz Gain -2 dB Q 1.0";
+    private const string Dip = "Filter: ON PK Fc 250 Hz Gain -3.5 dB Q 1.0";
+    private const string Clack = "Filter: ON PK Fc 2800 Hz Gain 2.5 dB Q 1.0";
 
     /// <summary>The lines of one "Channel:" block (up to the next Channel line).</summary>
     private static List<string> Block(string text, string channels) =>
@@ -143,13 +144,14 @@ public class EqApoFileTests
     [Fact]
     public void Build_Original_SwapOn_IsExactlyTheSpecExample()
     {
-        var filters = $"{Hp90}\r\n{Hp90}\r\n{Dip}\r\n";
+        var bbFilters = $"{Hp90}\r\n{Hp90}\r\n";
+        var exFilters = $"{Hp90}\r\n{Hp90}\r\n{Dip}\r\n{Clack}\r\n";
 
         Assert.Equal(
             "# Updated by CabSound Automatically -- do not edit\r\nStage: post-mix\r\n" +
-            "Channel: L R\r\n" + filters + "Preamp: -20 dB\r\n" +
-            "Channel: RL RR\r\n" + filters + "Preamp: 0 dB\r\n" +
-            "Channel: SL SR\r\n" + filters + "Preamp: 0 dB\r\n" +
+            "Channel: L R\r\n" + bbFilters + "Preamp: -20 dB\r\n" +
+            "Channel: RL RR\r\n" + exFilters + "Preamp: 0 dB\r\n" +
+            "Channel: SL SR\r\n" + exFilters + "Preamp: 0 dB\r\n" +
             "Channel: all\r\nCopy: SL=RL SR=RR RL=SL RR=SR\r\n",
             EqApoFile.Build(T, Cal, new SoundSettings(JacksSwapped: true), false, 0));
     }
@@ -159,9 +161,29 @@ public class EqApoFileTests
     {
         var text = EqApoFile.Build(T with { BackboxLowCut = 40, ExciterLowCut = 60 }, Cal, new SoundSettings(), false, 0);
 
-        Assert.Equal(["Filter: ON HP Fc 40 Hz", Dip, "Preamp: -20 dB"], Block(text, "L R"));
-        Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, "Preamp: 0 dB"], Block(text, "RL RR"));
-        Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, "Preamp: 0 dB", ""], Block(text, "SL SR"));
+        Assert.Equal(["Filter: ON HP Fc 40 Hz", "Preamp: -20 dB"], Block(text, "L R"));
+        Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, Clack, "Preamp: 0 dB"], Block(text, "RL RR"));
+        Assert.Equal(["Filter: ON HP Fc 60 Hz", Dip, Clack, "Preamp: 0 dB", ""], Block(text, "SL SR"));
+    }
+
+    [Fact]
+    public void Build_SeparateFrontAndRearExciterLowCuts_WritesEachToItsChannelPair()
+    {
+        var text = EqApoFile.Build(T with { BackboxLowCut = 40, ExciterLowCut = 40, RearExciterLowCut = 90 }, Cal, new SoundSettings(), false, 0);
+
+        Assert.Equal(["Filter: ON HP Fc 40 Hz", "Preamp: -20 dB"], Block(text, "L R"));
+        Assert.Equal(["Filter: ON HP Fc 40 Hz", Dip, Clack, "Preamp: 0 dB"], Block(text, "RL RR"));
+        Assert.Equal(["Filter: ON HP Fc 90 Hz", Dip, Clack, "Preamp: 0 dB", ""], Block(text, "SL SR"));
+    }
+
+    [Fact]
+    public void Build_NightMode_ForcesAtLeast120HzLowCut_AndLowersExcitersBy3dB()
+    {
+        var text = EqApoFile.Build(T with { BackboxLowCut = 40, ExciterLowCut = 0, RearExciterLowCut = 150 }, Cal, new SoundSettings(), false, 0, nightMode: true);
+
+        Assert.Equal(["Filter: ON HP Fc 120 Hz", "Preamp: -20 dB"], Block(text, "L R"));
+        Assert.Equal(["Filter: ON HP Fc 120 Hz", Dip, Clack, "Preamp: -3 dB"], Block(text, "RL RR"));
+        Assert.Equal(["Filter: ON HP Fc 150 Hz", Dip, Clack, "Preamp: -3 dB", ""], Block(text, "SL SR"));
     }
 
     [Fact]
@@ -178,8 +200,8 @@ public class EqApoFileTests
     {
         var text = EqApoFile.Build(T with { BackboxLowCut = 120, ExciterLowCut = 0 }, Cal, Sound, false, 0);
 
-        Assert.Equal(["Filter: ON HP Fc 120 Hz", Dip, "Preamp: -20 dB"], Block(text, "L R"));
-        Assert.Equal([Dip, "Preamp: 0 dB"], Block(text, "RL RR"));
+        Assert.Equal(["Filter: ON HP Fc 120 Hz", "Preamp: -20 dB"], Block(text, "L R"));
+        Assert.Equal([Dip, Clack, "Preamp: 0 dB"], Block(text, "RL RR"));
         Assert.DoesNotContain(Block(text, "SL SR"), l => l.Contains(" HP "));
     }
 
@@ -187,6 +209,46 @@ public class EqApoFileTests
     public void Build_DipOff_NoPkLines()
     {
         Assert.DoesNotContain(" PK ", EqApoFile.Build(T, Cal, new SoundSettings(Dip250: false), false, 0));
+    }
+
+    [Fact]
+    public void Build_BassPunch_Writes72HzBoostAnd185HzMudCutOnBackboxOnly()
+    {
+        var text = EqApoFile.Build(T with { BackboxLowCut = 40, ExciterLowCut = 40 }, Cal,
+            new SoundSettings(BassPunch: true), false, 0);
+
+        Assert.Equal([
+            "Filter: ON HP Fc 40 Hz",
+            EqApoFile.BassPunchLine,
+            EqApoFile.BassMudLine,
+            "Preamp: -20 dB",
+        ], Block(text, "L R"));
+        Assert.DoesNotContain(Block(text, "RL RR"), l => l == EqApoFile.BassPunchLine || l == EqApoFile.BassMudLine);
+        Assert.DoesNotContain(Block(text, "SL SR"), l => l == EqApoFile.BassPunchLine || l == EqApoFile.BassMudLine);
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(6)]
+    public void Build_ShakerBoost_Writes42HzPeakOnBothExciterPairsOnly(int boostDb)
+    {
+        var text = EqApoFile.Build(T with { BackboxLowCut = 40, ExciterLowCut = 40, RearExciterLowCut = 50 }, Cal,
+            new SoundSettings(ShakerBoostDb: boostDb), false, 0);
+
+        var expected = $"Filter: ON PK Fc 42 Hz Gain {boostDb} dB Q 1.6";
+        Assert.DoesNotContain(Block(text, "L R"), l => l.Contains("42 Hz"));
+        Assert.Equal(["Filter: ON HP Fc 40 Hz", expected, Dip, Clack, "Preamp: 0 dB"], Block(text, "RL RR"));
+        Assert.Equal(["Filter: ON HP Fc 50 Hz", expected, Dip, Clack, "Preamp: 0 dB", ""], Block(text, "SL SR"));
+    }
+
+    [Fact]
+    public void Build_NightMode_SuppressesBassPunchAndShakerBoost()
+    {
+        var text = EqApoFile.Build(T with { BackboxLowCut = 40, ExciterLowCut = 40 }, Cal,
+            new SoundSettings(BassPunch: true, ShakerBoostDb: 6), false, 0, nightMode: true);
+
+        Assert.DoesNotContain("72 Hz", text);
+        Assert.DoesNotContain("42 Hz", text);
     }
 
     [Fact]
@@ -230,11 +292,12 @@ public class EqApoFileTests
     {
         var text = EqApoFile.BuildCalibration(new GroupLevels(Backglass: -6, Rear: -11, Front: -9, Sub: 0), null, Sound);
 
-        var filters = $"{Hp90}\r\n{Hp90}\r\n{Dip}\r\n";
+        var bbFilters = $"{Hp90}\r\n{Hp90}\r\n";
+        var exFilters = $"{Hp90}\r\n{Hp90}\r\n{Dip}\r\n{Clack}\r\n";
         Assert.Equal("# Updated by CabSound Automatically -- do not edit\r\nStage: post-mix\r\n"
-            + "Channel: L R\r\n" + filters + "Preamp: -6 dB\r\n"
-            + "Channel: RL RR\r\n" + filters + "Preamp: -9 dB\r\n"
-            + "Channel: SL SR\r\n" + filters + "Preamp: -11 dB\r\n", text);
+            + "Channel: L R\r\n" + bbFilters + "Preamp: -6 dB\r\n"
+            + "Channel: RL RR\r\n" + exFilters + "Preamp: -9 dB\r\n"
+            + "Channel: SL SR\r\n" + exFilters + "Preamp: -11 dB\r\n", text);
     }
 
     [Theory]
@@ -245,9 +308,9 @@ public class EqApoFileTests
         var text = EqApoFile.BuildCalibration(new GroupLevels(-6, -6, -6, 0), cut, Sound);
 
         Assert.Equal("# Updated by CabSound Automatically -- do not edit\r\nStage: post-mix\r\n"
-            + $"Channel: L R\r\n{Hp90}\r\n{Hp90}\r\n{Dip}\r\nPreamp: -6 dB\r\n"
-            + $"Channel: RL RR\r\n{exciterFilter}{Dip}\r\nPreamp: -6 dB\r\n"
-            + $"Channel: SL SR\r\n{exciterFilter}{Dip}\r\nPreamp: -6 dB\r\n", text);
+            + $"Channel: L R\r\n{Hp90}\r\n{Hp90}\r\nPreamp: -6 dB\r\n"
+            + $"Channel: RL RR\r\n{exciterFilter}{Dip}\r\n{Clack}\r\nPreamp: -6 dB\r\n"
+            + $"Channel: SL SR\r\n{exciterFilter}{Dip}\r\n{Clack}\r\nPreamp: -6 dB\r\n", text);
     }
 
     [Fact]
@@ -268,5 +331,13 @@ public class EqApoFileTests
         Assert.DoesNotContain(Dip, text);
         Assert.DoesNotContain("SUB", text);
         Assert.EndsWith("Preamp: -6 dB\r\nChannel: all\r\n" + EqApoFile.JackSwapLine + "\r\n", text);
+    }
+
+    [Fact]
+    public void BuildCalibration_AllowsCustomBackboxCut_ForSubTesting()
+    {
+        var text = EqApoFile.BuildCalibration(new GroupLevels(-6, -20, -20, 0), exciterCut: 90, Sound, backboxCut: 40);
+
+        Assert.Equal(["Filter: ON HP Fc 40 Hz", "Preamp: -6 dB"], Block(text, "L R"));
     }
 }

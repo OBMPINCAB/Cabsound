@@ -37,5 +37,6 @@ public static class SwitchOver
     {
         BackboxLowCut = LowCutChoices.Effective(sound, LowCutGroup.Backbox, system.BackboxLowCut),
         ExciterLowCut = LowCutChoices.Effective(sound, LowCutGroup.Exciters, system.ExciterLowCut),
+        RearExciterLowCut = LowCutChoices.Effective(sound, LowCutGroup.RearExciters, system.RearExciterLowCut ?? (sound.RearExciterCut is null ? system.ExciterLowCut : null)),
     };
 }

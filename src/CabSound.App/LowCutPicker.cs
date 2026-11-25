@@ -26,7 +26,7 @@ public sealed class LowCutPicker : DockPanel
     {
         _group = group;
         Margin = new Thickness(0, 6, 0, 0);
-        Children.Add(new TextBlock { Text = label, Width = 160, VerticalAlignment = VerticalAlignment.Center });
+        Children.Add(new TextBlock { Text = label, Width = 190, VerticalAlignment = VerticalAlignment.Center });
         Children.Add(_box);
         _box.SelectionChanged += (_, _) =>
         {

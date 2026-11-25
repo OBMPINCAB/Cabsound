@@ -59,6 +59,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     private GroupLevels _trial;
     private int? _trialExciterCut;
+    private int? _trialBackboxCut;
 
     /// <summary>Starts test mode: flat trial, volume 10 %. false (and nothing changes) while a table runs.</summary>
     public bool BeginCalibration()
@@ -66,17 +67,17 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         if (TableRunning) return false;
         if (Calibrating) return true;
         Calibrating = true;
-        (_trial, _trialExciterCut) = (new GroupLevels(0, 0, 0, 0), null);
+        (_trial, _trialExciterCut, _trialBackboxCut) = (new GroupLevels(0, 0, 0, 0), null, null);
         output.SetVolume(10);
         output.WriteInclude(Include());
         return true;
     }
 
     /// <summary>The levels to try (written lowered by the boost limit, as a table's are); written at once.</summary>
-    public void SetCalibrationTrial(GroupLevels trial, int? exciterCut = null)
+    public void SetCalibrationTrial(GroupLevels trial, int? exciterCut = null, int? backboxCut = null)
     {
         if (!Calibrating) return;
-        (_trial, _trialExciterCut) = (trial, exciterCut);
+        (_trial, _trialExciterCut, _trialBackboxCut) = (trial, exciterCut, backboxCut);
         output.WriteInclude(Include());
     }
 
@@ -142,6 +143,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
             case MenuRow.RearExciters: ChangeSsf(SsfGroup.Rear, e.Direction, nowMs, false); break;
             case MenuRow.BackboxLowCut: StepLowCut(LowCutGroup.Backbox, e.Direction, nowMs); break;
             case MenuRow.ExciterLowCut: StepLowCut(LowCutGroup.Exciters, e.Direction, nowMs); break;
+            case MenuRow.RearExciterLowCut: StepLowCut(LowCutGroup.RearExciters, e.Direction, nowMs); break;
             case MenuRow.GlobalVolume: ChangeGlobal(e.Direction, nowMs, false); break;
             case MenuRow.NightMode: SetNightMode(e.Direction > 0); break;
             case MenuRow.Reset: Reset(CurrentTable, nowMs); break;
@@ -163,7 +165,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         var volume = _book.Get(PinVolImport.SystemRow).Volume;
         Store([_book.Get(table) with
         {
-            Volume = volume, BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0, BackboxLowCut = null, ExciterLowCut = null,
+            Volume = volume, BackglassDb = 0, RearDb = 0, FrontDb = 0, SubDb = 0,
+            BackboxLowCut = null, ExciterLowCut = null, RearExciterLowCut = null,
         }], nowMs);
     }
 
@@ -174,7 +177,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         Store(to.Where(name => name != from).Select(name => _book.Get(name) with
         {
             Volume = s.Volume, BackglassDb = s.BackglassDb, RearDb = s.RearDb, FrontDb = s.FrontDb, SubDb = s.SubDb,
-            BackboxLowCut = s.BackboxLowCut, ExciterLowCut = s.ExciterLowCut,
+            BackboxLowCut = s.BackboxLowCut, ExciterLowCut = s.ExciterLowCut, RearExciterLowCut = s.RearExciterLowCut,
         }).ToList(), nowMs);
     }
 
@@ -187,6 +190,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         if (NightMode == on) return;
         NightMode = on;
         ApplyVolume();
+        output.WriteInclude(Include());
     }
 
     /// <summary>One table value from the window, applied to the table as it is now (keeps changes made meanwhile).</summary>
@@ -206,7 +210,12 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     public void SetLowCut(string table, LowCutGroup group, int? value, long nowMs)
     {
         var t = _book.Get(table);
-        SetLevels(group == LowCutGroup.Backbox ? t with { BackboxLowCut = value } : t with { ExciterLowCut = value }, nowMs);
+        SetLevels(group switch
+        {
+            LowCutGroup.Backbox => t with { BackboxLowCut = value },
+            LowCutGroup.Exciters => t with { ExciterLowCut = value },
+            _ => t with { RearExciterLowCut = value },
+        }, nowMs);
     }
 
     /// <summary>Cabinet sound settings (low cuts, 250 Hz dip, jack swap); nothing happens when unchanged.</summary>
@@ -243,9 +252,17 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
 
     private void StepLowCut(LowCutGroup group, int direction, long nowMs)
     {
-        var current = group == LowCutGroup.Backbox ? Current.BackboxLowCut : Current.ExciterLowCut;
+        var current = group switch
+        {
+            LowCutGroup.Backbox => Current.BackboxLowCut,
+            LowCutGroup.Exciters => Current.ExciterLowCut,
+            _ => Current.RearExciterLowCut,
+        };
         SetLowCut(CurrentTable, group, LowCutChoices.Step(current, direction), nowMs);
     }
+
+    /// <summary>Resets cabinet balance (calibration) to 0 / 0 / 0 dB once physical amp gains are balanced.</summary>
+    public void ResetCalibration(long nowMs) => SetCalibration(new GroupLevels(0, 0, 0, 0), nowMs);
 
     /// <summary>One calibration group from the window (keeps the other groups as they are now).</summary>
     public void SetCalibrationGroup(SsfGroup group, int value, long nowMs)
@@ -294,7 +311,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         {
             var t = Current;
             var (c, sub, boost) = (data.Calibration, data.SubConnected, data.SsfBoostLimitDb);
-            return new EngineState(CurrentTable, t, EqApoFile.AppliedLevels(t, c, sub, boost),
+            return new EngineState(CurrentTable, t, EqApoFile.AppliedLevels(t, c, sub, boost, NightMode),
                 EqApoFile.Headroom(t, c, sub, boost), c, data.SsfLimitDb, boost,
                 data.GlobalVolume, data.NightVolume, NightMode, _undo is not null, _book.All(),
                 data.Overlays ?? OverlayLayout.Defaults([]), data.SoundOrDefault, data.DeviceId,
@@ -363,7 +380,8 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
                 || cur.Before.RearDb != cur.After.RearDb
                 || cur.Before.SubDb != cur.After.SubDb
                 || cur.Before.BackboxLowCut != cur.After.BackboxLowCut
-                || cur.Before.ExciterLowCut != cur.After.ExciterLowCut)
+                || cur.Before.ExciterLowCut != cur.After.ExciterLowCut
+                || cur.Before.RearExciterLowCut != cur.After.RearExciterLowCut)
                 _writes.IncludeChanged(nowMs);
         }
     }
@@ -426,6 +444,7 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
     {
         NightMode = !NightMode;
         ApplyVolume();
+        output.WriteInclude(Include());
         output.ShowPopup(new PopupInfo(CurrentTable, "Night mode", NightMode ? "On" : "Off", false, ActiveGlobal / 100.0));
     }
 
@@ -503,14 +522,17 @@ public sealed class CabSoundEngine(CabSoundData data, IEngineOutput output)
         {
             var boost = data.SsfBoostLimitDb;
             return EqApoFile.BuildCalibration(
-                new GroupLevels(_trial.Backglass - boost, _trial.Rear - boost, _trial.Front - boost, 0), _trialExciterCut, sound);
+                new GroupLevels(_trial.Backglass - boost, _trial.Rear - boost, _trial.Front - boost, 0),
+                _trialExciterCut, sound, _trialBackboxCut);
         }
         var t = _book.Get(CurrentTable);
+        var rearOverride = t.RearExciterLowCut ?? (sound.RearExciterCut is null ? t.ExciterLowCut : null);
         var withCuts = t with
         {
             BackboxLowCut = LowCutChoices.Effective(sound, LowCutGroup.Backbox, t.BackboxLowCut),
             ExciterLowCut = LowCutChoices.Effective(sound, LowCutGroup.Exciters, t.ExciterLowCut),
+            RearExciterLowCut = LowCutChoices.Effective(sound, LowCutGroup.RearExciters, rearOverride),
         };
-        return EqApoFile.Build(withCuts, data.Calibration, sound, data.SubConnected, data.SsfBoostLimitDb);
+        return EqApoFile.Build(withCuts, data.Calibration, sound, data.SubConnected, data.SsfBoostLimitDb, NightMode);
     }
 }

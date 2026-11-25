@@ -6,7 +6,8 @@ namespace CabSound.Core.Tests;
 /// <summary>Engine methods the CabSound window uses (step E).</summary>
 public class CabSoundEngineWindowTests
 {
-    private const string Filters = "Filter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON PK Fc 250 Hz Gain -2 dB Q 1.0\r\n";
+    private const string BackboxFilters = "Filter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\n";
+    private const string ExciterFilters = "Filter: ON HP Fc 90 Hz\r\nFilter: ON HP Fc 90 Hz\r\nFilter: ON PK Fc 250 Hz Gain -3.5 dB Q 1.0\r\nFilter: ON PK Fc 2800 Hz Gain 2.5 dB Q 1.0\r\n";
 
     private sealed class FakeOutput : IEngineOutput
     {
@@ -52,7 +53,7 @@ public class CabSoundEngineWindowTests
         engine.Tick(299);
         Assert.Empty(output.Includes);
         engine.Tick(300);
-        Assert.Contains("Channel: RL RR\r\n" + Filters + "Preamp: -2 dB", Assert.Single(output.Includes));
+        Assert.Contains("Channel: RL RR\r\n" + ExciterFilters + "Preamp: -2 dB", Assert.Single(output.Includes));
         Assert.Empty(output.Popups);
     }
 
@@ -65,7 +66,7 @@ public class CabSoundEngineWindowTests
         engine.Tick(5000);
 
         Assert.Empty(output.Volumes);
-        Assert.All(output.Includes, i => Assert.Contains("Channel: L R\r\n" + Filters + "Preamp: -21 dB", i));
+        Assert.All(output.Includes, i => Assert.Contains("Channel: L R\r\n" + BackboxFilters + "Preamp: -21 dB", i));
         Assert.Contains(new TableLevel("VP.B", 30, 66, 1, 1, 1), Assert.Single(output.Saves).Tables);
     }
 
@@ -150,8 +151,21 @@ public class CabSoundEngineWindowTests
         engine.SetCalibration(new GroupLevels(-5, 10, 10, 0), 0);
         engine.Tick(2000);
 
-        Assert.Contains("Channel: L R\r\n" + Filters + "Preamp: -16 dB", output.Includes[^1]); // 2 - 5 - 13
+        Assert.Contains("Channel: L R\r\n" + BackboxFilters + "Preamp: -16 dB", output.Includes[^1]); // 2 - 5 - 13
         Assert.Equal(new GroupLevels(-5, 10, 10, 0), Assert.Single(output.Saves).Calibration);
+    }
+
+    [Fact]
+    public void ResetCalibration_SetsAllGroupsToZeroDb_RecoversBackboxHeadroom()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.ResetCalibration(0);
+        engine.Tick(2000);
+
+        Assert.Equal(new GroupLevels(0, 0, 0, 0), engine.Snapshot().Calibration);
+        Assert.Equal(3, engine.State.HeadroomDb); // only boost limit 3, no +10 exciter penalty
+        Assert.Contains("Channel: L R\r\n" + BackboxFilters + "Preamp: -1 dB", output.Includes[^1]); // +2 offset - 3 headroom = -1 dB (was -21 dB!)
     }
 
     [Fact]
@@ -374,8 +388,23 @@ public class CabSoundEngineWindowTests
         var file = Assert.Single(output.Includes);
         Assert.Contains("Channel: SL SR\r\nFilter: ON HP Fc 120 Hz\r\n", file);
         Assert.Contains("Channel: RL RR\r\nFilter: ON HP Fc 120 Hz\r\n", file);
-        Assert.Contains("Channel: L R\r\n" + Filters, file); // backbox still on the cabinet default
+        Assert.Contains("Channel: L R\r\n" + BackboxFilters, file); // backbox still on the cabinet default
         Assert.Equal(120, Assert.Single(output.Saves).Tables.Single(t => t.Name == "VP.A").ExciterLowCut);
+    }
+
+    [Fact]
+    public void SetLowCut_RearExciters_ChangesOnlySlSr()
+    {
+        var (engine, output) = OnTableA();
+
+        engine.SetLowCut("VP.A", LowCutGroup.Exciters, 40, 0);
+        engine.SetLowCut("VP.A", LowCutGroup.RearExciters, 90, 0);
+        engine.Tick(300);
+
+        var file = Assert.Single(output.Includes);
+        Assert.Contains("Channel: RL RR\r\nFilter: ON HP Fc 40 Hz\r\n", file);
+        Assert.Contains("Channel: SL SR\r\nFilter: ON HP Fc 90 Hz\r\n", file);
+        Assert.Equal((40, 90), (engine.Current.ExciterLowCut, engine.Current.RearExciterLowCut));
     }
 
     [Fact]
@@ -386,7 +415,7 @@ public class CabSoundEngineWindowTests
         engine.SetLowCut("VP.A", LowCutGroup.Backbox, 0, 0);
         engine.Tick(300);
 
-        Assert.Contains("Channel: L R\r\nFilter: ON PK", output.Includes[^1]);
+        Assert.Contains("Channel: L R\r\nPreamp:", output.Includes[^1]);
         Assert.Equal(0, engine.Current.BackboxLowCut);
     }
 

@@ -57,10 +57,21 @@ public class SoundAudioTests
     }
 
     [Fact]
-    public void Facts_NonPcm16_Unknown_NoThrow()
+    public void Facts_Pcm24_DetectsSilentAndActiveAudio()
+    {
+        var silent24 = SoundAudio.Facts(Sound(2, 24, new byte[12]))!;
+        Assert.Equal(double.NegativeInfinity, silent24.PeakDb);
+
+        // Half-scale positive 24-bit sample (+4194304 = 0x400000) -> ~ -6.02 dBFS
+        var half24 = SoundAudio.Facts(Sound(1, 24, [0x00, 0x00, 0x40, 0x00, 0x00, 0x00]))!;
+        Assert.Equal(-6.02, half24.PeakDb, 2);
+    }
+
+    [Fact]
+    public void Facts_UnsupportedFormats_Unknown_NoThrow()
     {
         Assert.Null(SoundAudio.Facts(Sound(1, 8, [1, 2, 3])));
-        Assert.Null(SoundAudio.Facts(Sound(2, 24, new byte[12])));
+        Assert.Null(SoundAudio.Facts(Sound(2, 24, new byte[10])));  // not whole 6-byte stereo frames
         Assert.Null(SoundAudio.Facts(Sound(2, 16, new byte[6])));   // not whole frames
         Assert.Null(SoundAudio.Facts(Sound(2, 16, [])));
         Assert.Null(SoundAudio.Facts(Sound(2, 16, [1, 2, 3, 4], "x.ogg")));

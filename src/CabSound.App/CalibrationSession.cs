@@ -16,7 +16,7 @@ public sealed class CalibrationSession(Workers workers, EngineState state) : IDi
     public const string TableStarted = "A table started, so the window was closed. The table has its normal levels.";
 
     private readonly NoisePlayer _player = new(state.SoundCardId, state.SoundCardName);
-    private GroupLevels? _sampleTrial;   // the trial levels PlaySamples last wrote
+    private (GroupLevels Trial, int? ExciterCut, int? BackboxCut)? _sampleTrial;   // what PlaySamples last wrote
     private bool _started, _ended, _seenCalibrating;
 
     /// <summary>A speaker check window is open.</summary>
@@ -56,18 +56,20 @@ public sealed class CalibrationSession(Workers workers, EngineState state) : IDi
     }
 
     /// <summary>
-    /// Speaker check: writes these trial levels and starts this sample source; null = silence.
+    /// Speaker / bass check: writes these trial levels and cuts and starts this sample source; null = silence.
     /// Always restarts. source gets the card's sample rate and channel count.
     /// </summary>
-    public void PlaySamples(GroupLevels trial, Func<int, int, Func<float[], int, int, int>>? source)
+    public void PlaySamples(GroupLevels trial, Func<int, int, Func<float[], int, int, int>>? source,
+        int? exciterCut = null, int? backboxCut = null)
     {
         if (!Active) return;
         _player.Stop();
         if (source is null) return;
 
         // Only when they change: every write makes Equalizer APO reload the file
-        if (trial != _sampleTrial) workers.Run((e, _) => e.SetCalibrationTrial(trial));
-        _sampleTrial = trial;
+        var next = (trial, exciterCut, backboxCut);
+        if (next != _sampleTrial) workers.Run((e, _) => e.SetCalibrationTrial(trial, exciterCut, backboxCut));
+        _sampleTrial = next;
         if (_player.Play(source) is { } problem) Fail($"The test sound can't play: {problem}.");
     }
 

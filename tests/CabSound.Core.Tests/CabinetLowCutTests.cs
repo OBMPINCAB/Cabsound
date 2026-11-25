@@ -17,9 +17,13 @@ public class CabinetLowCutTests
     {
         Assert.Null(LowCutChoices.Cabinet(Original, LowCutGroup.Backbox)); // null = the two original 90 Hz cuts
         Assert.Null(LowCutChoices.Cabinet(Original, LowCutGroup.Exciters));
+        Assert.Null(LowCutChoices.Cabinet(Original, LowCutGroup.RearExciters));
         Assert.Equal(40, LowCutChoices.Cabinet(Gentle, LowCutGroup.Backbox));
         Assert.Equal(60, LowCutChoices.Cabinet(Gentle, LowCutGroup.Exciters));
+        Assert.Equal(60, LowCutChoices.Cabinet(Gentle, LowCutGroup.RearExciters));
         Assert.Equal(0, LowCutChoices.Cabinet(new SoundSettings(ExciterCut: 0), LowCutGroup.Exciters));
+        Assert.Equal(0, LowCutChoices.Cabinet(new SoundSettings(ExciterCut: 0), LowCutGroup.RearExciters));
+        Assert.Equal(90, LowCutChoices.Cabinet(new SoundSettings(ExciterCut: 40, RearExciterCut: 90), LowCutGroup.RearExciters));
         Assert.Equal(150, LowCutChoices.Cabinet(new SoundSettings(LowCutMode.Gentle, BackboxCut: 150), LowCutGroup.Backbox));
     }
 
@@ -30,6 +34,32 @@ public class CabinetLowCutTests
 
         Assert.Null(LowCutChoices.Cabinet(updated, LowCutGroup.Backbox));
         Assert.Equal(60, LowCutChoices.Cabinet(updated, LowCutGroup.Exciters));
+        Assert.Equal(60, LowCutChoices.Cabinet(updated, LowCutGroup.RearExciters));
+
+        var splitRear = updated.WithCabinetCut(LowCutGroup.RearExciters, 90);
+        Assert.Equal(60, LowCutChoices.Cabinet(splitRear, LowCutGroup.Exciters));
+        Assert.Equal(90, LowCutChoices.Cabinet(splitRear, LowCutGroup.RearExciters));
+    }
+
+    [Fact]
+    public void WithCabinetCut_RearKeepsFollowingFront_WhenAnotherGroupChanges()
+    {
+        var sound = new SoundSettings(ExciterCut: 60)
+            .WithCabinetCut(LowCutGroup.Backbox, 40)
+            .WithCabinetCut(LowCutGroup.Exciters, 90);
+
+        Assert.Null(sound.RearExciterCut);
+        Assert.Equal(90, LowCutChoices.Cabinet(sound, LowCutGroup.RearExciters));
+    }
+
+    [Fact]
+    public void WithCabinetCut_RearOwnCutStays_WhenAnotherGroupChanges()
+    {
+        var sound = new SoundSettings(ExciterCut: 60, RearExciterCut: 50)
+            .WithCabinetCut(LowCutGroup.Backbox, 40)
+            .WithCabinetCut(LowCutGroup.Exciters, 90);
+
+        Assert.Equal(50, LowCutChoices.Cabinet(sound, LowCutGroup.RearExciters));
     }
 
     [Fact]

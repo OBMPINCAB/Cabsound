@@ -24,7 +24,8 @@ public sealed class TablesView : DockPanel
     private readonly LevelSlider _front = new("Front exciters", decibels: true);
     private readonly LevelSlider _rear = new("Rear exciters", decibels: true);
     private readonly LowCutPicker _backboxCut = new("Backbox low cut", LowCutGroup.Backbox);
-    private readonly LowCutPicker _exciterCut = new("Exciter low cut", LowCutGroup.Exciters);
+    private readonly LowCutPicker _exciterCut = new("Front exciter low cut", LowCutGroup.Exciters);
+    private readonly LowCutPicker _rearExciterCut = new("Rear exciter low cut", LowCutGroup.RearExciters);
     private readonly StackPanel _editor = new() { Width = 520, Margin = new Thickness(16, 0, 0, 0), Visibility = Visibility.Hidden };
     private readonly Button _copy = new() { Content = "Copy levels to…" };
     private readonly Button _reset = new() { Content = "Reset selected", Margin = new Thickness(8, 0, 0, 0) };
@@ -49,7 +50,7 @@ public sealed class TablesView : DockPanel
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
         buttons.Children.Add(_copy);
         buttons.Children.Add(_reset);
-        foreach (UIElement e in new UIElement[] { _selectedName, _volume, _backbox, _front, _rear, _backboxCut, _exciterCut }) _editor.Children.Add(e);
+        foreach (UIElement e in new UIElement[] { _selectedName, _volume, _backbox, _front, _rear, _backboxCut, _exciterCut, _rearExciterCut }) _editor.Children.Add(e);
         var right = new StackPanel();
         right.Children.Add(_editor);
         right.Children.Add(buttons);
@@ -74,6 +75,7 @@ public sealed class TablesView : DockPanel
         Edit(_rear, LevelField.Rear);
         _backboxCut.Changed += v => { if (Selected is [var row] && _state is { } s) LowCutPicker.Apply(_workers, s, row.Name, LowCutGroup.Backbox, v); };
         _exciterCut.Changed += v => { if (Selected is [var row] && _state is { } s) LowCutPicker.Apply(_workers, s, row.Name, LowCutGroup.Exciters, v); };
+        _rearExciterCut.Changed += v => { if (Selected is [var row] && _state is { } s) LowCutPicker.Apply(_workers, s, row.Name, LowCutGroup.RearExciters, v); };
         _selectAll.Click += (_, _) => _list.SelectAll();
         _copy.Click += (_, _) => CopyLevels();
         _reset.Click += (_, _) => ResetSelected();
@@ -134,6 +136,7 @@ public sealed class TablesView : DockPanel
         _rear.Show(t.RearDb, -s.CutLimitDb, s.BoostLimitDb, "", s.AtLimit(t, SsfGroup.Rear));
         _backboxCut.Show(t.BackboxLowCut, s.Sound);
         _exciterCut.Show(t.ExciterLowCut, s.Sound);
+        _rearExciterCut.Show(t.RearExciterLowCut, s.Sound);
     }
 
     /// <summary>Slider edits change one value of the selected table, as it is on the engine thread.</summary>

@@ -58,6 +58,7 @@ public static class TableSoundReport
         (FindingKind.MissingSound, "missing", "Sounds the script plays but the table doesn't have (silent)", "Point at an existing sound, or comment the call out."),
         (FindingKind.KnockerOnBackglass, "knocker-bg", "Knocker plays on the backbox", "Use a Table-output knocker sound placed on the playfield."),
         (FindingKind.LoudRoll, "loud-roll", "Rolling volume multiplied by 5 or more (clips)", "Use about x3."),
+        (FindingKind.DofOnlyShaker, "shaker-dof", "Shaker motor sub fires DOF only (no SSF shaker audio)", "Play a Table-output 38 Hz shaker sound in the sub."),
     ];
 
     public static string Summary(IReadOnlyList<TableScan> tables)

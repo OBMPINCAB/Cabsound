@@ -129,6 +129,63 @@ public class VpxSoundTests
     }
 
     [Fact]
+    public void WithShakerPulse_ReplacesSilentDummyWith38HzMonoTablePulse()
+    {
+        var silentDummy = VpxSound.Parse(Stream("SaucerShake", "Z:\\SaucerShake.wav", 2, 24, new byte[2400], output: 1, rate: 44100));
+
+        var shaker = silentDummy.WithShakerPulse(seconds: 0.5, hz: 38, peakDb: -1.5);
+
+        Assert.Equal("SaucerShake", shaker.Name);
+        Assert.Equal("Z:\\SaucerShake.wav", shaker.Path);
+        Assert.Equal(SoundOutput.Table, shaker.Output);
+        Assert.Equal(1, shaker.Channels);
+        Assert.Equal(16, shaker.Bits);
+        Assert.Equal(44100, shaker.Rate);
+        var facts = SoundAudio.Facts(shaker)!;
+        Assert.InRange(facts.PeakDb, -1.7, -1.3);
+        Assert.Equal(shaker.Write(), VpxSound.Parse(shaker.Write()).Write());
+    }
+
+    [Fact]
+    public void WithShakerUnderlay_KeepsExistingRattleAndAdds38HzBassWithoutClipping()
+    {
+        // High-frequency 2 kHz rattle at -6 dBFS (16384) with zero sub-bass
+        var frames = 44100 / 2;
+        var rattlePcm = Enumerable.Range(0, frames)
+            .Select(i => (short)Math.Round(16384 * Math.Sin(2 * Math.PI * 2000 * i / 44100.0)))
+            .ToArray();
+        var original = VpxSound.Parse(Stream("SaucerShake", "ufo.wav", 1, 16, Pcm16(rattlePcm), output: 0, rate: 44100));
+
+        var mixed = original.WithShakerUnderlay(hz: 38, underlayDb: -6);
+
+        Assert.Equal("SaucerShake", mixed.Name);
+        Assert.Equal(SoundOutput.Table, mixed.Output);
+        Assert.Equal(1, mixed.Channels);
+        Assert.Equal(16, mixed.Bits);
+        var facts = SoundAudio.Facts(mixed)!;
+        Assert.InRange(facts.PeakDb, -2.0, 0.0); // never clips, louder than -6 dBFS alone
+
+        // Verify both 38 Hz shaker fundamental AND 2000 Hz plastic rattle remain strong
+        double GoertzelDb(double freq)
+        {
+            var w = 2 * Math.PI * freq / 44100.0;
+            var coeff = 2 * Math.Cos(w);
+            double s1 = 0, s2 = 0;
+            for (var i = 0; i < frames; i++)
+            {
+                var x = BitConverter.ToInt16(mixed.Data, i * 2) / 32768.0;
+                var s0 = x + coeff * s1 - s2;
+                s2 = s1; s1 = s0;
+            }
+            var mag = Math.Sqrt(s1 * s1 + s2 * s2 - coeff * s1 * s2) / (frames / 2.0);
+            return 20 * Math.Log10(mag);
+        }
+
+        Assert.True(GoertzelDb(38) > -12, "38 Hz shaker layer present");
+        Assert.True(GoertzelDb(2000) > -12, "original 2 kHz toy rattle preserved");
+    }
+
+    [Fact]
     public void Parse_BadTail_Throws()
     {
         var bytes = Stream("s", "s.wav", 1, 16, Pcm16(1));

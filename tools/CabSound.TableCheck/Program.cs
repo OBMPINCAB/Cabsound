@@ -36,6 +36,7 @@ try
         ["unmono", var table] => Unmono(table),
         ["backglass", var table, .. var patterns] when patterns.Count > 0 => MoveOutput(table, patterns, SoundOutput.Backglass),
         ["table", var table, .. var patterns] when patterns.Count > 0 => MoveOutput(table, patterns, SoundOutput.Table),
+        ["shaker", var table, .. var patterns] when patterns.Count > 0 => SynthesizeShaker(table, patterns),
         ["restore", var table, var backupVpx, .. var patterns] when patterns.Count > 0 => Restore(table, backupVpx, patterns),
         _ => Usage(),
     };
@@ -48,7 +49,7 @@ catch (Exception e)
 
 int Usage()
 {
-    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | stereo [table.vpx] | unmono <table.vpx> | backglass <table.vpx> <name|prefix*> ... | table <table.vpx> <name|prefix*> ... | restore <table.vpx> <backup.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
+    Console.WriteLine("usage: scan [folder ...] | check <table.vpx> | stereo [table.vpx] | unmono <table.vpx> | backglass <table.vpx> <name|prefix*> ... | table <table.vpx> <name|prefix*> ... | shaker <table.vpx> <name|prefix*> ... [--seconds S] | restore <table.vpx> <backup.vpx> <name|prefix*> ...   [--backups dir] [--vpx exe]");
     return 2;
 }
 
@@ -178,6 +179,30 @@ int MoveOutput(string table, IReadOnlyList<string> patterns, SoundOutput to)
         Console.WriteLine($"(no sound matches {p})");
     if (replace.Count == 0) { Console.WriteLine($"No {from}-output sound matches: nothing to do."); return 0; }
     return Patch(table, contents, replace, to == SoundOutput.Table ? "now on the table (exciters + shaker)" : "now on the backbox");
+}
+
+// Adds 38 Hz SSF shaker audio: mixes a 38 Hz underlay into audible toy sounds (default) or replaces silent/unused slots (--mode replace).
+int SynthesizeShaker(string table, IReadOnlyList<string> patterns)
+{
+    table = Path.GetFullPath(table);
+    var mode = options.GetValueOrDefault("mode", "auto");
+    double? customSeconds = options.TryGetValue("seconds", out var secStr)
+        ? double.Parse(secStr, System.Globalization.CultureInfo.InvariantCulture)
+        : null;
+    var contents = ReadClosed(table);
+    var replace = new Dictionary<string, VpxSound>();
+    foreach (var (stream, sound) in contents.Sounds.Where(s => VpxSound.NameMatches(s.Sound.Name, patterns)))
+    {
+        var isSilent = sound.Info.Audio is { PeakDb: < -60 };
+        var doReplace = mode.Equals("replace", StringComparison.OrdinalIgnoreCase) || (mode.Equals("auto", StringComparison.OrdinalIgnoreCase) && isSilent);
+        var patched = doReplace ? sound.WithShakerPulse(seconds: customSeconds) : sound.WithShakerUnderlay();
+        replace[stream] = patched;
+        Console.WriteLine($"{sound.Name}: {(doReplace ? "replaced with" : "mixed")} 38 Hz SSF shaker ({patched.DurationSeconds:0.00} s, Table output)");
+    }
+    foreach (var p in SoundOutputMove.Unmatched(contents.Sounds, patterns))
+        Console.WriteLine($"(no sound matches {p})");
+    if (replace.Count == 0) { Console.WriteLine("No matching sound streams: nothing to do."); return 0; }
+    return Patch(table, contents, replace, "given 38 Hz SSF shaker audio");
 }
 
 // Undo a mono step for some sounds: their audio comes back from a backup .vpx; output (e.g. backbox) stays as it is now.

@@ -15,6 +15,7 @@ public sealed class MenuWindow : Window
     private OverlayPlacement _placement;
     private readonly Border _box;
     private readonly TextBlock _header = Text(30);
+    private readonly TextBlock _footer = Text(20);
     private readonly StackPanel _rows = new();
 
     public MenuWindow(OverlayPlacement placement)
@@ -22,18 +23,17 @@ public sealed class MenuWindow : Window
         _placement = placement;
         OverlayWindow.Prepare(this);
 
-        var footer = Text(20);
-        footer.Text = "Flippers: move · Magna: change · Start or Vol Up: close";
-        footer.Foreground = Brushes.LightGray;
-        footer.HorizontalAlignment = HorizontalAlignment.Center;
+        _footer.Text = "Flippers: move · Magna: change · Start or Vol Up: close";
+        _footer.Foreground = Brushes.LightGray;
+        _footer.HorizontalAlignment = HorizontalAlignment.Center;
         _header.HorizontalAlignment = HorizontalAlignment.Center;
         _header.Margin = new Thickness(0, 0, 0, 12);
 
         var layout = new DockPanel();
         DockPanel.SetDock(_header, Dock.Top);
-        DockPanel.SetDock(footer, Dock.Bottom);
+        DockPanel.SetDock(_footer, Dock.Bottom);
         layout.Children.Add(_header);
-        layout.Children.Add(footer);
+        layout.Children.Add(_footer);
         layout.Children.Add(_rows);
 
         // Content is laid out at the base box size (100 %); the Viewbox scales it to the window
@@ -45,12 +45,17 @@ public sealed class MenuWindow : Window
     /// <summary>Draws the menu with the engine's current values and shows it at its placement. UI thread.</summary>
     public void Show(OverlayMenu menu, EngineState s)
     {
-        _header.Text = TableSearch.DisplayName(s.Table);
+        _header.Text = menu.Page == MenuPage.Guide
+            ? $"Tuning Guide — {TableSearch.DisplayName(s.Table)}"
+            : TableSearch.DisplayName(s.Table);
+        _footer.Text = menu.Page == MenuPage.Guide
+            ? "Flippers: step · L-Magna: ‹ controls · R-Magna: switch guide · Vol Up: play"
+            : "Flippers: move · Magna: change · Start or Vol Up: close";
         _rows.Children.Clear();
         foreach (var row in OverlayMenu.Rows(menu.Page))
         {
             var (value, warn) = Value(row, menu, s);
-            _rows.Children.Add(Line(Label(row, s), value, warn, row == menu.Selected));
+            _rows.Children.Add(Line(Label(row, menu, s), value, warn, row == menu.Selected));
         }
         OverlayWindow.ShowAt(this, _placement);
     }
@@ -74,32 +79,48 @@ public sealed class MenuWindow : Window
         _box.Background = OverlayWindow.Backdrop(_placement.OpacityPercent);
     }
 
-    private static string Label(MenuRow row, EngineState s) => row switch
+    private static string Label(MenuRow row, OverlayMenu menu, EngineState s)
     {
-        MenuRow.TableVolume => "Table volume",
-        MenuRow.Backbox => "Backbox",
-        MenuRow.FrontExciters => "Front exciters",
-        MenuRow.RearExciters => "Rear exciters",
-        MenuRow.BackboxLowCut => "Backbox low cut",
-        MenuRow.ExciterLowCut => "Exciter low cut",
-        MenuRow.GlobalVolume => s.NightMode ? "Night volume" : "Global volume",
-        MenuRow.NightMode => "Night mode",
-        MenuRow.Reset => "Reset table",
-        MenuRow.Display => "Display ›",
-        MenuRow.Window => "Window",
-        MenuRow.Rotation => "Rotation",
-        MenuRow.Position => "Position",
-        MenuRow.NudgeAlong => "Nudge along",
-        MenuRow.NudgeToward => "Nudge toward backbox",
-        MenuRow.Size => "Size",
-        MenuRow.Opacity => "Opacity",
-        MenuRow.Monitor => "Monitor",
-        _ => "‹ Back",
-    };
+        if (row is >= MenuRow.GuideStep1 and <= MenuRow.GuideStep6)
+            return GuideText.Steps(menu.Topic)[row - MenuRow.GuideStep1].Title;
 
-    /// <summary>The row's value; warn = shown in orange (SSF at its limit, reset armed).</summary>
+        return row switch
+        {
+            MenuRow.TableVolume => "Table volume",
+            MenuRow.Backbox => "Backbox",
+            MenuRow.FrontExciters => "Front exciters",
+            MenuRow.RearExciters => "Rear exciters",
+            MenuRow.BackboxLowCut => "Backbox low cut",
+            MenuRow.ExciterLowCut => "Front exciter low cut",
+            MenuRow.RearExciterLowCut => "Rear exciter low cut",
+            MenuRow.GlobalVolume => s.NightMode ? "Night volume" : "Global volume",
+            MenuRow.NightMode => "Night mode",
+            MenuRow.Reset => "Reset table",
+            MenuRow.Display => "Display ›",
+            MenuRow.Guide => "Guide ›",
+            MenuRow.Window => "Window",
+            MenuRow.Rotation => "Rotation",
+            MenuRow.Position => "Position",
+            MenuRow.NudgeAlong => "Nudge along",
+            MenuRow.NudgeToward => "Nudge toward backbox",
+            MenuRow.Size => "Size",
+            MenuRow.Opacity => "Opacity",
+            MenuRow.Monitor => "Monitor",
+            MenuRow.GuideTopic => "Topic",
+            MenuRow.GuideBack => "‹ Back to controls",
+            _ => "‹ Back",
+        };
+    }
+
+    /// <summary>The row's value; warn = shown in orange (SSF at its limit, reset armed, key tuning reminder).</summary>
     private static (string Value, bool Warn) Value(MenuRow row, OverlayMenu menu, EngineState s)
     {
+        if (row is >= MenuRow.GuideStep1 and <= MenuRow.GuideStep6)
+        {
+            var step = GuideText.Steps(menu.Topic)[row - MenuRow.GuideStep1];
+            return (step.Action, step.Highlight);
+        }
+
         var t = s.Levels;
         var p = s.Overlays.Get(menu.EditingWindow);
         (string, bool) Db(int db, SsfGroup group) => ($"{db:+0;-0;0} dB", s.AtLimit(t, group));
@@ -114,9 +135,15 @@ public sealed class MenuWindow : Window
             MenuRow.ExciterLowCut => LowCutChoices.IsRisky(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut)
                 ? (LowCutChoices.TableLabel(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut) + " (listen for rattle)", true)
                 : (LowCutChoices.TableLabel(s.Sound, LowCutGroup.Exciters, t.ExciterLowCut), false),
+            MenuRow.RearExciterLowCut => LowCutChoices.IsRisky(s.Sound, LowCutGroup.RearExciters, t.RearExciterLowCut)
+                ? (LowCutChoices.TableLabel(s.Sound, LowCutGroup.RearExciters, t.RearExciterLowCut) + " (listen for rattle)", true)
+                : (LowCutChoices.TableLabel(s.Sound, LowCutGroup.RearExciters, t.RearExciterLowCut), false),
             MenuRow.GlobalVolume => ($"{(s.NightMode ? s.NightVolume : s.GlobalVolume)}", false),
             MenuRow.NightMode => (s.NightMode ? "On" : "Off", false),
             MenuRow.Reset => menu.ResetArmed ? ("Press again to reset", true) : ("System volume, 0 dB", false),
+            MenuRow.Guide => ("Amp & table tips", false),
+            MenuRow.GuideTopic => (GuideText.TopicLabel(menu.Topic), false),
+            MenuRow.GuideBack => ("Keep step bookmark", false),
             MenuRow.Window => (menu.EditingWindow == OverlayKind.Popup ? "Pop-up" : "Menu", false),
             MenuRow.Rotation => ($"{p.Rotation}°", false),
             MenuRow.Position => (p.Position switch
