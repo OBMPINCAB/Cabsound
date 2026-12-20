@@ -8,6 +8,14 @@ internal static class VpxFile
 {
     public sealed record Contents(IReadOnlyList<(string Stream, VpxSound Sound)> Sounds, string? EmbeddedScript);
 
+    /// <summary>The playfield's size, without reading the sounds; null if not found.</summary>
+    public static PlayfieldSize? ReadSize(string path)
+    {
+        var cf = new CompoundFile(path, CFSUpdateMode.ReadOnly, CFSConfiguration.Default);
+        try { return TryStream(cf.RootStorage.GetStorage("GameStg"), "GameData") is { } s ? VpxGameData.ReadSize(s.GetData()) : null; }
+        finally { cf.Close(); }
+    }
+
     public static Contents Read(string path)
     {
         var cf = new CompoundFile(path, CFSUpdateMode.ReadOnly, CFSConfiguration.Default);

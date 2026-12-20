@@ -19,6 +19,7 @@ public enum LowCutGroup { Backbox, Exciters, RearExciters }
 /// resonant boost (0 / 3 / 6 dB) on both exciter pairs so the CSD amp's bass shaker hits harder without
 /// raising exciter volume. JacksSwapped = the Windows driver swapped the Side and Rear jacks, so CabSound
 /// swaps them back. RattleWarned = the one-time warning about low exciter cuts has been shown.
+/// LauncherTickOff / LauncherTickDb = the tick on flipper presses in VPX 10.9's launcher (on by default; null = default level).
 /// BackboxCut / ExciterCut / RearExciterCut = cabinet-wide low cuts (Hz, 0 = off, null = follow LowCut).
 /// </summary>
 public sealed record SoundSettings(
@@ -30,8 +31,13 @@ public sealed record SoundSettings(
     int? ExciterCut = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RearExciterCut = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool BassPunch = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ShakerBoostDb = 0)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ShakerBoostDb = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LauncherTickOff = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? LauncherTickDb = null)
 {
+    /// <summary>The launcher tick level (dBFS): the chosen one, else <see cref="LauncherTick.DefaultDb"/>.</summary>
+    [JsonIgnore] public int TickDb => LauncherTickDb ?? LauncherTick.DefaultDb;
+
     /// <summary>Sets one group's cabinet-wide low cut while preserving the other groups' effective cuts.</summary>
     public SoundSettings WithCabinetCut(LowCutGroup group, int? cut)
     {

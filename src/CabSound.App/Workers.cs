@@ -27,6 +27,15 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     /// <summary>Latest control settings (published by engine thread, read by input thread).</summary>
     private volatile ControlsSettings _controls = engine.State.ControlsOrDefault;
 
+    /// <summary>What the launcher tick opens while VPX 10.9's launcher shows; null = tick off (published by engine thread).</summary>
+    private volatile TickWanted? _tickWanted = TickFor(engine.State);
+
+    /// <summary>The launcher tick's output: opened/closed by the table thread, ticked by the input thread.</summary>
+    private readonly TickPlayer _tickPlayer = new();
+
+    private static TickWanted? TickFor(EngineState s) =>
+        s.Sound.LauncherTickOff ? null : new TickWanted(s.SoundCardId, s.SoundCardName, s.Sound.TickDb);
+
     private sealed record CaptureRequest(bool AllowCombo, bool AllowJoystick, Action<IReadOnlyList<InputId>?> Callback);
     private volatile CaptureRequest? _capture;
 
@@ -60,6 +69,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         var clean = true;
         foreach (var t in _threads)
             if (!t.Join(5000)) { clean = false; Log.Write($"{t.Name} didn't stop within 5 s"); }
+        _tickPlayer.Dispose();
         return clean;
     }
 
@@ -70,6 +80,9 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
 
     /// <summary>Latest running table key from the table thread (read by the input thread).</summary>
     private volatile string _tableKey = "System";
+
+    /// <summary>VPX 10.9's own launcher is showing (no table): Start is held back there (table thread sets it).</summary>
+    private volatile bool _launcherShowing;
 
     // On-screen menu; input thread only. Keys/hold-back/session are null when menu keys aren't available.
     private MenuKeys? _menuKeys;
@@ -93,13 +106,29 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         var joystick = new JoystickReader();
         joystick.Button += (_, btn, down) => joyEvents.Enqueue((btn, down));
 
+        var ticks = vpxMenuKeys is null ? null : new TickPresses(vpxMenuKeys);
+        if (ticks is null) Log.Write("Launcher tick: VPX keys not found");
+
+        var startBlock = new LauncherStartBlock(ReadVpxStartKeys(), () => _launcherShowing);
         using var keyboard = new KeyboardWatcher
         {
             // Volume keys are CabSound's: otherwise Windows changes the volume as well.
-            // Menu keys: Decide sees every down/up (menu open or not) so each press stays paired.
-            HoldBack = (vk, down) => ControlLayouts.IsVolumeKey(vk) || _holdBack?.Decide(vk, down) == true,
+            // Menu keys and Start: each Decide sees every down/up so each press stays paired.
+            HoldBack = (vk, down) =>
+            {
+                if (ControlLayouts.IsVolumeKey(vk)) return true;
+                var menu = _holdBack?.Decide(vk, down) == true;
+                var start = startBlock.Decide(vk, down);
+                return menu || start;
+            },
         };
-        keyboard.Key += (vk, down, _) => keys.Enqueue((vk, down));
+        keyboard.Key += (vk, down, _) =>
+        {
+            // Light tick in VPX 10.9's launcher, on the hook thread (no 20 ms wait); sees every event so presses stay paired
+            var tickActive = _launcherShowing && _tickWanted is not null && _menu is null && _capture is null;
+            if (ticks?.Key(vk, down, tickActive) is { } side) _tickPlayer.Tick(side);
+            keys.Enqueue((vk, down));
+        };
         keyboard.Start();
         Log.Write($"Listening to controls ({activeControls.Layout})");
 
@@ -243,8 +272,8 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     {
         try
         {
-            var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VPinballX", "VPinballX.ini");
-            return File.Exists(ini) ? MenuKeys.FromVpx(ConflictChecker.FromVpxIni(File.ReadAllText(ini))) : null;
+            var (new109, old108) = ReadVpxInputs();
+            return MenuKeys.Either(MenuKeys.FromVpx(new109), MenuKeys.FromVpx(old108));
         }
         catch (Exception e)
         {
@@ -253,14 +282,39 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         }
     }
 
+    /// <summary>10.9's Start keys (held back in its launcher); empty if not found.</summary>
+    private static List<int> ReadVpxStartKeys()
+    {
+        try
+        {
+            var keys = LauncherStartBlock.StartKeys(ReadVpxInputs().New109).ToList();
+            Log.Write($"Start held back in VPX 10.9's launcher: {(keys.Count == 0 ? "no Start keys found" : string.Join(", ", keys.Select(k => $"0x{k:X2}")))}");
+            return keys;
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Reading VPX 10.9 Start keys: {e.Message}");
+            return [];
+        }
+    }
+
+    /// <summary>VPX's keys from the 10.9 and the 10.8 settings (empty if not there).</summary>
+    private static (List<ReservedInput> New109, List<ReservedInput> Old108) ReadVpxInputs()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VPinballX");
+        string Text(string file) => File.Exists(file) ? File.ReadAllText(file) : "";
+        return (Vpx109Input.Read(Text(Path.Combine(folder, "10.9", "VPinballX.ini"))),
+            ConflictChecker.FromVpxIni(Text(Path.Combine(folder, "VPinballX.ini"))));
+    }
+
     /// <summary>Reads reserved keys/buttons from VPX and PinUP Popper (if installed) for conflict checking.</summary>
     public static List<ReservedInput> ReadReservedInputs()
     {
         var list = new List<ReservedInput>();
         try
         {
-            var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VPinballX", "VPinballX.ini");
-            if (File.Exists(ini)) list.AddRange(ConflictChecker.FromVpxIni(File.ReadAllText(ini)));
+            var (new109, old108) = ReadVpxInputs();
+            list.AddRange(new109.Count > 0 ? new109 : old108);
         }
         catch (Exception e) { Log.Write($"Reading VPX reserved inputs: {e.Message}"); }
 
@@ -377,11 +431,19 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     private void TableLoop()
     {
         string? last = null;
+        string? lastTickProblem = null;
         while (!_stop.IsCancellationRequested)
         {
             try
             {
                 var key = TableWatcher.CurrentKey();
+                _launcherShowing = LauncherStartBlock.IsLauncher(key, TableWatcher.Is109);
+                var tickProblem = _tickPlayer.Sync(_launcherShowing ? _tickWanted : null);
+                if (tickProblem != lastTickProblem)
+                {
+                    lastTickProblem = tickProblem;
+                    if (tickProblem is not null) Log.Write($"Launcher tick: {tickProblem}");
+                }
                 if (key != last)
                 {
                     last = key;
@@ -437,6 +499,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
     {
         var state = engine.State;
         _controls = state.ControlsOrDefault;
+        _tickWanted = TickFor(state);
         var t = engine.Current;
         Status = $"{t.Name}: volume {t.Volume}, backbox {t.BackglassDb:+0;-0;0} dB, " +
                  $"front exciters {t.FrontDb:+0;-0;0} dB, rear exciters {t.RearDb:+0;-0;0} dB";

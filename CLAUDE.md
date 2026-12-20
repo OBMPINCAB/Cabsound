@@ -14,7 +14,9 @@ for where the last session stopped.
 
 ## Build / test
 - `.NET 10 SDK`. Run `dotnet test tests\CabSound.Core.Tests` (or `run-tests.bat`).
-  Last result: 877 passed, 0 failed.
+  Last result: 873 passed, 0 failed (2026-12-01, with the launcher tick).
+- Launcher tick (2026-12-01): tick on flipper/magna presses in VPX 10.9's launcher (`LauncherTick`, `TickPresses`,
+  `TickPlayer`; Sound tab). Published 2026-12-09, not committed: HANDOFF.md.
 - `table-check.bat scan | check | stereo | unmono | backglass | table | restore` = table sound/SSF scanner + safe sound patches
   (`table` = backbox sounds back to Table output, for impact effects: the backbox does not drive sub/shaker)
   (see HANDOFF.md). Stereo is fine for SSF (measured 2026-11-14); `unmono` undoes the old mono step per table.

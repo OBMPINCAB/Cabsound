@@ -6,6 +6,13 @@ namespace CabSound.Core;
 /// </summary>
 public sealed record MenuKeys(int LeftFlipper, int RightFlipper, int LeftMagna, int RightMagna, int Start, int Pause)
 {
+    /// <summary>The other VPX version's Start key, if it differs: it closes the menu as well.</summary>
+    public int? OtherStart { get; init; }
+
+    /// <summary>The first version's keys (else the other's), with both versions' Start keys.</summary>
+    public static MenuKeys? Either(MenuKeys? keys, MenuKeys? other) =>
+        keys is null || other is null || keys.Start == other.Start ? keys ?? other : keys with { OtherStart = other.Start };
+
     public static MenuKeys? FromVpx(IEnumerable<ReservedInput> vpx)
     {
         var keys = vpx.Where(r => r.Input.Kind == InputKind.Key)
@@ -23,7 +30,7 @@ public sealed record MenuKeys(int LeftFlipper, int RightFlipper, int LeftMagna, 
         vk == RightFlipper ? MenuCommand.Down :
         vk == LeftMagna ? MenuCommand.Decrease :
         vk == RightMagna ? MenuCommand.Increase :
-        vk == Start ? MenuCommand.Close :
+        vk == Start || vk == OtherStart ? MenuCommand.Close :
         null;
 
     public bool ShouldHoldBack(int vk) => ToCommand(vk) is not null;

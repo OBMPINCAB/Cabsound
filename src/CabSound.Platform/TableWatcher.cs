@@ -13,6 +13,13 @@ public static class TableWatcher
 
     private static int[]? _lastPids;
     private static string _lastKey = "System";
+    private static bool _is109;
+
+    /// <summary>VPX 10.9 is running (as of the last <see cref="CurrentKey"/>).</summary>
+    public static bool Is109 => _is109;
+
+    private static readonly VpxLogReader Log109 = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VPinballX", "10.9", "vpinball.log"));
 
     /// <summary>
     /// Current key: a running table wins over Popper; "System" when nothing is running.
@@ -21,15 +28,17 @@ public static class TableWatcher
     public static string CurrentKey()
     {
         var pids = MatchingPids();
-        if (_lastPids is not null && pids.SequenceEqual(_lastPids)) return _lastKey;
+        if (_lastPids is not null && pids.SequenceEqual(_lastPids)) return Table(_lastKey);
 
         if (pids.Length == 0)
         {
             _lastPids = pids;
             _lastKey = "System";
+            _is109 = false;
             return _lastKey;
         }
 
+        _is109 = false;
         var keys = new List<string>();
         using var searcher = new ManagementObjectSearcher(Query);
         using var results = searcher.Get();
@@ -37,8 +46,9 @@ public static class TableWatcher
         {
             using (p)
             {
-                var key = TableKeyResolver.FromProcess(
-                    p["Name"]?.ToString() ?? "", p["CommandLine"]?.ToString() ?? "");
+                var name = p["Name"]?.ToString() ?? "";
+                _is109 |= name.StartsWith("VPinballX_BGFX", StringComparison.OrdinalIgnoreCase);
+                var key = TableKeyResolver.FromProcess(name, p["CommandLine"]?.ToString() ?? "");
                 if (key is not null) keys.Add(key);
             }
         }
@@ -48,8 +58,12 @@ public static class TableWatcher
             ?? keys.FirstOrDefault(k => k != "PinUP Popper")
             ?? keys.FirstOrDefault()
             ?? "System";
-        return _lastKey;
+        return Table(_lastKey);
     }
+
+    /// <summary>VPX 10.9 started without a table: its own menu, so its log says which table is playing.</summary>
+    private static string Table(string key) =>
+        key == "Visual Pinball" && _is109 && Log109.Current() is { } table ? "VP." + table : key;
 
     private static int[] MatchingPids()
     {

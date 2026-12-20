@@ -2,6 +2,27 @@
 
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
+## 2026-12-09: JAWS_50Th (10.9) script + DOF
+- 10.9 sidecar `.vbs`: added the 4 flipper helpers it called but never defined, and the DOF events the config row expects
+  (even = left side, odd = right). Backups `App\backups\JAWS_50Th_Anniversary.vbs.20261209-*.bak`.
+- `C:\DirectOutput\dof-flasher-fix.ps1` now also fills the row's two speaker-ring columns after each config download
+  (backups `C:\DirectOutput\backups\*20261209-220152*`). Open: owner's eye on the cabinet.
+- 2026-12-11: 10.9 `[Controller] DOF*` were all 0 (no DOF from SoundFXDOF: flippers, slings, bumper, knocker); set to the 10.8
+  values (Knocker 1, rest 2). Backup `App\backups\VPinballX-10.9.ini.20261211-155209.before-dof-settings.bak`. Open: owner's eye on Jaws.
+- Open: ship's wheel "flashing oddly" (primitives `gouve` / `gouve001`, top left; cause unknown, owner to describe).
+
+## 2026-12-09: launcher tick + Start fix PUBLISHED 21:45, not committed
+- 10.9 rev 7267 swaps a menu-started table into the menu's player (log: "Table switch converted to in-place"), so
+  CabSound took the game for the menu and held Start back. Fixed in `VpxLogTable`. 875 tests.
+  Backups `App\backups\*.20261209-214503.bak`. Open: Start in a menu-started table on the cabinet.
+
+## Launcher tick (2026-12-01): published 2026-12-09, not committed
+- Light 3 kHz tick on the front exciters for each flipper/magna press in VPX 10.9's own launcher (first press only,
+  not in tables/Popper/CabSound's menu). Sound tab: on/off + volume (default −24 dB). Spec/plan `2026-12-01-launcher-tick`.
+- Open: cabinet check (one tick per press, right side, volume by ear; unplug the USB card
+  in the launcher once: CabSound must keep working, keys included). Known: ticks may sound for ~2 s after a table
+  starts (table check every 2 s). Final review fixes: no Stop() in PlaybackStopped (deadlock), hook never waits on a lock.
+
 ## Start here: stereo pass, batches of 5 tables (2026-11-14, end of session)
 - Branch `tools/table-check` (off `step-f/menu`), all committed, kept as-is (owner: not merged, not pushed). 877 tests.
 - Spec `docs/superpowers/specs/2026-11-14-table-stereo-restore-design.md`, plan `docs/superpowers/plans/2026-11-14-table-stereo-restore.md`.
@@ -569,3 +590,6 @@ Publish with `publish-app.bat`, then start `App\CabSound.exe`.
 - Take-over preview shows the backup folder, not the backup file name (the file name is in CabSound.log).
 - config.txt is CabSound's but CabSound.json was deleted/restored from an old copy: sound settings fall back to defaults (jack swap off) without a warning.
 - Test gaps: LF/lower-case test compares only part of the result; Undo of a low cut doesn't check the file rewrite.
+- 2026-12-11: Jaws ring effects had no area (AT0 AL0 AH100 AW100) unlike every working row; rings stayed dark while sides worked. Added the area in `C:\DirectOutput\dof-flasher-fix.ps1` (backups in `C:\DirectOutput\backups`, `*before-area.bak`). Owner to check the rings on Jaws.
+- 2026-12-11: DOF scan of all 10.9 tables. `dof-flasher-fix.ps1` now also copies config rows for tables 10.9 names differently: Harry Potter, Stranger Things, Munsters (table-ID rom names) and John Wick (`john_wick_legend`). Backups `C:\DirectOutput\backups\*before-alias.bak`. Still no row: America's Most Haunted, Fireworks Mania, Revenge From Mars (rfm_260). Owner to check the four tables' LEDs.
+- 2026-12-11: script scan of all 98 10.9 sidecars (all compile). Fixed (backups `App\backups\*.vbs.20261211-163528.bak`): flipper helpers (Distance, DistancePL, Radians, DistanceFromFlipperAngle) added to Beachboys, Borderlands, John Wick; drain/popper sound played before AddBall in Pirates and Elvira (ActiveBall was gone, E_POINTER). Not checked: tables with embedded scripts (Revenge From Mars, Tales of the Arabian Nights). Stranger Things PUP screen 2 missing (not script).

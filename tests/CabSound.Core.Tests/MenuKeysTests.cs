@@ -53,4 +53,27 @@ public class MenuKeysTests
     {
         Assert.Null(MenuKeys.FromVpx(ConflictChecker.FromVpxIni("[Player]\r\nLFlipKey = 42\r\n")));
     }
+
+    // VPX 10.8 and 10.9 may use different Start keys; the cabinet button sends one of them.
+    [Fact]
+    public void Either_AddsTheOtherVersionsStartKey()
+    {
+        var k = MenuKeys.Either(Real() with { Start = 0x31 }, Real())!;
+
+        Assert.Equal(MenuCommand.Close, k.ToCommand(0x31));
+        Assert.Equal(MenuCommand.Close, k.ToCommand(0x78));
+        Assert.True(k.ShouldHoldBack(0x78));
+        Assert.Null(k.ToCommand(0x0D));
+    }
+
+    [Fact]
+    public void Either_SameStart_AddsNothing() => Assert.Equal(Real(), MenuKeys.Either(Real(), Real()));
+
+    [Fact]
+    public void Either_OnlyOneVersion()
+    {
+        Assert.Equal(Real(), MenuKeys.Either(null, Real()));
+        Assert.Equal(Real(), MenuKeys.Either(Real(), null));
+        Assert.Null(MenuKeys.Either(null, null));
+    }
 }

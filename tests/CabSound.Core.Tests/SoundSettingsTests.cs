@@ -38,4 +38,29 @@ public class SoundSettingsTests
     {
         Assert.Equal(new SoundSettings(LowCutMode.Original, true, false, false), new SoundSettings());
     }
+
+    [Fact]
+    public void LauncherTick_DefaultsOnAtMinus24()
+    {
+        var s = new SoundSettings();
+        Assert.False(s.LauncherTickOff);
+        Assert.Equal(-24, s.TickDb);
+    }
+
+    [Fact]
+    public void LauncherTick_DefaultsNotWritten()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(new SoundSettings());
+        Assert.DoesNotContain("LauncherTickOff", json);
+        Assert.DoesNotContain("LauncherTickDb", json);
+    }
+
+    [Fact]
+    public void LauncherTick_RoundTrips()
+    {
+        var s = new SoundSettings(LauncherTickOff: true, LauncherTickDb: -30);
+        var back = System.Text.Json.JsonSerializer.Deserialize<SoundSettings>(System.Text.Json.JsonSerializer.Serialize(s));
+        Assert.Equal(s, back);
+        Assert.Equal(-30, back!.TickDb);
+    }
 }

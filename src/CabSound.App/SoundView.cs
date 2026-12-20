@@ -22,6 +22,8 @@ public sealed class SoundView : StackPanel
     private readonly CheckBox _bassPunch = new() { Content = "Punchy bass EQ (+2.5 dB kick punch at 72 Hz, −3.5 dB mud cut at 185 Hz on backbox/sub)", Margin = new Thickness(0, 10, 0, 0) };
     private readonly CheckBox _dip = new() { Content = "Exciter clarity EQ (−3.5 dB mud cut at 250 Hz, +2.5 dB clack boost at 2.8 kHz; backbox clean)", Margin = new Thickness(0, 8, 0, 0) };
     private readonly CheckBox _swap = new() { Content = "Side and Rear jacks are swapped by the Windows driver (swap them back)", Margin = new Thickness(0, 8, 0, 0) };
+    private readonly CheckBox _launcherTick = new() { Content = "Tick on flipper presses in VPX 10.9's launcher (front exciters)", Margin = new Thickness(0, 8, 0, 0) };
+    private readonly ComboBox _tickLevel = new() { Width = 220, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly LevelSlider _calBackbox = new("Backbox", decibels: true);
     private readonly LevelSlider _calFront = new("Front exciters", decibels: true);
     private readonly LevelSlider _calRear = new("Rear exciters", decibels: true);
@@ -59,6 +61,9 @@ public sealed class SoundView : StackPanel
         Children.Add(_bassPunch);
         Children.Add(_dip);
         Children.Add(_swap);
+        Children.Add(_launcherTick);
+        _tickLevel.ItemsSource = LauncherTick.LevelChoices.Select(db => $"−{-db} dB").ToList();
+        Children.Add(CutRow("Tick volume", _tickLevel));
 
         Children.Add(new TextBlock { Text = "Cabinet balance", FontSize = 16, Margin = new Thickness(0, 20, 0, 4) });
         Children.Add(new TextBlock
@@ -113,6 +118,13 @@ public sealed class SoundView : StackPanel
         _bassPunch.Click += (_, _) => { var on = _bassPunch.IsChecked == true; Change(s => s with { BassPunch = on }); };
         _dip.Click += (_, _) => { var on = _dip.IsChecked == true; Change(s => s with { Dip250 = on }); };
         _swap.Click += (_, _) => { var on = _swap.IsChecked == true; Change(s => s with { JacksSwapped = on }); };
+        _launcherTick.Click += (_, _) => { var on = _launcherTick.IsChecked == true; Change(s => s with { LauncherTickOff = !on }); };
+        _tickLevel.SelectionChanged += (_, _) =>
+        {
+            if (_showing || _tickLevel.SelectedIndex < 0) return;
+            var db = LauncherTick.LevelChoices[_tickLevel.SelectedIndex];
+            Change(s => s with { LauncherTickDb = db });
+        };
         EditCalibration(_calBackbox, SsfGroup.Backglass);
         EditCalibration(_calFront, SsfGroup.Front);
         EditCalibration(_calRear, SsfGroup.Rear);
@@ -166,6 +178,10 @@ public sealed class SoundView : StackPanel
         _bassPunch.IsChecked = s.Sound.BassPunch;
         _dip.IsChecked = s.Sound.Dip250;
         _swap.IsChecked = s.Sound.JacksSwapped;
+        _launcherTick.IsChecked = !s.Sound.LauncherTickOff;
+        var tickIdx = ((IList<int>)LauncherTick.LevelChoices).IndexOf(s.Sound.TickDb);
+        _tickLevel.SelectedIndex = tickIdx >= 0 ? tickIdx : ((IList<int>)LauncherTick.LevelChoices).IndexOf(LauncherTick.DefaultDb);
+        _tickLevel.IsEnabled = !s.Sound.LauncherTickOff;
         _calBackbox.Show(s.Calibration.Backglass, -30, 10, "");
         _calFront.Show(s.Calibration.Front, -30, 10, "");
         _calRear.Show(s.Calibration.Rear, -30, 10, "");

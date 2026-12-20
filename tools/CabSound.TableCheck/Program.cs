@@ -9,7 +9,7 @@ using CabSound.Core;
 //   backglass <table.vpx> <name|prefix*> ...   those Table-output sounds -> Backglass output (voices/callouts/music to the backbox). Same safety steps.
 //   table <table.vpx> <name|prefix*> ...       those Backglass-output sounds -> Table output (impact effects back on the exciters + shaker;
 //                                              the backbox does not drive the sub/shaker). Same safety steps.
-// Options: --backups <dir> (default App\backups), --vpx <VPinballX64.exe>.
+// Options: --backups <dir> (default App\backups), --vpx <VPinballX64.exe>, --tables <dir> (e.g. "C:\VPinball 10.9\Tables").
 const string DefaultTables = @"C:\vPinball\VisualPinball\Tables";
 const string DefaultFpTables = @"C:\vPinball\FuturePinball\Tables";
 const string DefaultBackups = @"C:\vPinball\CabSound\App\backups";
@@ -24,12 +24,13 @@ for (var i = 0; i < args.Length; i++)
 }
 var backups = options.GetValueOrDefault("backups", DefaultBackups);
 var vpx = options.GetValueOrDefault("vpx", DefaultVpx);
+var tablesFolder = options.GetValueOrDefault("tables", DefaultTables);
 
 try
 {
     return rest switch
     {
-        ["scan", .. var folders] => Scan(folders.Count > 0 ? folders : [DefaultTables, DefaultFpTables]),
+        ["scan", .. var folders] => Scan(folders.Count > 0 ? folders : [tablesFolder, DefaultFpTables]),
         ["check", var table] => Check(table),
         ["stereo"] => StereoAll(),
         ["stereo", var table] => StereoOne(table),
@@ -78,7 +79,7 @@ TableScan ScanOne(string path)
 int Scan(IReadOnlyList<string> folders)
 {
     var files = folders.Where(Directory.Exists)
-        .SelectMany(f => Directory.EnumerateFiles(f).Where(p => p.EndsWith(".vpx", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".fpt", StringComparison.OrdinalIgnoreCase)))
+        .SelectMany(TableFiles.Find)
         .Order(StringComparer.OrdinalIgnoreCase).ToList();
     foreach (var f in folders.Where(f => !Directory.Exists(f))) Console.WriteLine($"(folder not found: {f})");
     var results = new List<TableScan>();
@@ -119,7 +120,7 @@ int Check(string table)
 
 int StereoAll()
 {
-    var tables = Directory.EnumerateFiles(DefaultTables, "*.vpx").Order(StringComparer.OrdinalIgnoreCase).ToList();
+    var tables = TableFiles.Find(tablesFolder).Where(f => f.EndsWith(".vpx", StringComparison.OrdinalIgnoreCase)).ToList();
     var results = new List<TableStereo>();
     foreach (var (f, n) in tables.Select((f, n) => (f, n + 1)))
     {
