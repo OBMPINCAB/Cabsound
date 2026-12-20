@@ -112,11 +112,9 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
         var startBlock = new LauncherStartBlock(ReadVpxStartKeys(), () => _launcherShowing);
         using var keyboard = new KeyboardWatcher
         {
-            // Volume keys are CabSound's: otherwise Windows changes the volume as well.
             // Menu keys and Start: each Decide sees every down/up so each press stays paired.
             HoldBack = (vk, down) =>
             {
-                if (ControlLayouts.IsVolumeKey(vk)) return true;
                 var menu = _holdBack?.Decide(vk, down) == true;
                 var start = startBlock.Decide(vk, down);
                 return menu || start;
@@ -178,6 +176,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
                     {
                         // Menu presses aren't hotkeys; releases still go in so nothing stays "down"
                         if (!k.Down) presses.Up(input, now);
+                        else if (activeControls.ClosesMenu(input)) CloseMenu(); // the menu key again closes it
                         continue;
                     }
                     foreach (var a in k.Down ? presses.Down(input, now) : presses.Up(input, now)) Fire(a, now);
@@ -201,6 +200,7 @@ public sealed class Workers(CabSoundEngine engine, Action? checkPrograms = null)
                     if (_menu is not null)
                     {
                         if (!j.Down) presses.Up(input, now);
+                        else if (activeControls.ClosesMenu(input)) CloseMenu(); // the menu button again closes it
                         continue;
                     }
                     foreach (var a in j.Down ? presses.Down(input, now) : presses.Up(input, now)) Fire(a, now);

@@ -13,7 +13,7 @@ public readonly record struct MenuSignal(MenuSignalKind Kind, MenuCommand Comman
 /// </summary>
 public sealed class MenuSession(MenuKeys keys, int repeatMs = 100)
 {
-    private const int VolumeUp = 0xAF, LeftCtrl = 0xA2, RightCtrl = 0xA3;
+    private const int LeftCtrl = 0xA2, RightCtrl = 0xA3;
     private static readonly MenuSignal TapPause = new(MenuSignalKind.TapPause);
     private static readonly MenuSignal CloseSignal = new(MenuSignalKind.Close);
 
@@ -59,7 +59,7 @@ public sealed class MenuSession(MenuKeys keys, int repeatMs = 100)
             return [new MenuSignal(MenuSignalKind.Command, command.Value)];
         }
 
-        if (vk == VolumeUp || command == MenuCommand.Close) return CloseNow([CloseSignal], true);
+        if (command == MenuCommand.Close) return CloseNow([CloseSignal], true);
         if (command is null) return [];
 
         _nextRepeatMs = nowMs + repeatMs;

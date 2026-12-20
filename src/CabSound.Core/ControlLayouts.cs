@@ -31,8 +31,6 @@ public static class ControlLayouts
         .. Ctrl(CabAction.OpenMenu, VkVolumeUp),
     ];
 
-    /// <summary>Keys CabSound keeps from Windows, so Windows doesn't change the volume as well.</summary>
-    public static bool IsVolumeKey(int vk) => vk is VkVolumeUp or VkVolumeDown;
 
     private static IEnumerable<Binding> Ctrl(CabAction action, int vk) =>
         CtrlKeys.Select(ctrl => new Binding(action, [ctrl, InputId.Key(vk)], Combo: true));

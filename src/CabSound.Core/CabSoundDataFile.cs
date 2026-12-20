@@ -125,7 +125,7 @@ public static class CabSoundDataFile
         {
             var data = JsonSerializer.Deserialize<CabSoundData>(File.ReadAllText(path), Options)
                 ?? throw new InvalidDataException($"{path} is empty");
-            return data.Controls is null ? data : data with { Controls = data.Controls.WithoutMenuOnlyBindings() };
+            return data.Controls is null ? data : data with { Controls = data.Controls.MigrateOldLayout() };
         }
         catch (JsonException e)
         {

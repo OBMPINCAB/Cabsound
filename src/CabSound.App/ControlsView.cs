@@ -15,10 +15,9 @@ namespace CabSound.App;
 public sealed class ControlsView : StackPanel
 {
     private readonly Workers _workers;
-    private readonly RadioButton _pinVol = new() { Content = "PinVol Compatible — Vol keys + Ctrl combos for night mode and the menu", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
-    private readonly RadioButton _minimal = new() { Content = "Minimal (2 buttons) — Tap Vol Up/Down for volume; Hold Vol Up 1s = Menu, Hold Vol Down 2s = Night mode", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
-    private readonly RadioButton _custom = new() { Content = "Custom — pick your own keys, combos, holds, or joystick buttons", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
-    private readonly Expander _expander = new() { Header = "Customize individual bindings", Margin = new Thickness(0, 12, 0, 0) };
+    private readonly RadioButton _pinVol = new() { Content = "Default — Joystick button 22 opens and closes the on-screen menu; every level is set in the menu", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
+    private readonly RadioButton _custom = new() { Content = "Custom — pick another key or joystick button for the menu", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
+    private readonly Expander _expander = new() { Header = "Change the menu key", Margin = new Thickness(0, 12, 0, 0) };
     private readonly Dictionary<CabAction, ActionRow> _rows = [];
     private readonly TextBlock _conflictSummary = new() { Opacity = 0.8, Margin = new Thickness(0, 8, 0, 0) };
     private readonly CheckBox _autoMenu = new() { Content = "Auto-detect on-screen menu keys from VPX (VPinballX.ini)", Margin = new Thickness(0, 16, 0, 4) };
@@ -46,9 +45,8 @@ public sealed class ControlsView : StackPanel
         _vpxMenuKeys = Workers.ReadVpxMenuKeys();
         Margin = new Thickness(16);
 
-        Children.Add(new TextBlock { Text = "Cabinet layout", FontSize = 16, Margin = new Thickness(0, 0, 0, 4) });
+        Children.Add(new TextBlock { Text = "Menu key", FontSize = 16, Margin = new Thickness(0, 0, 0, 4) });
         Children.Add(_pinVol);
-        Children.Add(_minimal);
         Children.Add(_custom);
 
         _expander.Content = BuildBindingsTable();
@@ -67,7 +65,6 @@ public sealed class ControlsView : StackPanel
         Children.Add(buttons);
 
         _pinVol.Click += (_, _) => PickPreset(ControlPreset.PinVol);
-        _minimal.Click += (_, _) => PickPreset(ControlPreset.Minimal);
         _custom.Click += (_, _) => { _expander.IsExpanded = true; PickPreset(ControlPreset.Custom); };
         _autoMenu.Click += (_, _) => ToggleAutoMenu();
         _reset.Click += (_, _) => ResetDefaults();
@@ -286,7 +283,6 @@ public sealed class ControlsView : StackPanel
         _showing = true;
 
         _pinVol.IsChecked = c.Layout == ControlPreset.PinVol;
-        _minimal.IsChecked = c.Layout == ControlPreset.Minimal;
         _custom.IsChecked = c.Layout == ControlPreset.Custom;
         if (c.Layout == ControlPreset.Custom) _expander.IsExpanded = true;
 

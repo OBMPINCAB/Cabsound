@@ -1,5 +1,14 @@
 # CabSound — handoff (2026-11-14)
 
+
+## 2026-12-20: Joystick button 22 is the only control key — PUBLISHED 14:22, never tried on the cabinet
+- Owner: no keys for table volume, backbox, front, rear, global or night mode; they change only in the on-screen menu
+  (flippers/magna). Joystick button 22 (`ControlsSettings.DefaultMenuButton`, 1-based as the Controls tab shows it) opens the menu
+  and a second press closes it (`ClosesMenu`, input loop in `Workers`). Vol Up/Down are no longer held back from Windows and
+  Vol Up no longer closes the menu. Start still closes it. Old CabSound.json layouts migrate on load (`MigrateOldLayout`).
+  881 tests. Backups `App\backups\CabSound.exe|json.20261220-142137.bak`.
+- Open: cabinet check (one press opens, next closes and resumes the table; if button 22 does nothing, rebind it on the Controls
+  tab: Popper numbers buttons from 0). Dead code left: `ControlLayouts.cs`, `Handle` cases for the removed actions.
 Read `CLAUDE.md` and `PLAN.md` first. Specs/plans: `docs/superpowers/specs|plans/`.
 
 ## 2026-12-09: JAWS_50Th (10.9) script + DOF

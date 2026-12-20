@@ -88,7 +88,7 @@ public class MenuSessionTests
         s.Key(LCtrl, false, 2100);
         s.Key(VolUp, false, 2100);
 
-        Assert.Equal([CloseSignal], s.Key(VolUp, true, 2200));
+        Assert.Empty(s.Key(VolUp, true, 2200)); // Vol Up is free for other things: it no longer closes the menu
     }
 
     [Fact]

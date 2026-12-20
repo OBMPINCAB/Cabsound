@@ -9,43 +9,46 @@ public sealed class ControlsSettingsTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
+    private static readonly CabAction[] NoKey =
+    [
+        CabAction.TableUp, CabAction.TableDown, CabAction.NightMode,
+        CabAction.BackglassUp, CabAction.BackglassDown, CabAction.FrontUp, CabAction.FrontDown,
+        CabAction.RearUp, CabAction.RearDown, CabAction.GlobalUp, CabAction.GlobalDown,
+    ];
+
     [Fact]
-    public void PinVolPreset_ExpandsEitherCtrlCombosToBothCtrlKeys()
+    public void DefaultLayout_HasOnlyJoystickButton22_ForTheMenu()
     {
         var controls = ControlsSettings.PinVol();
         var runtime = controls.ToRuntimeBindings();
 
         Assert.Equal(ControlPreset.PinVol, controls.Layout);
-        Assert.False(controls.UsesJoystick());
-        // 2 single keys (table volume) + 2 Ctrl combos (night mode, menu) x 2 (Left + Right Ctrl) = 6 runtime bindings
-        Assert.Equal(6, runtime.Count);
-        Assert.Contains(runtime, b => b.Action == CabAction.OpenMenu && b.Combo && b.Inputs.SequenceEqual([InputId.Key(0xA2), InputId.Key(0xAF)]));
-        Assert.Contains(runtime, b => b.Action == CabAction.OpenMenu && b.Combo && b.Inputs.SequenceEqual([InputId.Key(0xA3), InputId.Key(0xAF)]));
+        Assert.True(controls.UsesJoystick());
+        var only = Assert.Single(runtime);
+        Assert.Equal(CabAction.OpenMenu, only.Action);
+        Assert.Equal([InputId.Joy(22)], only.Inputs);
+        Assert.False(only.Hold);
     }
 
     [Fact]
-    public void MinimalPreset_HasTapVolumeAndHoldMenuAndNightMode()
+    public void OnlyTheMenuIsBindable_EverythingElseIsMenuOnly()
     {
-        var controls = ControlsSettings.Minimal();
-
-        Assert.Equal(ControlPreset.Minimal, controls.Layout);
-        Assert.Equal(4, controls.Bindings.Count);
-        Assert.True(controls.Find(CabAction.OpenMenu) is { Hold: true, HoldMs: 1000 });
-        Assert.True(controls.Find(CabAction.NightMode) is { Hold: true, HoldMs: 2000 });
-        Assert.Null(controls.Find(CabAction.BackglassUp));
+        Assert.Equal([CabAction.OpenMenu], ControlsSettings.ConfigurableActions);
+        foreach (var action in NoKey) Assert.Null(ControlsSettings.PinVol().Find(action));
     }
 
     [Fact]
     public void WithBinding_AndClearAction_SwitchToCustomAndTrackJoystick()
     {
         var controls = ControlsSettings.PinVol()
-            .WithBinding(ControlsSettings.FromCaptured(CabAction.TableUp, [InputId.Joy(20)], null))
-            .ClearAction(CabAction.NightMode);
+            .WithBinding(ControlsSettings.FromCaptured(CabAction.OpenMenu, [InputId.Joy(20)], null));
 
         Assert.Equal(ControlPreset.Custom, controls.Layout);
-        Assert.True(controls.UsesJoystick());
-        Assert.Equal([InputId.Joy(20)], controls.Find(CabAction.TableUp)!.Inputs);
-        Assert.Null(controls.Find(CabAction.NightMode));
+        Assert.Equal([InputId.Joy(20)], controls.Find(CabAction.OpenMenu)!.Inputs);
+
+        var cleared = controls.ClearAction(CabAction.OpenMenu);
+        Assert.Null(cleared.Find(CabAction.OpenMenu));
+        Assert.False(cleared.UsesJoystick());
     }
 
     [Fact]
@@ -63,7 +66,7 @@ public sealed class ControlsSettingsTests : IDisposable
     [Fact]
     public void WithTrigger_TogglesHoldAndClearsCombo()
     {
-        var controls = ControlsSettings.Minimal()
+        var controls = ControlsSettings.PinVol()
             .WithTrigger(CabAction.OpenMenu, hold: true, holdMs: 2000);
 
         Assert.Equal(ControlPreset.Custom, controls.Layout);
@@ -81,12 +84,31 @@ public sealed class ControlsSettingsTests : IDisposable
         Assert.Equal(ControlsSettings.DefaultMenuKeys, ControlsSettings.PinVol(autoMenuKeys: false).ResolveMenuKeys(null));
     }
 
+    [Theory]
+    [InlineData(22, true)]
+    [InlineData(21, false)]
+    public void MenuButton_ClosesTheOpenMenu_OtherInputsDoNot(int button, bool closes) =>
+        Assert.Equal(closes, ControlsSettings.PinVol().ClosesMenu(InputId.Joy(button)));
+
+    [Fact]
+    public void ClosesMenu_OnlyForAPlainSinglePress()
+    {
+        var hold = ControlsSettings.PinVol().WithTrigger(CabAction.OpenMenu, hold: true, holdMs: 1000);
+        var combo = ControlsSettings.PinVol()
+            .WithBinding(ControlsSettings.FromCaptured(CabAction.OpenMenu, [InputId.Key(InputNames.VkLeftCtrl), InputId.Key(0x73)], null));
+        var none = ControlsSettings.PinVol().ClearAction(CabAction.OpenMenu);
+
+        Assert.False(hold.ClosesMenu(InputId.Joy(22)));
+        Assert.False(combo.ClosesMenu(InputId.Key(0x73)));
+        Assert.False(none.ClosesMenu(InputId.Joy(22)));
+    }
+
     [Fact]
     public void ControlsSettings_RoundTripsInCabSoundJson()
     {
         var path = Path.Combine(_dir, CabSoundDataFile.FileName);
-        var controls = ControlsSettings.Minimal(autoMenuKeys: false, customMenuKeys: ControlsSettings.DefaultMenuKeys)
-            .WithBinding(new ActionBinding(CabAction.TableDown, [InputId.Joy(21)]));
+        var controls = ControlsSettings.PinVol(autoMenuKeys: false, customMenuKeys: ControlsSettings.DefaultMenuKeys)
+            .WithBinding(new ActionBinding(CabAction.OpenMenu, [InputId.Joy(21)]));
 
         CabSoundDataFile.Save(path, CabSoundData.Defaults() with { Controls = controls });
         var loaded = CabSoundDataFile.Load(path);
@@ -94,48 +116,45 @@ public sealed class ControlsSettingsTests : IDisposable
         Assert.Equal(ControlPreset.Custom, loaded.Controls!.Layout);
         Assert.False(loaded.Controls.AutoMenuKeys);
         Assert.Equal(ControlsSettings.DefaultMenuKeys, loaded.Controls.CustomMenuKeys);
-        Assert.Equal([InputId.Joy(21)], loaded.Controls.Find(CabAction.TableDown)!.Inputs);
+        Assert.Equal([InputId.Joy(21)], loaded.Controls.Find(CabAction.OpenMenu)!.Inputs);
     }
 
-    private static readonly CabAction[] MenuOnly =
-    [
-        CabAction.BackglassUp, CabAction.BackglassDown, CabAction.FrontUp, CabAction.FrontDown,
-        CabAction.RearUp, CabAction.RearDown, CabAction.GlobalUp, CabAction.GlobalDown,
-    ];
-
-    [Fact]
-    public void BackboxFrontRearGlobal_AreMenuOnly_NotBindableAndNotInPresets()
-    {
-        foreach (var action in MenuOnly)
-        {
-            Assert.DoesNotContain(action, ControlsSettings.ConfigurableActions);
-            Assert.Null(ControlsSettings.PinVol().Find(action));
-            Assert.Null(ControlsSettings.Minimal().Find(action));
-        }
-    }
-
-    [Fact]
-    public void Load_DropsOldMenuOnlyBindings_AndKeepsTheRest()
+    [Theory]
+    [InlineData(ControlPreset.PinVol)]
+    [InlineData(ControlPreset.Minimal)]
+    public void Load_OldPresetLayouts_BecomeTheJoystick22Layout_KeepingMenuKeySettings(ControlPreset oldLayout)
     {
         var path = Path.Combine(_dir, CabSoundDataFile.FileName);
-        var old = ControlsSettings.PinVol();
-        old = old with
-        {
-            Bindings =
-            [
-                .. old.Bindings,
-                new ActionBinding(CabAction.FrontUp, [InputId.Joy(17)]),
-                new ActionBinding(CabAction.BackglassUp, [InputId.Key(0x73)]),
-            ],
-        };
+        var old = new ControlsSettings(oldLayout,
+        [
+            new ActionBinding(CabAction.TableUp, [InputId.Key(0xAF)]),
+            new ActionBinding(CabAction.FrontUp, [InputId.Joy(17)]),
+            new ActionBinding(CabAction.OpenMenu, [InputId.Key(0xA2), InputId.Key(0xAF)], Combo: true, EitherCtrl: true),
+        ], AutoMenuKeys: false, CustomMenuKeys: ControlsSettings.DefaultMenuKeys);
 
         CabSoundDataFile.Save(path, CabSoundData.Defaults() with { Controls = old });
         var loaded = CabSoundDataFile.Load(path).Controls!;
 
-        Assert.All(MenuOnly, a => Assert.Null(loaded.Find(a)));
-        Assert.NotNull(loaded.Find(CabAction.TableUp));
-        Assert.NotNull(loaded.Find(CabAction.OpenMenu));
-        Assert.Equal(old.Layout, loaded.Layout);
+        Assert.True(loaded.SameAs(ControlsSettings.PinVol(autoMenuKeys: false, customMenuKeys: ControlsSettings.DefaultMenuKeys)));
+    }
+
+    [Fact]
+    public void Load_OldCustomLayout_KeepsOnlyItsMenuBinding()
+    {
+        var path = Path.Combine(_dir, CabSoundDataFile.FileName);
+        var old = new ControlsSettings(ControlPreset.Custom,
+        [
+            new ActionBinding(CabAction.TableDown, [InputId.Joy(21)]),
+            new ActionBinding(CabAction.NightMode, [InputId.Joy(5)]),
+            new ActionBinding(CabAction.OpenMenu, [InputId.Joy(9)]),
+        ]);
+
+        CabSoundDataFile.Save(path, CabSoundData.Defaults() with { Controls = old });
+        var loaded = CabSoundDataFile.Load(path).Controls!;
+
+        Assert.Equal(ControlPreset.Custom, loaded.Layout);
+        var only = Assert.Single(loaded.Bindings);
+        Assert.Equal([InputId.Joy(9)], only.Inputs);
     }
 
     [Fact]
@@ -146,11 +165,11 @@ public sealed class ControlsSettingsTests : IDisposable
         var engine = new CabSoundEngine(CabSoundData.Defaults(), output);
 
         engine.SaveSettingsUndoPoint();
-        engine.SetControls(ControlsSettings.Minimal(), 100);
-        Assert.Equal(ControlPreset.Minimal, engine.State.ControlsOrDefault.Layout);
+        engine.SetControls(ControlsSettings.PinVol().ClearAction(CabAction.OpenMenu), 100);
+        Assert.Equal(ControlPreset.Custom, engine.State.ControlsOrDefault.Layout);
 
         engine.Tick(3000);
-        Assert.Equal(ControlPreset.Minimal, saves[^1].Controls!.Layout);
+        Assert.Equal(ControlPreset.Custom, saves[^1].Controls!.Layout);
 
         engine.Undo(4000);
         Assert.Equal(ControlPreset.PinVol, engine.State.ControlsOrDefault.Layout);
@@ -169,7 +188,7 @@ public sealed class ControlsSettingsTests : IDisposable
         Assert.Same(before, after);
         Assert.True(before.SameAs(after));
         Assert.True(ControlsSettings.PinVol().SameAs(ControlsSettings.PinVol()));
-        Assert.False(ControlsSettings.PinVol().SameAs(ControlsSettings.Minimal()));
+        Assert.False(ControlsSettings.PinVol().SameAs(ControlsSettings.PinVol().ClearAction(CabAction.OpenMenu)));
     }
 
     private sealed class CaptureOutput(List<CabSoundData> saves) : IEngineOutput

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 namespace CabSound.Core;
 
 [JsonConverter(typeof(JsonStringEnumConverter<ControlPreset>))]
+/// <summary>PinVol = the default layout (Joystick 22 menu key). Minimal is only read from old files and migrated.</summary>
 public enum ControlPreset { PinVol, Minimal, Custom }
 
 /// <summary>
@@ -41,21 +42,40 @@ public sealed record ControlsSettings(
     bool AutoMenuKeys = true,
     MenuKeys? CustomMenuKeys = null)
 {
-    /// <summary>
-    /// Keys you can set. Backbox, Front, Rear and Global levels have no key of their own:
-    /// they change only in the on-screen menu.
-    /// </summary>
-    public static readonly IReadOnlyList<CabAction> ConfigurableActions =
-    [
-        CabAction.TableUp, CabAction.TableDown,
-        CabAction.NightMode, CabAction.OpenMenu,
-    ];
+    /// <summary>The one button that opens the menu (and closes it again): joystick button 22.</summary>
+    public static readonly InputId DefaultMenuButton = InputId.Joy(22);
 
-    /// <summary>Drops bindings for actions that are no longer bindable (old CabSound.json files).</summary>
-    public ControlsSettings WithoutMenuOnlyBindings() =>
-        Bindings.All(b => ConfigurableActions.Contains(b.Action))
-            ? this
-            : this with { Bindings = Bindings.Where(b => ConfigurableActions.Contains(b.Action)).ToList() };
+    /// <summary>
+    /// The only key you can set. Every level (table, backbox, front, rear, global, night mode)
+    /// changes in the on-screen menu, which this key opens and closes.
+    /// </summary>
+    public static readonly IReadOnlyList<CabAction> ConfigurableActions = [CabAction.OpenMenu];
+
+    /// <summary>
+    /// Brings an old CabSound.json up to date: the old PinVol / Minimal presets (a key for every level)
+    /// become the default layout; a Custom layout keeps only its menu key. Menu-key settings stay.
+    /// </summary>
+    public ControlsSettings MigrateOldLayout() => Layout switch
+    {
+        ControlPreset.Custom when Bindings.All(b => b.Action == CabAction.OpenMenu) => this,
+        ControlPreset.Custom => this with { Bindings = Bindings.Where(b => b.Action == CabAction.OpenMenu).ToList() },
+        ControlPreset.PinVol when SameBindings(PinVol()) => this,
+        _ => PinVol(AutoMenuKeys, CustomMenuKeys),
+    };
+
+    private bool SameBindings(ControlsSettings other) =>
+        Bindings.Count == other.Bindings.Count
+        && Bindings.Zip(other.Bindings).All(p => p.First.Action == p.Second.Action
+            && p.First.Hold == p.Second.Hold && p.First.HoldMs == p.Second.HoldMs
+            && p.First.Combo == p.Second.Combo && p.First.EitherCtrl == p.Second.EitherCtrl
+            && p.First.Inputs.SequenceEqual(p.Second.Inputs));
+
+    /// <summary>
+    /// True if this input is the menu key as a plain press, so pressing it again while the menu is open closes it.
+    /// A hold or a combo can't close the menu that way (use Start).
+    /// </summary>
+    public bool ClosesMenu(InputId input) =>
+        Find(CabAction.OpenMenu) is { Hold: false, Combo: false, Inputs: [var only] } && only == input;
 
     /// <summary>Standard VPX defaults used as fallback when CustomMenuKeys is first enabled.</summary>
     public static readonly MenuKeys DefaultMenuKeys = new(
@@ -66,8 +86,6 @@ public sealed record ControlsSettings(
         Start: 0x31, // '1'
         Pause: 0x50  // 'P'
     );
-
-    private const int VkVolumeUp = 0xAF, VkVolumeDown = 0xAE, VkEnter = 0x0D;
 
     /// <summary>Shared default PinVol instance so ControlsOrDefault doesn't allocate a new object on every read.</summary>
     public static readonly ControlsSettings DefaultPinVol = PinVol();
@@ -91,32 +109,15 @@ public sealed record ControlsSettings(
         return true;
     }
 
-    /// <summary>PinVol-compatible layout (default): Vol keys for the table, Ctrl combos for night mode and the menu.</summary>
+    /// <summary>The default layout: joystick button 22 opens and closes the menu, nothing else has a key.</summary>
     public static ControlsSettings PinVol(bool autoMenuKeys = true, MenuKeys? customMenuKeys = null) => new(
         ControlPreset.PinVol,
-        [
-            Tap(CabAction.TableUp, VkVolumeUp),
-            Tap(CabAction.TableDown, VkVolumeDown),
-            CtrlCombo(CabAction.NightMode, VkEnter),
-            CtrlCombo(CabAction.OpenMenu, VkVolumeUp),
-        ],
-        autoMenuKeys, customMenuKeys);
-
-    /// <summary>Minimal 2-button layout: Tap Vol Up/Down for volume; Hold Vol Up 1s = Menu, Hold Vol Down 2s = Night mode.</summary>
-    public static ControlsSettings Minimal(bool autoMenuKeys = true, MenuKeys? customMenuKeys = null) => new(
-        ControlPreset.Minimal,
-        [
-            Tap(CabAction.TableUp, VkVolumeUp),
-            Tap(CabAction.TableDown, VkVolumeDown),
-            new(CabAction.OpenMenu, [InputId.Key(VkVolumeUp)], Hold: true, HoldMs: 1000),
-            new(CabAction.NightMode, [InputId.Key(VkVolumeDown)], Hold: true, HoldMs: 2000),
-        ],
+        [new ActionBinding(CabAction.OpenMenu, [DefaultMenuButton])],
         autoMenuKeys, customMenuKeys);
 
     public static ControlsSettings ForPreset(ControlPreset preset, ControlsSettings current) => preset switch
     {
         ControlPreset.PinVol => PinVol(current.AutoMenuKeys, current.CustomMenuKeys),
-        ControlPreset.Minimal => Minimal(current.AutoMenuKeys, current.CustomMenuKeys),
         _ => current with { Layout = ControlPreset.Custom },
     };
 
@@ -167,10 +168,4 @@ public sealed record ControlsSettings(
     /// <summary>Resolves the active on-screen menu keys: VPX's keys when AutoMenuKeys is on, else CustomMenuKeys.</summary>
     public MenuKeys? ResolveMenuKeys(MenuKeys? vpxKeys) =>
         AutoMenuKeys ? vpxKeys : (CustomMenuKeys ?? vpxKeys ?? DefaultMenuKeys);
-
-    private static ActionBinding Tap(CabAction action, int vk) =>
-        new(action, [InputId.Key(vk)]);
-
-    private static ActionBinding CtrlCombo(CabAction action, int vk) =>
-        new(action, [InputId.Key(InputNames.VkLeftCtrl), InputId.Key(vk)], Combo: true, EitherCtrl: true);
 }
