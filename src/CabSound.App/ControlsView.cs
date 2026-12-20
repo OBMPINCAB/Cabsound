@@ -15,7 +15,7 @@ namespace CabSound.App;
 public sealed class ControlsView : StackPanel
 {
     private readonly Workers _workers;
-    private readonly RadioButton _pinVol = new() { Content = "PinVol Compatible — Vol keys + F4/F5 + Ctrl combos (best if upgrading from PinVol)", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
+    private readonly RadioButton _pinVol = new() { Content = "PinVol Compatible — Vol keys + Ctrl combos for night mode and the menu", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
     private readonly RadioButton _minimal = new() { Content = "Minimal (2 buttons) — Tap Vol Up/Down for volume; Hold Vol Up 1s = Menu, Hold Vol Down 2s = Night mode", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
     private readonly RadioButton _custom = new() { Content = "Custom — pick your own keys, combos, holds, or joystick buttons", GroupName = "layout", Margin = new Thickness(0, 4, 0, 0) };
     private readonly Expander _expander = new() { Header = "Customize individual bindings", Margin = new Thickness(0, 12, 0, 0) };
@@ -257,7 +257,7 @@ public sealed class ControlsView : StackPanel
                             MenuKeySlot.RightFlipper => m with { RightFlipper = vk },
                             MenuKeySlot.LeftMagna => m with { LeftMagna = vk },
                             MenuKeySlot.RightMagna => m with { RightMagna = vk },
-                            MenuKeySlot.Start => m with { Start = vk },
+                            MenuKeySlot.Start => m with { Start = vk, OtherStart = null },
                             _ => m with { Pause = vk },
                         };
                         e.SaveSettingsUndoPoint();

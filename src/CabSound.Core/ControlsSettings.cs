@@ -41,15 +41,21 @@ public sealed record ControlsSettings(
     bool AutoMenuKeys = true,
     MenuKeys? CustomMenuKeys = null)
 {
+    /// <summary>
+    /// Keys you can set. Backbox, Front, Rear and Global levels have no key of their own:
+    /// they change only in the on-screen menu.
+    /// </summary>
     public static readonly IReadOnlyList<CabAction> ConfigurableActions =
     [
         CabAction.TableUp, CabAction.TableDown,
-        CabAction.BackglassUp, CabAction.BackglassDown,
-        CabAction.FrontUp, CabAction.FrontDown,
-        CabAction.RearUp, CabAction.RearDown,
-        CabAction.GlobalUp, CabAction.GlobalDown,
         CabAction.NightMode, CabAction.OpenMenu,
     ];
+
+    /// <summary>Drops bindings for actions that are no longer bindable (old CabSound.json files).</summary>
+    public ControlsSettings WithoutMenuOnlyBindings() =>
+        Bindings.All(b => ConfigurableActions.Contains(b.Action))
+            ? this
+            : this with { Bindings = Bindings.Where(b => ConfigurableActions.Contains(b.Action)).ToList() };
 
     /// <summary>Standard VPX defaults used as fallback when CustomMenuKeys is first enabled.</summary>
     public static readonly MenuKeys DefaultMenuKeys = new(
@@ -61,8 +67,7 @@ public sealed record ControlsSettings(
         Pause: 0x50  // 'P'
     );
 
-    private const int VkVolumeUp = 0xAF, VkVolumeDown = 0xAE, VkF4 = 0x73, VkF5 = 0x74,
-        VkF8 = 0x77, VkF9 = 0x78, VkI = 0x49, VkG = 0x47, VkEnter = 0x0D;
+    private const int VkVolumeUp = 0xAF, VkVolumeDown = 0xAE, VkEnter = 0x0D;
 
     /// <summary>Shared default PinVol instance so ControlsOrDefault doesn't allocate a new object on every read.</summary>
     public static readonly ControlsSettings DefaultPinVol = PinVol();
@@ -86,20 +91,12 @@ public sealed record ControlsSettings(
         return true;
     }
 
-    /// <summary>PinVol-compatible layout (default): Vol keys + F4/F5 + Ctrl combos.</summary>
+    /// <summary>PinVol-compatible layout (default): Vol keys for the table, Ctrl combos for night mode and the menu.</summary>
     public static ControlsSettings PinVol(bool autoMenuKeys = true, MenuKeys? customMenuKeys = null) => new(
         ControlPreset.PinVol,
         [
             Tap(CabAction.TableUp, VkVolumeUp),
             Tap(CabAction.TableDown, VkVolumeDown),
-            Tap(CabAction.BackglassUp, VkF4),
-            Tap(CabAction.BackglassDown, VkF5),
-            CtrlCombo(CabAction.FrontUp, VkI),
-            CtrlCombo(CabAction.FrontDown, VkG),
-            CtrlCombo(CabAction.RearUp, VkF4),
-            CtrlCombo(CabAction.RearDown, VkF5),
-            CtrlCombo(CabAction.GlobalUp, VkF9),
-            CtrlCombo(CabAction.GlobalDown, VkF8),
             CtrlCombo(CabAction.NightMode, VkEnter),
             CtrlCombo(CabAction.OpenMenu, VkVolumeUp),
         ],
